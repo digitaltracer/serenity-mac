@@ -71,16 +71,10 @@ final class ICloudSyncTests: XCTestCase {
     try aiRepositories.summaries.save(summary)
 
     var pending = try repositories.pendingSyncChanges.fetchPending(limit: 20)
-    XCTAssertEqual(pending.count, 5)
     XCTAssertEqual(
       Set(pending.map(\.entityType)),
-      Set([
-        SyncEntityType.project,
-        SyncEntityType.goal,
-        SyncEntityType.aiInsight,
-        SyncEntityType.aiRecap,
-        SyncEntityType.summary,
-      ])
+      Set([SyncEntityType.project, SyncEntityType.goal]),
+      "retired insights, recaps and summaries stay on the device"
     )
 
     try repositories.pendingSyncChanges.markCompleted(ids: pending.map(\.id))
@@ -91,7 +85,7 @@ final class ICloudSyncTests: XCTestCase {
     try aiRepositories.summaries.delete(id: summary.id)
 
     pending = try repositories.pendingSyncChanges.fetchPending(limit: 20)
-    XCTAssertEqual(pending.count, 5)
+    XCTAssertEqual(pending.count, 2)
     XCTAssertTrue(pending.allSatisfy { $0.operation == .delete })
   }
 
@@ -128,31 +122,14 @@ final class ICloudSyncTests: XCTestCase {
     let now = Date(timeIntervalSince1970: 1_700_000_000)
     let project = makeProject(now: now)
     let goal = makeGoal(now: now)
-    let insight = makeInsight(now: now)
-    let recap = makeRecap(now: now)
-    let summary = makeSummary(now: now)
-
-    guard
-      let insightRepository = aiRepositories.insights as? SyncAwareAIInsightRepository,
-      let recapRepository = aiRepositories.recaps as? SyncAwareAIRecapRepository,
-      let summaryRepository = aiRepositories.summaries as? SyncAwareSummaryRepository
-    else {
-      XCTFail("Expected sync-aware AI repositories")
-      return
-    }
+    _ = aiRepositories
 
     try repositories.projects.applyRemoteUpsert(project)
     try repositories.goals.applyRemoteUpsert(goal)
-    try insightRepository.applyRemoteUpsert(insight)
-    try recapRepository.applyRemoteUpsert(recap)
-    try summaryRepository.applyRemoteUpsert(summary)
 
     XCTAssertEqual(try repositories.pendingSyncChanges.count(), 0)
     XCTAssertEqual(try repositories.projects.fetchByID(project.id), project)
     XCTAssertEqual(try repositories.goals.fetchByID(goal.id), goal)
-    XCTAssertEqual(try aiRepositories.insights.fetchByID(insight.id), insight)
-    XCTAssertEqual(try aiRepositories.recaps.fetchByID(recap.id), recap)
-    XCTAssertEqual(try aiRepositories.summaries.fetchByID(summary.id), summary)
   }
 
   func testMarkCompletedRemovesEntries() async throws {
@@ -266,13 +243,10 @@ final class ICloudSyncTests: XCTestCase {
     XCTAssertEqual(decoded, entry)
   }
 
-  func testProjectGoalAndAIRecordRoundTripsPreserveAllFields() throws {
+  func testProjectAndGoalRecordRoundTripsPreserveAllFields() throws {
     let now = Date(timeIntervalSince1970: 1_700_000_000)
     let project = makeProject(now: now)
     let goal = makeGoal(now: now)
-    let insight = makeInsight(now: now)
-    let recap = makeRecap(now: now)
-    let summary = makeSummary(now: now)
 
     let projectRecord = CKRecord(
       recordType: SyncEntityType.project,
@@ -288,38 +262,10 @@ final class ICloudSyncTests: XCTestCase {
     try GoalSyncRecordKind.encode(goal, into: goalRecord)
     XCTAssertEqual(try GoalSyncRecordKind.decode(goalRecord), goal)
 
-    let insightRecord = CKRecord(
-      recordType: SyncEntityType.aiInsight,
-      recordID: CKRecord.ID(recordName: insight.id, zoneID: SerenityCloudKit.zoneID)
-    )
-    try AIInsightSyncRecordKind.encode(insight, into: insightRecord)
-    XCTAssertEqual(try AIInsightSyncRecordKind.decode(insightRecord), insight)
-
-    let recapRecord = CKRecord(
-      recordType: SyncEntityType.aiRecap,
-      recordID: CKRecord.ID(recordName: recap.id, zoneID: SerenityCloudKit.zoneID)
-    )
-    try AIRecapSyncRecordKind.encode(recap, into: recapRecord)
-    XCTAssertEqual(try AIRecapSyncRecordKind.decode(recapRecord), recap)
-
-    let summaryRecord = CKRecord(
-      recordType: SyncEntityType.summary,
-      recordID: CKRecord.ID(recordName: summary.id, zoneID: SerenityCloudKit.zoneID)
-    )
-    try SummarySyncRecordKind.encode(summary, into: summaryRecord)
-    XCTAssertEqual(try SummarySyncRecordKind.decode(summaryRecord), summary)
   }
 
   func testICloudEngineRegistersEverySyncedEntityType() async throws {
-    let (repositories, aiRepositories, _) = try await makeRepositoryBundle()
-    guard
-      let insightRepository = aiRepositories.insights as? SyncAwareAIInsightRepository,
-      let recapRepository = aiRepositories.recaps as? SyncAwareAIRecapRepository,
-      let summaryRepository = aiRepositories.summaries as? SyncAwareSummaryRepository
-    else {
-      XCTFail("Expected sync-aware AI repositories")
-      return
-    }
+    let (repositories, _, _) = try await makeRepositoryBundle()
 
     let engine = ICloudSyncEngine(
       container: FakeICloudSyncContainer(),
@@ -331,9 +277,6 @@ final class ICloudSyncTests: XCTestCase {
         ProjectSyncRecordKind(repository: repositories.projects),
         JournalEntrySyncRecordKind(repository: repositories.journal),
         GoalSyncRecordKind(repository: repositories.goals),
-        AIInsightSyncRecordKind(repository: insightRepository),
-        AIRecapSyncRecordKind(repository: recapRepository),
-        SummarySyncRecordKind(repository: summaryRepository),
       ],
       stateUpdate: { _ in }
     )
@@ -346,9 +289,6 @@ final class ICloudSyncTests: XCTestCase {
         SyncEntityType.project,
         SyncEntityType.journalEntry,
         SyncEntityType.goal,
-        SyncEntityType.aiInsight,
-        SyncEntityType.aiRecap,
-        SyncEntityType.summary,
       ])
     )
   }
@@ -403,7 +343,7 @@ final class ICloudSyncTests: XCTestCase {
     try exporter.enqueueIfNeeded()
 
     let pending = try repositories.pendingSyncChanges.fetchPending(limit: 20)
-    XCTAssertEqual(pending.count, 7)
+    XCTAssertEqual(pending.count, 4)
     XCTAssertEqual(
       Set(pending.map(\.entityType)),
       Set([
@@ -411,14 +351,12 @@ final class ICloudSyncTests: XCTestCase {
         SyncEntityType.project,
         SyncEntityType.journalEntry,
         SyncEntityType.goal,
-        SyncEntityType.aiInsight,
-        SyncEntityType.aiRecap,
-        SyncEntityType.summary,
-      ])
+      ]),
+      "retired insights, recaps and summaries are never exported"
     )
 
     try exporter.enqueueIfNeeded()
-    XCTAssertEqual(try repositories.pendingSyncChanges.fetchPending(limit: 20).count, 7)
+    XCTAssertEqual(try repositories.pendingSyncChanges.fetchPending(limit: 20).count, 4)
   }
 
   // MARK: - Helpers

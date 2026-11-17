@@ -5044,12 +5044,7 @@ final class AppState: ObservableObject {
       return
     }
 
-    guard
-      let insightRepository = aiRepositories.insights as? SyncAwareAIInsightRepository,
-      let recapRepository = aiRepositories.recaps as? SyncAwareAIRecapRepository,
-      let summaryRepository = aiRepositories.summaries as? SyncAwareSummaryRepository,
-      let standupRepository = aiRepositories.standups as? SyncAwareStandupRepository
-    else {
+    guard let standupRepository = aiRepositories.standups as? SyncAwareStandupRepository else {
       AppLogger.error("iCloudSync: AI repositories were not sync-aware.")
       return
     }
@@ -5068,9 +5063,6 @@ final class AppState: ObservableObject {
         RoutineCheckSyncRecordKind(repository: repositories.routineChecks),
         FocusBlockSyncRecordKind(repository: repositories.focusBlocks),
         WeeklyReviewSyncRecordKind(repository: repositories.weeklyReviews),
-        AIInsightSyncRecordKind(repository: insightRepository),
-        AIRecapSyncRecordKind(repository: recapRepository),
-        SummarySyncRecordKind(repository: summaryRepository),
         StandupSyncRecordKind(repository: standupRepository),
       ],
       stateUpdate: { [weak self] state in

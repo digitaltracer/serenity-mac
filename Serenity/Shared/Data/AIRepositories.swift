@@ -1253,25 +1253,16 @@ struct GRDBAIRepositorySet {
     let recaps = GRDBAIRecapRepository(dbQueue: dbQueue)
     let summaries = GRDBSummaryRepository(dbQueue: dbQueue)
     let standups = GRDBStandupRepository(dbQueue: dbQueue)
-    let syncAwareInsights: AIInsightRepository = pendingStore.map {
-      SyncAwareAIInsightRepository(underlying: insights, pendingStore: $0) as AIInsightRepository
-    } ?? insights
-    let syncAwareRecaps: AIRecapRepository = pendingStore.map {
-      SyncAwareAIRecapRepository(underlying: recaps, pendingStore: $0) as AIRecapRepository
-    } ?? recaps
-    let syncAwareSummaries: SummaryRepository = pendingStore.map {
-      SyncAwareSummaryRepository(underlying: summaries, pendingStore: $0) as SummaryRepository
-    } ?? summaries
     let syncAwareStandups: StandupRepository = pendingStore.map {
       SyncAwareStandupRepository(underlying: standups, pendingStore: $0) as StandupRepository
     } ?? standups
 
     return GRDBAIRepositorySet(
-      insights: syncAwareInsights,
-      recaps: syncAwareRecaps,
+      insights: insights,
+      recaps: recaps,
       usage: GRDBAIUsageRepository(dbQueue: dbQueue),
       modelRates: GRDBAIModelRateRepository(dbQueue: dbQueue),
-      summaries: syncAwareSummaries,
+      summaries: summaries,
       standups: syncAwareStandups,
       credentials: GRDBAICredentialRepository(dbQueue: dbQueue),
       settings: GRDBAISettingsRepository(dbQueue: dbQueue)
