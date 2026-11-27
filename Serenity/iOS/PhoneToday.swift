@@ -542,6 +542,9 @@ struct PhoneFocusScreen: View {
           Button("Link…") { showLink = true }
             .buttonStyle(SerenitySecondaryButtonStyle())
             .frame(maxWidth: .infinity)
+          Text("Also on your Lock Screen and Dynamic Island")
+            .font(.system(size: 13))
+            .foregroundStyle(SerenityPalette.textSecondary)
           Button("Delete", role: .destructive) {
             if block.activeSeconds(at: Date()) < AppState.quickDeleteSeconds {
               Task { await appState.deleteFocusBlock(id: block.id) }

@@ -10,6 +10,7 @@ struct SerenityWidgetBundle: WidgetBundle {
     SerenityGoalWidget()
     SerenityCaptureWidget()
     SerenityFocusWidget()
+    SerenityFocusLiveActivity()
   }
 }
 

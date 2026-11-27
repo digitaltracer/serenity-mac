@@ -37,6 +37,8 @@
       </array>
     </dict>
   </array>
+  <key>NSSupportsLiveActivities</key>
+  <true/>
   <key>NSMicrophoneUsageDescription</key>
   <string>Serenity records voice captures so they can be transcribed into tasks, journal entries and check-ins.</string>
   <key>NSSpeechRecognitionUsageDescription</key>

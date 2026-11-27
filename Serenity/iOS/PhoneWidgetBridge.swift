@@ -3,7 +3,7 @@ import Combine
 import Foundation
 import WidgetKit
 
-/// Keeps the App Group snapshot current for the widgets and applies the taps they queued.
+/// Keeps the App Group snapshot and the focus Live Activity current, and applies widget taps.
 @MainActor
 final class PhoneWidgetBridge {
   static let shared = PhoneWidgetBridge()
@@ -36,6 +36,7 @@ final class PhoneWidgetBridge {
   func publish(force: Bool = false) {
     guard let appState else { return }
     let now = Date()
+    PhoneFocusActivityController.shared.sync(appState, now: now)
     let snapshot = PhoneWidgetSnapshotBuilder.make(
       tasks: appState.unsnoozedTasks,
       focusBlocksToday: appState.focusBlocks(on: now),

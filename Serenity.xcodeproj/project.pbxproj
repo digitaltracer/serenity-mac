@@ -164,6 +164,11 @@
 		A000000000000000000001AA /* PhoneWidgetModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000191 /* PhoneWidgetModel.swift */; };
 		A000000000000000000001AB /* PhoneWidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000197 /* PhoneWidgetIntents.swift */; };
 		A000000000000000000001AC /* SerenityWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A0000000000000000000019B /* SerenityWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A000000000000000000001AE /* FocusActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001AD /* FocusActivityAttributes.swift */; };
+		A000000000000000000001AF /* FocusActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001AD /* FocusActivityAttributes.swift */; };
+		A000000000000000000001B1 /* FocusLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001B0 /* FocusLiveActivity.swift */; };
+		A000000000000000000001B3 /* FocusEndSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001B2 /* FocusEndSummary.swift */; };
+		A000000000000000000001B5 /* PhoneFocusActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001B4 /* PhoneFocusActivity.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -305,6 +310,10 @@
 		A00000000000000000000199 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A0000000000000000000019A /* SerenityWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SerenityWidgets.entitlements; sourceTree = "<group>"; };
 		A0000000000000000000019B /* SerenityWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SerenityWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A000000000000000000001AD /* FocusActivityAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusActivityAttributes.swift; sourceTree = "<group>"; };
+		A000000000000000000001B0 /* FocusLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusLiveActivity.swift; sourceTree = "<group>"; };
+		A000000000000000000001B2 /* FocusEndSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusEndSummary.swift; sourceTree = "<group>"; };
+		A000000000000000000001B4 /* PhoneFocusActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneFocusActivity.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -389,6 +398,7 @@
 		A00000000000000000000006 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				A000000000000000000001B2 /* FocusEndSummary.swift */,
 				A00000000000000000000193 /* PhoneWidgetSnapshotBuilder.swift */,
 				A00000000000000000000191 /* PhoneWidgetModel.swift */,
 				A00000000000000000000183 /* PhoneLists.swift */,
@@ -513,6 +523,7 @@
 		A0000000000000000000000E /* iOS */ = {
 			isa = PBXGroup;
 			children = (
+				A000000000000000000001B4 /* PhoneFocusActivity.swift */,
 				A00000000000000000000195 /* PhoneWidgetBridge.swift */,
 				A0000000000000000000018C /* PhoneJournal.swift */,
 				A0000000000000000000018A /* PhoneRoutines.swift */,
@@ -585,6 +596,8 @@
 		A0000000000000000000019C /* Widgets */ = {
 			isa = PBXGroup;
 			children = (
+				A000000000000000000001B0 /* FocusLiveActivity.swift */,
+				A000000000000000000001AD /* FocusActivityAttributes.swift */,
 				A00000000000000000000197 /* PhoneWidgetIntents.swift */,
 				A00000000000000000000198 /* SerenityWidgets.swift */,
 			);
@@ -823,6 +836,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A000000000000000000001B5 /* PhoneFocusActivity.swift in Sources */,
+				A000000000000000000001B3 /* FocusEndSummary.swift in Sources */,
+				A000000000000000000001AE /* FocusActivityAttributes.swift in Sources */,
 				A000000000000000000001AB /* PhoneWidgetIntents.swift in Sources */,
 				A00000000000000000000196 /* PhoneWidgetBridge.swift in Sources */,
 				A00000000000000000000194 /* PhoneWidgetSnapshotBuilder.swift in Sources */,
@@ -915,6 +931,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A000000000000000000001B1 /* FocusLiveActivity.swift in Sources */,
+				A000000000000000000001AF /* FocusActivityAttributes.swift in Sources */,
 				A000000000000000000001A8 /* PhoneWidgetIntents.swift in Sources */,
 				A000000000000000000001A9 /* SerenityWidgets.swift in Sources */,
 				A000000000000000000001AA /* PhoneWidgetModel.swift in Sources */,

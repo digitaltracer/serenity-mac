@@ -1,0 +1,104 @@
+#if os(iOS)
+import ActivityKit
+import Foundation
+import UserNotifications
+
+/// Mirrors the running focus session as a Live Activity, and sends the time's-up and
+/// "where the time went" notifications.
+@MainActor
+final class PhoneFocusActivityController {
+  static let shared = PhoneFocusActivityController()
+
+  private let notifications = SystemNotificationCenter()
+  private var tracked: FocusBlockEntity?
+  private var lastState: FocusActivityAttributes.ContentState?
+  private var askedForNotifications = false
+
+  func sync(_ appState: AppState, now: Date = Date()) {
+    let previous = tracked
+    let block = appState.activeFocusBlock
+    tracked = block
+
+    guard let block else {
+      endAll()
+      lastState = nil
+      if let previous {
+        Task { await notifications.cancel(identifiers: [FocusEndSummary.timesUpIdentifier(blockID: previous.id)]) }
+        announceFinish(of: previous, appState: appState)
+      }
+      return
+    }
+
+    if let previous, previous.id != block.id {
+      Task { await notifications.cancel(identifiers: [FocusEndSummary.timesUpIdentifier(blockID: previous.id)]) }
+    }
+    let focus = PhoneWidgetSnapshotBuilder.focus(block, caption: appState.phoneFocusCaption(block), now: now)
+    let state = FocusActivityAttributes.ContentState(focus)
+    guard state != lastState || previous?.id != block.id else { return }
+    lastState = state
+    show(blockID: block.id, state: state)
+    scheduleTimesUp(block, focus: focus)
+  }
+
+  private func show(blockID: String, state: FocusActivityAttributes.ContentState) {
+    guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+    let content = ActivityContent(state: state, staleDate: state.endsAt.map { $0.addingTimeInterval(60 * 60) })
+    let existing = Activity<FocusActivityAttributes>.activities
+    for activity in existing where activity.attributes.blockID != blockID {
+      Task { await activity.end(nil, dismissalPolicy: .immediate) }
+    }
+    if let current = existing.first(where: { $0.attributes.blockID == blockID }) {
+      Task { await current.update(content) }
+    } else {
+      do {
+        _ = try Activity.request(attributes: FocusActivityAttributes(blockID: blockID), content: content, pushType: nil)
+      } catch {
+        AppLogger.error("Focus Live Activity could not start: \(error.localizedDescription)")
+      }
+    }
+  }
+
+  private func endAll() {
+    for activity in Activity<FocusActivityAttributes>.activities {
+      Task { await activity.end(nil, dismissalPolicy: .immediate) }
+    }
+  }
+
+  private func scheduleTimesUp(_ block: FocusBlockEntity, focus: PhoneWidgetSnapshot.Focus) {
+    let id = FocusEndSummary.timesUpIdentifier(blockID: block.id)
+    Task {
+      await notifications.cancel(identifiers: [id])
+      guard let end = focus.endsAt, end > Date().addingTimeInterval(30), await allowed() else { return }
+      let message = FocusEndSummary.timesUp(title: block.title, plannedMinutes: focus.plannedSeconds / 60)
+      await notifications.schedule(NotifiableOccurrence(id: id, fireDate: end, title: message.title, body: message.body))
+    }
+  }
+
+  /// Only for a session that was finished, not one deleted or one that ended on another device.
+  private func announceFinish(of previous: FocusBlockEntity, appState: AppState) {
+    guard let finished = appState.focusBlocks.first(where: { $0.id == previous.id }), finished.status == .done else { return }
+    guard let finishedAt = finished.finishedAt, Date().timeIntervalSince(finishedAt) < 120 else { return }
+    let openTasks = finished.taskIds.filter { id in appState.tasks.first { $0.id == id }?.completed == false }.count
+    let message = FocusEndSummary.finished(
+      title: finished.title,
+      minutes: finished.loggedMinutes,
+      goal: FocusEndSummary.goal(for: finished, in: appState.goalReports()),
+      openTasks: openTasks
+    )
+    Task {
+      guard await allowed() else { return }
+      await notifications.postNow(id: FocusEndSummary.doneIdentifier(blockID: finished.id), title: message.title, body: message.body)
+    }
+  }
+
+  /// Asks once, the first time a session needs it.
+  private func allowed() async -> Bool {
+    if askedForNotifications {
+      let settings = await UNUserNotificationCenter.current().notificationSettings()
+      return settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+    }
+    askedForNotifications = true
+    return await notifications.authorizationGranted()
+  }
+}
+#endif
