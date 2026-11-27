@@ -84,7 +84,11 @@ struct SerenityPhoneTabShell: View {
         .navigationDestination(isPresented: pushBinding(tab)) {
           Group {
             if let pushed = SerenityPhoneTab.pushedSection(for: tab, selected: appState.selectedSection) {
-              SectionView(section: pushed)
+              if pushed == .routines {
+                PhoneRoutinesView()
+              } else {
+                SectionView(section: pushed)
+              }
             }
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -120,7 +124,7 @@ struct SerenityPhoneTabShell: View {
   }
 }
 
-/// A tab's root screen. Later phases swap in phone layouts here; anything not yet redrawn uses the shared section.
+/// A tab's root screen, drawn for the phone.
 private struct PhoneTabRoot: View {
   let tab: SerenityPhoneTab
 
@@ -128,8 +132,12 @@ private struct PhoneTabRoot: View {
     switch tab {
     case .home:
       PhoneTodayView()
-    default:
-      SectionView(section: tab.rootSection)
+    case .actionHub:
+      PhoneTasksView()
+    case .goals:
+      PhoneGoalsView()
+    case .journal:
+      PhoneJournalView()
     }
   }
 }

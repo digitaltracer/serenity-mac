@@ -5896,7 +5896,7 @@ private struct GoalsSectionView: View {
 }
 
 /// How the goals stand at a glance; only counts that aren't zero.
-private struct GoalSummaryPills: View {
+struct GoalSummaryPills: View {
   let reports: [GoalReport]
 
   var body: some View {
@@ -5941,7 +5941,7 @@ private struct GoalStatusPill: View {
 }
 
 /// Four weeks of an area's activity, one square a day, today last.
-private struct GoalActivityStrip: View {
+struct GoalActivityStrip: View {
   let days: [Int]
 
   var body: some View {
@@ -6427,7 +6427,7 @@ extension GoalSource {
 
 /// New goals start from what you're aiming for, then what moves it; the source is suggested from the
 /// name, hand-logged goals need a unit, and a preview says how the goal will read once saved.
-private struct GoalEditorSheet: View {
+struct GoalEditorSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   let goal: GoalEntity?
@@ -13899,7 +13899,7 @@ private struct TaskActivityLogView: View {
   }
 }
 
-private struct TaskEditorView: View {
+struct TaskEditorView: View {
   @Binding var draft: TaskEditorDraft
   let availableProjects: [ProjectEntity]
   let onCancel: () -> Void
@@ -14733,7 +14733,7 @@ private struct RoutineRow: View {
   }
 }
 
-private struct RoutineEditorSheet: View {
+struct RoutineEditorSheet: View {
   private enum Frequency: Hashable {
     case daily
     case timesPerWeek

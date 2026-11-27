@@ -1037,7 +1037,7 @@ extension AppState {
     await checkInGoal(id: report.goal.id, amount: amount, note: note)
     guard let added = goals.first(where: { $0.id == report.goal.id })?.config.checkIns?.first(where: { !before.contains($0.id) }) else { return }
     PhoneHaptics.success()
-    offerUndo("Logged \(report.amountPhrase(amount)) on \(report.goal.title)") { [weak self] in
+    offerUndo(amount == 0 ? "Logged on \(report.goal.title)" : "Logged \(report.amountPhrase(amount)) on \(report.goal.title)") { [weak self] in
       await self?.removeGoalCheckIn(goalID: report.goal.id, checkInID: added.id)
     }
   }

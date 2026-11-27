@@ -148,6 +148,12 @@
 		A0000000000000000000017F /* PhoneTodayLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000017E /* PhoneTodayLayout.swift */; };
 		A00000000000000000000180 /* PhoneTodayLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000017E /* PhoneTodayLayout.swift */; };
 		A00000000000000000000182 /* PhoneToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000181 /* PhoneToday.swift */; };
+		A00000000000000000000184 /* PhoneLists.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000183 /* PhoneLists.swift */; };
+		A00000000000000000000185 /* PhoneLists.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000183 /* PhoneLists.swift */; };
+		A00000000000000000000187 /* PhoneGoals.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000186 /* PhoneGoals.swift */; };
+		A00000000000000000000189 /* PhoneTasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000188 /* PhoneTasks.swift */; };
+		A0000000000000000000018B /* PhoneRoutines.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000018A /* PhoneRoutines.swift */; };
+		A0000000000000000000018D /* PhoneJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000018C /* PhoneJournal.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -257,6 +263,11 @@
 		A0000000000000000000017C /* PhoneCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneCapture.swift; sourceTree = "<group>"; };
 		A0000000000000000000017E /* PhoneTodayLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneTodayLayout.swift; sourceTree = "<group>"; };
 		A00000000000000000000181 /* PhoneToday.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneToday.swift; sourceTree = "<group>"; };
+		A00000000000000000000183 /* PhoneLists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLists.swift; sourceTree = "<group>"; };
+		A00000000000000000000186 /* PhoneGoals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneGoals.swift; sourceTree = "<group>"; };
+		A00000000000000000000188 /* PhoneTasks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneTasks.swift; sourceTree = "<group>"; };
+		A0000000000000000000018A /* PhoneRoutines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneRoutines.swift; sourceTree = "<group>"; };
+		A0000000000000000000018C /* PhoneJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneJournal.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -332,6 +343,7 @@
 		A00000000000000000000006 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				A00000000000000000000183 /* PhoneLists.swift */,
 				A0000000000000000000017E /* PhoneTodayLayout.swift */,
 				A00000000000000000000177 /* PhoneShellModel.swift */,
 				A00000000000000000000020 /* AppLogger.swift */,
@@ -452,6 +464,10 @@
 		A0000000000000000000000E /* iOS */ = {
 			isa = PBXGroup;
 			children = (
+				A0000000000000000000018C /* PhoneJournal.swift */,
+				A0000000000000000000018A /* PhoneRoutines.swift */,
+				A00000000000000000000188 /* PhoneTasks.swift */,
+				A00000000000000000000186 /* PhoneGoals.swift */,
 				A00000000000000000000181 /* PhoneToday.swift */,
 				A0000000000000000000017C /* PhoneCapture.swift */,
 				A0000000000000000000017A /* PhoneShell.swift */,
@@ -638,6 +654,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A00000000000000000000184 /* PhoneLists.swift in Sources */,
 				A0000000000000000000017F /* PhoneTodayLayout.swift in Sources */,
 				A00000000000000000000178 /* PhoneShellModel.swift in Sources */,
 				A00000000000000000000080 /* AppLogger.swift in Sources */,
@@ -709,6 +726,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A0000000000000000000018D /* PhoneJournal.swift in Sources */,
+				A0000000000000000000018B /* PhoneRoutines.swift in Sources */,
+				A00000000000000000000189 /* PhoneTasks.swift in Sources */,
+				A00000000000000000000187 /* PhoneGoals.swift in Sources */,
+				A00000000000000000000185 /* PhoneLists.swift in Sources */,
 				A00000000000000000000182 /* PhoneToday.swift in Sources */,
 				A00000000000000000000180 /* PhoneTodayLayout.swift in Sources */,
 				A0000000000000000000017D /* PhoneCapture.swift in Sources */,

@@ -451,7 +451,7 @@ final class AppState: ObservableObject {
       .sorted { $0.createdAt > $1.createdAt }
   }
 
-  static let somedayTag = "someday"
+  nonisolated static let somedayTag = "someday"
 
   /// Every task except the snoozed ones, for Today's plan.
   var unsnoozedTasks: [TaskEntity] {
