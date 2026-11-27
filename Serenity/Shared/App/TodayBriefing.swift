@@ -7,7 +7,7 @@ struct AttentionItem: Identifiable, Equatable {
     case inbox
     case overdue
     case goal(String)
-    case routines
+    case routine(String)
     case slackProposals
     case standup
     case shutdown
@@ -131,8 +131,8 @@ enum TodayBriefing {
         id: "routine-\(summary.id)",
         title: "\(summary.routine.title) is slipping",
         reason: "Missed on two of the last three days it was due.",
-        actionTitle: "See routines",
-        destination: .routines,
+        actionTitle: "See routine",
+        destination: .routine(summary.routine.id),
         isUrgent: true
       ))
     }

@@ -3837,27 +3837,7 @@ private struct ActionHubSectionView: View {
     }
   }
 
-  private enum TaskListFilter: String, CaseIterable, Identifiable {
-    case active
-    case inbox
-    case all
-    case completed
-
-    var id: String { rawValue }
-
-    var title: String {
-      switch self {
-      case .active:
-        return "Active"
-      case .inbox:
-        return "Inbox"
-      case .all:
-        return "All"
-      case .completed:
-        return "Completed"
-      }
-    }
-  }
+  private typealias TaskListFilter = ActionHubTaskFilter
 
   /// Tasks read best grouped by how soon they matter rather than as one flat
   /// due-date sort.
@@ -3961,6 +3941,16 @@ private struct ActionHubSectionView: View {
       searchFocused = true
       appState.shouldFocusSectionSearch = false
     }
+    .onAppear(perform: applyRequestedFilter)
+    .onChange(of: appState.requestedActionHubFilter) { _, _ in applyRequestedFilter() }
+  }
+
+  private func applyRequestedFilter() {
+    guard let filter = appState.requestedActionHubFilter else { return }
+    activeTab = .tasks
+    taskFilter = filter
+    searchQuery = ""
+    appState.requestedActionHubFilter = nil
   }
 
   private var slackProposalBanner: some View {
@@ -4898,17 +4888,7 @@ private struct ActionHubSectionView: View {
 
     return appState.tasks
       .filter { task in
-        switch taskFilter {
-        case .all:
-          break
-        case .active:
-          if task.completed { return false }
-        case .inbox:
-          if task.completed || task.dueDate != nil { return false }
-        case .completed:
-          if !task.completed { return false }
-        }
-
+        guard taskFilter.includes(task) else { return false }
         guard !query.isEmpty else { return true }
         let haystack = [
           task.title,
@@ -14670,6 +14650,7 @@ private struct RoutinesSectionView: View {
   @EnvironmentObject private var appState: AppState
   @State private var editorTarget: RoutineEditorTarget?
   @State private var showArchived = false
+  @State private var highlightedRoutineID: String?
 
   var body: some View {
     let summaries = appState.routineSummaries()
@@ -14717,6 +14698,12 @@ private struct RoutinesSectionView: View {
 
       if !appState.archivedRoutines.isEmpty {
         archivedSection
+      }
+    }
+    .onAppear {
+      if let id = appState.focusedRoutineID {
+        highlightedRoutineID = id
+        appState.focusedRoutineID = nil
       }
     }
     .sheet(item: $editorTarget) { target in
@@ -14773,6 +14760,9 @@ private struct RoutinesSectionView: View {
         RoutineRow(summary: summary) { action in
           handle(action, for: summary.routine)
         }
+        .background(
+          highlightedRoutineID == summary.routine.id ? SerenityPalette.attention.opacity(0.08) : Color.clear
+        )
       }
     }
     .padding(.bottom, 6)
@@ -15182,6 +15172,7 @@ enum FocusBlockTiming {
 private struct TodayNeedsYouPanel: View {
   @EnvironmentObject private var appState: AppState
   let standupPending: Int
+  @State private var showSlackProposals = false
 
   var body: some View {
     let items = TodayBriefing.attentionItems(
@@ -15215,6 +15206,10 @@ private struct TodayNeedsYouPanel: View {
     }
     .padding(18)
     .routinePanel()
+    .sheet(isPresented: $showSlackProposals) {
+      SlackProposalInboxView()
+        .environmentObject(appState)
+    }
   }
 
   private func attentionCard(_ item: AttentionItem) -> some View {
@@ -15266,7 +15261,7 @@ private struct TodayNeedsYouPanel: View {
       return "calendar.badge.exclamationmark"
     case .goal:
       return "target"
-    case .routines:
+    case .routine:
       return "repeat"
     case .slackProposals:
       return "bubble.left.and.bubble.right"
@@ -15287,12 +15282,15 @@ private struct TodayNeedsYouPanel: View {
       appState.isShutdownPresented = true
     case .weeklyReview:
       appState.setSection(.review)
-    case .overdue, .slackProposals:
-      appState.setSection(.actionHub)
+    case .overdue:
+      appState.openActionHub(filter: .overdue)
+    case .slackProposals:
+      showSlackProposals = true
     case .goal(let id):
       appState.focusedGoalID = id
       appState.setSection(.goals)
-    case .routines:
+    case .routine(let id):
+      appState.focusedRoutineID = id
       appState.setSection(.routines)
     case .standup:
       appState.setSection(.standup)

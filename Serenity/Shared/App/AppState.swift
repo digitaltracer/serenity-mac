@@ -169,6 +169,10 @@ final class AppState: ObservableObject {
   }
   /// Set when another screen opens Goals on one goal; Goals expands it and clears this.
   @Published var focusedGoalID: String?
+  /// A routine to point out when Routines next opens.
+  @Published var focusedRoutineID: String?
+  /// The ActionHub task filter to open on, set by links from Today.
+  @Published var requestedActionHubFilter: ActionHubTaskFilter?
   /// Shows the voice capture sheet. The Mac also opens it as a floating panel from the global shortcut.
   @Published var isVoiceCapturePresented = false
   /// A deletion that can still be taken back, shown as a prominent bar until it times out.
@@ -2977,6 +2981,11 @@ final class AppState: ObservableObject {
   func focusQuickCapture() {
     setSection(.home)
     shouldFocusQuickCapture = true
+  }
+
+  func openActionHub(filter: ActionHubTaskFilter) {
+    requestedActionHubFilter = filter
+    setSection(.actionHub)
   }
 
   /// ⌘F narrows the list you are looking at; ⌘K searches everything.

@@ -88,6 +88,39 @@ final class TodayBriefingTests: XCTestCase {
     XCTAssertFalse(items.contains(where: \.isUrgent))
   }
 
+  func testAttentionLinksPointAtWhatTheyNamed() {
+    let routine = RoutineEntity(id: "walk", title: "Walk", schedule: .daily, timeOfDay: .evening, archived: false, createdAt: date(8).addingTimeInterval(-30 * 86_400), updatedAt: date(8))
+    let yesterday = RoutineDay.key(for: date(12).addingTimeInterval(-3 * 86_400), calendar: calendar)
+    let slipping = RoutineStreaks.summary(for: routine, checks: [yesterday: .done], now: date(12), calendar: calendar)
+
+    let items = TodayBriefing.attentionItems(
+      inboxCount: 0,
+      overdueCount: 2,
+      goalReports: [],
+      routineSummaries: [slipping],
+      pendingProposals: 1,
+      standupPending: 0
+    )
+
+    XCTAssertEqual(items.map(\.destination), [.routine("walk"), .overdue, .slackProposals])
+  }
+
+  func testActionHubOverdueFilterKeepsOnlyOpenTasksPastTheirDay() {
+    let now = date(12)
+    func task(_ id: String, due: Date?, done: Bool = false) -> TaskEntity {
+      TaskEntity(id: id, title: id, description: nil, completed: done, completedAt: nil, priority: .medium, dueDate: due, projectId: nil, tags: [], createdAt: now, updatedAt: now, subtasks: [], recurring: nil, userId: nil)
+    }
+    let tasks = [
+      task("late", due: now.addingTimeInterval(-2 * 86_400)),
+      task("late-done", due: now.addingTimeInterval(-2 * 86_400), done: true),
+      task("today", due: calendar.startOfDay(for: now)),
+      task("undated", due: nil),
+    ]
+
+    XCTAssertEqual(tasks.filter { ActionHubTaskFilter.overdue.includes($0, now: now, calendar: calendar) }.map(\.id), ["late"])
+    XCTAssertEqual(tasks.filter { ActionHubTaskFilter.inbox.includes($0, now: now, calendar: calendar) }.map(\.id), ["undated"])
+  }
+
   func testRoutineSlipsAfterTwoMissesInThreeDays() {
     let routine = RoutineEntity(id: "r", title: "Walk", schedule: .daily, timeOfDay: .evening, archived: false, createdAt: date(8).addingTimeInterval(-30 * 86_400), updatedAt: date(8))
     let yesterday = RoutineDay.key(for: date(12).addingTimeInterval(-3 * 86_400), calendar: calendar)

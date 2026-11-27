@@ -54,6 +54,43 @@ enum TaskPriorityFilter: String, CaseIterable, Identifiable {
   }
 }
 
+/// The task lists ActionHub can show.
+enum ActionHubTaskFilter: String, CaseIterable, Identifiable {
+  case active
+  case overdue
+  case inbox
+  case all
+  case completed
+
+  var id: String { rawValue }
+
+  var title: String {
+    switch self {
+    case .active: return "Active"
+    case .overdue: return "Overdue"
+    case .inbox: return "Inbox"
+    case .all: return "All"
+    case .completed: return "Completed"
+    }
+  }
+
+  func includes(_ task: TaskEntity, now: Date = Date(), calendar: Calendar = .current) -> Bool {
+    switch self {
+    case .all:
+      return true
+    case .active:
+      return !task.completed
+    case .overdue:
+      guard let due = task.dueDate else { return false }
+      return !task.completed && due < calendar.startOfDay(for: now)
+    case .inbox:
+      return !task.completed && task.dueDate == nil
+    case .completed:
+      return task.completed
+    }
+  }
+}
+
 struct TaskWorkflowFilter: Equatable {
   var query = ""
   var completion: TaskCompletionFilter = .open
