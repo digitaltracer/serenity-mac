@@ -7573,7 +7573,7 @@ private struct CostCenterSectionView: View {
         HStack(alignment: .center, spacing: 10) {
           Label("Missing pricing for \(missingRateKeys.count) model\(missingRateKeys.count == 1 ? "" : "s")", systemImage: "exclamationmark.triangle.fill")
             .font(SerenityType.sectionTitle)
-            .foregroundStyle(.orange)
+            .foregroundStyle(SerenityPalette.attention)
           Spacer()
           Button {
             Task { await refreshLiteLLM() }
@@ -9458,7 +9458,7 @@ private struct DatabaseBackendConfigurationPanel: View {
     case .succeeded(let message):
       Text(message)
         .font(SerenityType.caption)
-        .foregroundStyle(.green)
+        .foregroundStyle(SerenityPalette.routineAccent)
     case .failed(let message):
       Text(message)
         .font(SerenityType.caption)
@@ -11134,7 +11134,7 @@ private struct SettingsSectionView: View {
     case .succeeded(let message):
       Text(message)
         .font(SerenityType.caption)
-        .foregroundStyle(.green)
+        .foregroundStyle(SerenityPalette.routineAccent)
     case .failed(let message):
       Text(message)
         .font(SerenityType.caption)
@@ -17460,7 +17460,7 @@ private struct ClaudeConnectorSetup: View {
         if let errorMessage {
           Text(errorMessage)
             .font(SerenityType.caption)
-            .foregroundStyle(.orange)
+            .foregroundStyle(SerenityPalette.attention)
             .fixedSize(horizontal: false, vertical: true)
         }
       }

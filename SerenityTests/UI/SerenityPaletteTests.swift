@@ -134,9 +134,46 @@ final class SerenityPaletteTests: XCTestCase {
   func testLightAccentRemainsBlue() {
     let components = rgba(SerenityPalette.accent, appearance: .aqua)
 
-    XCTAssertEqual(components.red, 0.27, accuracy: 0.01)
-    XCTAssertEqual(components.green, 0.52, accuracy: 0.01)
-    XCTAssertEqual(components.blue, 0.95, accuracy: 0.01)
+    XCTAssertGreaterThan(components.blue, components.green + 0.3)
+    XCTAssertGreaterThan(components.green, components.red)
+  }
+
+  func testLightFilledButtonsKeepWhiteLabelsReadable() {
+    let background = rgba(SerenityPalette.primaryActionBackground, appearance: .aqua)
+    let ratio = contrastRatio(
+      foreground: rgba(SerenityPalette.primaryActionForeground, appearance: .aqua),
+      background: background,
+      canvas: background
+    )
+    XCTAssertGreaterThanOrEqual(ratio, 4.5)
+  }
+
+  func testLightAccentTextMeetsContrastOnEveryLightSurface() {
+    let surfaces: [(String, Color)] = [
+      ("windowBackground", SerenityPalette.windowBackground),
+      ("sidebarBackground", SerenityPalette.sidebarBackground),
+      ("panelBackground", SerenityPalette.panelBackground),
+      ("panelBackgroundRaised", SerenityPalette.panelBackgroundRaised),
+      ("innerCardBackground", SerenityPalette.innerCardBackground),
+      ("inputBackground", SerenityPalette.inputBackground),
+    ]
+    let texts: [(String, Color)] = [
+      ("accent", SerenityPalette.accent),
+      ("routineAccent", SerenityPalette.routineAccent),
+      ("attention", SerenityPalette.attention),
+    ]
+
+    for (textName, text) in texts {
+      for (surfaceName, surface) in surfaces {
+        let background = rgba(surface, appearance: .aqua)
+        let ratio = contrastRatio(
+          foreground: rgba(text, appearance: .aqua),
+          background: background,
+          canvas: background
+        )
+        XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(textName) on \(surfaceName) is \(ratio):1")
+      }
+    }
   }
 
   func testDarkAmbientGlowIsTransparent() {

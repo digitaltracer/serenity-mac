@@ -62,12 +62,14 @@ enum SerenityUI {
   }
 
   enum Palette {
+    /// Links and accent text; #2A62CC in light keeps 4.5:1 on every light surface.
     static let accent = SerenityUI.dynamicColor(
-      light: (0.27, 0.52, 0.95, 1.0),
+      light: (0.165, 0.384, 0.800, 1.0),
       dark: \.accent
     )
+    /// Filled buttons; #2F6FE0 in light keeps white labels at 4.5:1.
     static let primaryActionBackground = SerenityUI.dynamicColor(
-      light: (0.27, 0.52, 0.95, 1.0),
+      light: (0.184, 0.435, 0.878, 1.0),
       dark: \.primaryActionBackground
     )
     static let primaryActionForeground = SerenityUI.dynamicColor(
@@ -165,12 +167,12 @@ enum SerenityUI {
     )
     /// The app mark's green, used for routines so habits read apart from tasks and goals.
     static let routineAccent = SerenityUI.dynamicColor(
-      light: (0.07, 0.52, 0.38, 1.0),
+      light: (0.06, 0.47, 0.34, 1.0),
       dark: \.routineAccent
     )
     /// Something needs you: behind pace, a missed day, a slipping routine.
     static let attention = SerenityUI.dynamicColor(
-      light: (0.70, 0.40, 0.04, 1.0),
+      light: (0.62, 0.35, 0.04, 1.0),
       dark: \.attention
     )
   }
