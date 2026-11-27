@@ -195,6 +195,35 @@ final class WeeklyReviewStateTests: XCTestCase {
     XCTAssertTrue(state.focusBlocks.isEmpty)
   }
 
+  func testPickedTimesAreBookedInsteadOfTheProposedOnes() async throws {
+    let state = try await makeState()
+    let start = Date().addingTimeInterval(86_400)
+    let proposed = DateInterval(start: start, duration: 5_400)
+    let picked = DateInterval(start: start.addingTimeInterval(3 * 3_600), duration: 5_400)
+    await prepare(state, action: .bookFocus(title: "Ship focus", goalId: nil, slots: [proposed]))
+
+    await state.acceptFinding("test:1", weekKey: weekKey, slots: [picked])
+
+    let accepted = try XCTUnwrap(state.weeklyReview(forWeek: weekKey)?.payload.liveActions.first)
+    XCTAssertEqual(accepted.action, .bookFocus(title: "Ship focus", goalId: nil, slots: [picked]))
+    XCTAssertTrue(accepted.title.hasPrefix("Book "))
+    XCTAssertEqual(state.focusBlocks.count, 1)
+    XCTAssertEqual(state.focusBlocks.first?.start.timeIntervalSince(picked.start) ?? .infinity, 0, accuracy: 1)
+  }
+
+  func testDraftingAnEmailWritesANoteAndNeverSends() async throws {
+    let state = try await makeState()
+    _ = await state.createTask(title: "Send Northwind invoice reminder", priority: .medium, dueDate: nil, tags: [], subtaskTitles: [], id: "inv")
+    var copied: String?
+
+    let draft = await state.draftEmail(forTask: "inv") { copied = $0 }
+
+    XCTAssertEqual(copied, draft)
+    let comment = try XCTUnwrap(state.tasks.first { $0.id == "inv" }?.activity.first { $0.kind == .comment })
+    XCTAssertTrue(comment.text.hasPrefix("Email draft:"))
+    XCTAssertTrue(comment.text.contains("Subject: Northwind invoice reminder"))
+  }
+
   func testNotUsefulIsRecordedAndFeedsLaterWeeks() async throws {
     let state = try await makeState()
     await prepare(state, action: .firstOnToday(taskId: "none"))

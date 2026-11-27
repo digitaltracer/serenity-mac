@@ -150,6 +150,7 @@ private struct WeeklyRecapView: View {
   let onOpenHistory: (String) -> Void
 
   @State private var selectedDay = 0
+  @State private var showSources = false
 
   private var format: RecapFormat { ReviewStyle.format }
 
@@ -534,11 +535,29 @@ private struct WeeklyRecapView: View {
     if recap.usedJournal { parts.append(format.count(sources.journal, "journal entry", plural: "journal entries")) }
     parts.append(format.count(sources.routineChecks, "routine check-in"))
     parts.append(format.count(sources.calendar, "calendar event"))
+    switch (sources.slack, sources.github) {
+    case (0, 0): break
+    case (let slack, 0): parts.append(format.count(slack, "Slack capture"))
+    case (0, let github): parts.append(format.count(github, "GitHub capture"))
+    case (let slack, let github): parts.append("\(slack) Slack and \(github) GitHub captures")
+    }
     let model = review?.payload.writtenByModel == true ? " Your AI provider only reworded the findings." : ""
-    return Text("Counted in Serenity from \(format.list(parts)).\(model)")
-      .font(SerenityType.caption)
-      .foregroundStyle(SerenityPalette.textSecondary)
-      .fixedSize(horizontal: false, vertical: true)
+    return VStack(alignment: .leading, spacing: 6) {
+      Text("Counted in Serenity from \(format.list(parts)).\(model)")
+        .font(SerenityType.caption)
+        .foregroundStyle(SerenityPalette.textSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+      if !recap.sourceItems.isEmpty {
+        Button("See every source") { showSources = true }
+          .buttonStyle(.plain)
+          .font(SerenityType.caption.weight(.medium))
+          .foregroundStyle(SerenityPalette.accent)
+          .hoverCursor(.pointingHand)
+      }
+    }
+    .sheet(isPresented: $showSources) {
+      RecapSourcesSheet(recap: recap)
+    }
   }
 
   // MARK: History
@@ -596,6 +615,23 @@ private struct WeeklyFindingCard: View {
   @State private var evidenceOpen = false
   @State private var reasonsOpen = false
   @State private var working = false
+  @State private var pickingTimes = false
+  @State private var drafted = false
+
+  /// The proposed booking, when the action books focus time.
+  private var proposedSlots: [DateInterval]? {
+    if case .bookFocus(_, _, let slots) = finding.action { return slots }
+    return nil
+  }
+
+  /// The stuck task, when it reads like a message someone is waiting on.
+  private var draftableTaskId: String? {
+    guard finding.kind == .stuckTask,
+          let task = appState.tasks.first(where: { $0.id == finding.subjectId }),
+          WeeklyRecap.looksLikeMessage(task.title)
+    else { return nil }
+    return task.id
+  }
 
   private var accepted: WeeklyAcceptedAction? {
     review.payload.liveActions.first { $0.findingId == finding.id }
@@ -691,6 +727,18 @@ private struct WeeklyFindingCard: View {
       }
     }
     .reviewPanel()
+    .sheet(isPresented: $pickingTimes) {
+      FocusSlotPickerSheet(
+        proposed: proposedSlots ?? [],
+        options: appState.otherFocusSlots(minutes: Int((proposedSlots?.first?.duration ?? Double(WeeklyRecap.focusSlotMinutes) * 60) / 60))
+      ) { chosen in
+        working = true
+        Task {
+          await appState.acceptFinding(finding.id, weekKey: review.weekKey, slots: chosen)
+          working = false
+        }
+      }
+    }
   }
 
   @ViewBuilder
@@ -727,11 +775,33 @@ private struct WeeklyFindingCard: View {
           .hoverCursor(.pointingHand)
           .disabled(working)
         }
+        if proposedSlots != nil {
+          Button("Pick other times") { pickingTimes = true }
+            .buttonStyle(SerenitySecondaryButtonStyle())
+            .hoverCursor(.pointingHand)
+            .disabled(working)
+        }
+        if let taskId = draftableTaskId {
+          Button(drafted ? "Draft again" : "Draft the email") {
+            Task {
+              await appState.draftEmail(forTask: taskId)
+              drafted = true
+            }
+          }
+          .buttonStyle(SerenitySecondaryButtonStyle())
+          .hoverCursor(.pointingHand)
+        }
         Button("Not useful") {
           withAnimation(.easeOut(duration: 0.15)) { reasonsOpen.toggle() }
         }
         .buttonStyle(SerenitySecondaryButtonStyle())
         .hoverCursor(.pointingHand)
+      }
+      if drafted {
+        Label("A draft is in the task's notes and on the clipboard. Nothing was sent.", systemImage: "doc.on.clipboard")
+          .font(SerenityType.caption)
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .fixedSize(horizontal: false, vertical: true)
       }
       if reasonsOpen {
         VStack(alignment: .leading, spacing: 6) {
@@ -765,6 +835,145 @@ private struct WeeklyFindingCard: View {
     case .pauseGoal:
       return "Paused for this week."
     }
+  }
+}
+
+// MARK: - Pick other times
+
+/// Every free slot over the next week, the proposed ones ticked; booking happens only on confirm.
+private struct FocusSlotPickerSheet: View {
+  let proposed: [DateInterval]
+  let options: [DateInterval]
+  let onBook: ([DateInterval]) -> Void
+
+  @Environment(\.dismiss) private var dismiss
+  @State private var chosen: Set<DateInterval> = []
+
+  private var format: RecapFormat { ReviewStyle.format }
+
+  private var allSlots: [DateInterval] {
+    Array(Set(options + proposed)).sorted { $0.start < $1.start }
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text("Pick other times")
+          .font(SerenityType.sectionTitle)
+        Text("Free on your plan over the next week. Nothing is booked until you confirm.")
+          .font(SerenityType.body)
+          .foregroundStyle(SerenityPalette.textSecondary)
+      }
+
+      ScrollView {
+        VStack(alignment: .leading, spacing: 4) {
+          ForEach(allSlots, id: \.self) { slot in
+            Button {
+              if chosen.contains(slot) { chosen.remove(slot) } else { chosen.insert(slot) }
+            } label: {
+              HStack(spacing: 10) {
+                SerenityCheckbox(isOn: chosen.contains(slot), size: 16)
+                Text(format.dayLabel(slot.start))
+                  .font(SerenityType.bodyMedium)
+                  .frame(width: 64, alignment: .leading)
+                Text("\(format.time(slot.start))–\(format.time(slot.end))")
+                  .font(SerenityType.body)
+                  .foregroundStyle(SerenityPalette.textSecondary)
+                Spacer()
+              }
+              .contentShape(Rectangle())
+              .padding(.vertical, 4)
+            }
+            .buttonStyle(.plain)
+            .hoverCursor(.pointingHand)
+          }
+        }
+      }
+      .frame(minHeight: 160, maxHeight: 360)
+
+      HStack {
+        Spacer()
+        Button("Cancel") { dismiss() }
+          .buttonStyle(SerenitySecondaryButtonStyle())
+          .keyboardShortcut(.cancelAction)
+        Button(chosen.count == 1 ? "Book 1 block" : "Book \(chosen.count) blocks") {
+          onBook(Array(chosen))
+          dismiss()
+        }
+        .buttonStyle(SerenityPrimaryButtonStyle())
+        .keyboardShortcut(.defaultAction)
+        .disabled(chosen.isEmpty)
+      }
+    }
+    .padding(20)
+    .frame(minWidth: 380)
+    .onAppear { chosen = Set(proposed) }
+  }
+}
+
+// MARK: - Every source
+
+private struct RecapSourcesSheet: View {
+  let recap: WeeklyRecap
+
+  @Environment(\.dismiss) private var dismiss
+
+  private var format: RecapFormat { ReviewStyle.format }
+
+  var body: some View {
+    let groups = WeeklyRecap.SourceItem.Kind.allCases.compactMap { kind -> (WeeklyRecap.SourceItem.Kind, [WeeklyRecap.SourceItem])? in
+      let items = recap.sourceItems.filter { $0.kind == kind }
+      return items.isEmpty ? nil : (kind, items)
+    }
+
+    VStack(alignment: .leading, spacing: 14) {
+      HStack {
+        VStack(alignment: .leading, spacing: 2) {
+          Text("Every source")
+            .font(SerenityType.sectionTitle)
+          Text("What the recap for \(ReviewStyle.weekRange(recap.weekStart)) counted, all from Serenity on this device.")
+            .font(SerenityType.body)
+            .foregroundStyle(SerenityPalette.textSecondary)
+        }
+        Spacer()
+        Button("Done") { dismiss() }
+          .buttonStyle(SerenityPrimaryButtonStyle())
+          .keyboardShortcut(.defaultAction)
+      }
+
+      ScrollView {
+        VStack(alignment: .leading, spacing: 16) {
+          ForEach(groups, id: \.0) { kind, items in
+            VStack(alignment: .leading, spacing: 6) {
+              Text("\(kind.title) · \(items.count)")
+                .font(SerenityType.caption.weight(.semibold))
+                .foregroundStyle(SerenityPalette.textSecondary)
+              ForEach(items) { item in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                  Text(format.dayLabel(item.date))
+                    .font(SerenityType.caption.weight(.semibold))
+                    .foregroundStyle(SerenityPalette.textSecondary)
+                    .frame(width: 56, alignment: .leading)
+                  Text(item.title)
+                    .font(SerenityType.body)
+                    .foregroundStyle(SerenityPalette.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                  if !item.detail.isEmpty {
+                    Text(item.detail)
+                      .font(SerenityType.caption)
+                      .foregroundStyle(SerenityPalette.textSecondary)
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+      .frame(minHeight: 200, maxHeight: 520)
+    }
+    .padding(20)
+    .frame(minWidth: 520)
   }
 }
 

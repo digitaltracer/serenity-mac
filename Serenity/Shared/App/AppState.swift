@@ -4065,18 +4065,49 @@ final class AppState: ObservableObject {
   }
 
   /// Does what the finding offers and records how to take it back.
-  func acceptFinding(_ findingId: String, weekKey: String, now: Date = Date()) async {
+  /// Accepts a finding's action; `slots` books those times instead of the ones it proposed.
+  func acceptFinding(_ findingId: String, weekKey: String, slots: [DateInterval]? = nil, now: Date = Date()) async {
     guard let review = weeklyReview(forWeek: weekKey),
           let finding = review.payload.findings.first(where: { $0.id == findingId }),
-          let action = finding.action,
+          var action = finding.action,
           !review.payload.liveActions.contains(where: { $0.findingId == findingId })
     else { return }
-    guard let accepted = await perform(action, id: findingId, findingId: findingId, kind: finding.kind, title: finding.actionTitle ?? finding.title, now: now) else { return }
+    var title = finding.actionTitle ?? finding.title
+    if let slots, case .bookFocus(let blockTitle, let goalId, _) = action {
+      guard !slots.isEmpty else { return }
+      let chosen = slots.sorted { $0.start < $1.start }
+      action = .bookFocus(title: blockTitle, goalId: goalId, slots: chosen)
+      title = "Book \(RecapFormat(calendar: WeeklyReview.calendar, locale: .current).slotList(chosen))"
+    }
+    guard let accepted = await perform(action, id: findingId, findingId: findingId, kind: finding.kind, title: title, now: now) else { return }
     await updateWeeklyReview(weekKey: weekKey, now: now) { payload in
       payload.actions.removeAll { $0.id == accepted.id }
       payload.actions.append(accepted)
     }
     syncTaskNotifications()
+  }
+
+  /// Free weekday times over the next week for "Pick other times", each `minutes` long.
+  func otherFocusSlots(minutes: Int = WeeklyRecap.focusSlotMinutes, now: Date = Date()) -> [DateInterval] {
+    let calendar = WeeklyReview.calendar
+    return WeeklyRecap.openSlots(
+      busy: WeeklyRecap.busyIntervals(tasks: tasks, focusBlocks: focusBlocks, calendar: calendar),
+      from: now,
+      until: calendar.date(byAdding: .day, value: 8, to: calendar.startOfDay(for: now)) ?? now,
+      hours: WeeklyRecap.otherSlotHours,
+      minutes: minutes,
+      calendar: calendar
+    )
+  }
+
+  /// Writes a reply draft into the task's notes and onto the clipboard. Nothing is sent.
+  @discardableResult
+  func draftEmail(forTask taskId: String, copy: (String) -> Void = StandupClipboard.copy) async -> String? {
+    guard let task = tasks.first(where: { $0.id == taskId }) else { return nil }
+    let draft = WeeklyRecap.emailDraft(for: task)
+    await addTaskComment(taskID: taskId, text: "Email draft:\n\n\(draft)")
+    copy(draft)
+    return draft
   }
 
   private func perform(

@@ -494,6 +494,58 @@ final class WeeklyRecapTests: XCTestCase {
     XCTAssertFalse(recap.stalled.contains { $0.id == "goal:ship" })
   }
 
+  func testSourcesCountSlackAndGitHubCapturesAndListEverything() {
+    var inputs = WeeklyRecapInputs()
+    inputs.routines = [routine("pages", "Morning pages")]
+    inputs.routineChecks = [check("pages", date(11, 10))]
+    inputs.tasks = [
+      task("finished", done: date(11, 11), created: date(11, 2)),
+      task("from slack", tags: ["slack"], created: date(11, 12)),
+      task("old slack", tags: ["slack"], created: date(11, 2)),
+      task("from github", done: date(11, 13), tags: ["github", "pull-request"], created: date(11, 13)),
+      event("standup", at: date(11, 12, hour: 10)),
+    ]
+    inputs.focusBlocks = [block("deep", start: date(11, 10, hour: 9), minutes: 90)]
+
+    let recap = build(inputs)
+
+    XCTAssertEqual(recap.sources.slack, 1)
+    XCTAssertEqual(recap.sources.github, 1)
+    XCTAssertEqual(recap.sourceItems.filter { $0.kind == .task }.map(\.title), ["finished", "from github"])
+    XCTAssertEqual(recap.sourceItems.filter { $0.kind == .slack }.map(\.title), ["from slack"])
+    XCTAssertEqual(recap.sourceItems.filter { $0.kind == .session }.map(\.detail), ["1.5 h"])
+    XCTAssertEqual(recap.sourceItems.filter { $0.kind == .routineCheck }.map(\.title), ["Morning pages"])
+    XCTAssertEqual(recap.sourceItems.filter { $0.kind == .calendar }.map(\.title), ["standup"])
+    XCTAssertEqual(recap.sourceItems.filter { $0.kind == .task }.count, recap.sources.tasks)
+  }
+
+  func testOtherTimesSkipBusySlotsAndWeekends() {
+    // Friday 13 November, 8:00.
+    let from = date(11, 13, hour: 8)
+    let busy = [DateInterval(start: date(11, 13, hour: 9), duration: 3_600)]
+    let slots = WeeklyRecap.openSlots(busy: busy, from: from, until: date(11, 17, hour: 0), hours: [9, 14], minutes: 90, calendar: calendar)
+
+    XCTAssertEqual(slots.map(\.start), [date(11, 13, hour: 14), date(11, 16, hour: 9), date(11, 16, hour: 14)])
+  }
+
+  func testSlotListNamesEachTimeWhenTheyDiffer() {
+    let format = RecapFormat(calendar: calendar, locale: locale)
+    XCTAssertEqual(
+      format.slotList([DateInterval(start: date(11, 17, hour: 9), duration: 5_400), DateInterval(start: date(11, 19, hour: 14), duration: 5_400)]),
+      "Tue 17 9:00–10:30 and Thu 19 14:00–15:30"
+    )
+  }
+
+  func testEmailDraftOnlyForTasksThatReadLikeAMessage() {
+    XCTAssertTrue(WeeklyRecap.looksLikeMessage("Send Northwind invoice reminder"))
+    XCTAssertTrue(WeeklyRecap.looksLikeMessage("Reply to Sam about the lease"))
+    XCTAssertFalse(WeeklyRecap.looksLikeMessage("Fix the CloudKit sync conflict"))
+
+    let draft = WeeklyRecap.emailDraft(for: task("Send Northwind invoice reminder"))
+    XCTAssertTrue(draft.hasPrefix("Subject: Northwind invoice reminder\n"))
+    XCTAssertTrue(draft.contains("follow up on Northwind invoice reminder"))
+  }
+
   func testNoFreeMorningMeansNoBookingAction() throws {
     var inputs = slippingGoalInputs()
     for day in 16...20 {

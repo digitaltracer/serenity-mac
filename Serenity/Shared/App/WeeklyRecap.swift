@@ -230,6 +230,39 @@ struct WeeklyRecap: Equatable {
     var journal = 0
     var routineChecks = 0
     var calendar = 0
+    var slack = 0
+    var github = 0
+  }
+
+  /// One thing the recap counted, for "See every source".
+  struct SourceItem: Equatable, Identifiable {
+    enum Kind: String, CaseIterable {
+      case task
+      case session
+      case journal
+      case routineCheck
+      case calendar
+      case slack
+      case github
+
+      var title: String {
+        switch self {
+        case .task: return "Finished tasks"
+        case .session: return "Focus sessions"
+        case .journal: return "Journal entries"
+        case .routineCheck: return "Routine check-ins"
+        case .calendar: return "Calendar events"
+        case .slack: return "Slack captures"
+        case .github: return "GitHub captures"
+        }
+      }
+    }
+
+    let id: String
+    let kind: Kind
+    let title: String
+    let date: Date
+    let detail: String
   }
 
   let weekStart: Date
@@ -245,6 +278,7 @@ struct WeeklyRecap: Equatable {
   let moved: [Line]
   let stalled: [Line]
   let sources: SourceCounts
+  let sourceItems: [SourceItem]
   let usedJournal: Bool
 
   var hasPatterns: Bool { weeksOfHistory >= WeeklyRecap.historyWeeks }
@@ -256,6 +290,8 @@ struct WeeklyRecap: Equatable {
   static let focusSlotMinutes = 90
   static let calendarEventMinutes: Double = 60
   static let somedayTag = "someday"
+  static let slackTag = "slack"
+  static let githubTag = "github"
 
   /// Journal mood on a five-point scale, low to high.
   static func moodScore(_ mood: JournalMood) -> Int {
@@ -385,6 +421,7 @@ private struct Builder {
       moved: movedLines(goals: goals, routines: routines),
       stalled: stalledLines(findings: findings, goals: goals, routines: routines),
       sources: sourceCounts(),
+      sourceItems: sourceItems(),
       usedJournal: inputs.useJournal
     )
   }
@@ -613,7 +650,46 @@ private struct Builder {
       GoalReports.date(fromDayKey: check.day, calendar: calendar).map { inWeek($0) } ?? false
     }.count
     counts.calendar = calendarEvents.filter { inWeek($0.dueDate!) }.count
+    counts.slack = captures(tagged: WeeklyRecap.slackTag).count
+    counts.github = captures(tagged: WeeklyRecap.githubTag).count
     return counts
+  }
+
+  /// Tasks brought in from Slack or GitHub during the week.
+  func captures(tagged tag: String) -> [TaskEntity] {
+    inputs.tasks.filter { $0.tags.contains(tag) && inWeek($0.createdAt) }
+  }
+
+  func sourceItems() -> [WeeklyRecap.SourceItem] {
+    typealias Item = WeeklyRecap.SourceItem
+    var items: [Item] = []
+    for task in tasksDone(offset: 0) {
+      items.append(Item(id: "task:\(task.id)", kind: .task, title: task.title, date: task.completedAt ?? task.updatedAt,
+                        detail: task.projectId.flatMap { projectNames[$0] } ?? ""))
+    }
+    for session in doneSessions where inWeek(session.date) {
+      items.append(Item(id: "session:\(session.id)", kind: .session, title: session.title.isEmpty ? "Focus" : session.title, date: session.date,
+                        detail: [format.hoursOneDecimal(session.hours), session.projectName].compactMap { $0 }.joined(separator: " · ")))
+    }
+    for entry in journal where inWeek(entry.date) {
+      let title = entry.title.flatMap { $0.isEmpty ? nil : $0 } ?? quote(entry)
+      items.append(Item(id: "journal:\(entry.id)", kind: .journal, title: title, date: entry.date, detail: ""))
+    }
+    let routineNames = Dictionary(inputs.routines.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+    for check in inputs.routineChecks {
+      guard let day = GoalReports.date(fromDayKey: check.day, calendar: calendar), inWeek(day) else { continue }
+      items.append(Item(id: "routine:\(check.id)", kind: .routineCheck, title: routineNames[check.routineId] ?? "Routine", date: day,
+                        detail: check.status.rawValue.capitalized))
+    }
+    for event in calendarEvents where inWeek(event.dueDate!) {
+      items.append(Item(id: "calendar:\(event.id)", kind: .calendar, title: event.title, date: event.dueDate!, detail: format.time(event.dueDate!)))
+    }
+    for (kind, tag) in [(Item.Kind.slack, WeeklyRecap.slackTag), (.github, WeeklyRecap.githubTag)] {
+      for task in captures(tagged: tag) {
+        items.append(Item(id: "\(kind.rawValue):\(task.id)", kind: kind, title: task.title, date: task.createdAt, detail: task.completed ? "Done" : "Open"))
+      }
+    }
+    return items.sorted { $0.date < $1.date }
   }
 
   // MARK: Carry-over
@@ -1132,28 +1208,16 @@ private struct Builder {
 
   /// Up to `count` free mornings this week at 9:00, spread out where possible.
   func freeSlots(count: Int, preferBusiest: Bool = false) -> [DateInterval] {
-    let busy: [DateInterval] = inputs.tasks.compactMap { task in
-      guard !task.completed, let due = task.dueDate else { return nil }
-      let parts = calendar.dateComponents([.hour, .minute], from: due)
-      guard parts.hour != 0 || parts.minute != 0 else { return nil }
-      let minutes = WeeklyRecap.isCalendarEvent(task) ? WeeklyRecap.calendarEventMinutes : TodayBriefing.defaultTaskMinutes
-      return DateInterval(start: due, duration: minutes * 60)
-    } + inputs.focusBlocks.filter { $0.status != .done && $0.end > $0.start }.map { DateInterval(start: $0.start, end: $0.end) }
-
+    let busy = WeeklyRecap.busyIntervals(tasks: inputs.tasks, focusBlocks: inputs.focusBlocks, calendar: calendar)
     let thisWeek = calendar.dateInterval(of: .weekOfYear, for: now) ?? DateInterval(start: now, duration: 7 * 86_400)
-    var candidates: [DateInterval] = []
-    var day = calendar.startOfDay(for: now)
-    while day < thisWeek.end {
-      let weekday = calendar.component(.weekday, from: day)
-      if weekday != 1 && weekday != 7,
-         let start = calendar.date(bySettingHour: WeeklyRecap.focusSlotHour, minute: 0, second: 0, of: day), start > now {
-        let slot = DateInterval(start: start, duration: Double(WeeklyRecap.focusSlotMinutes) * 60)
-        if !busy.contains(where: { $0.intersects(slot) && $0.end != slot.start && $0.start != slot.end }) {
-          candidates.append(slot)
-        }
-      }
-      day = calendar.date(byAdding: .day, value: 1, to: day) ?? thisWeek.end
-    }
+    let candidates = WeeklyRecap.openSlots(
+      busy: busy,
+      from: now,
+      until: thisWeek.end,
+      hours: [WeeklyRecap.focusSlotHour],
+      minutes: WeeklyRecap.focusSlotMinutes,
+      calendar: calendar
+    )
 
     if preferBusiest {
       let load: (DateInterval) -> Int = { slot in busy.filter { self.calendar.isDate($0.start, inSameDayAs: slot.start) }.count }
@@ -1172,6 +1236,81 @@ private struct Builder {
 
   func nextWeekday(after date: Date) -> Date {
     WeeklyReview.nextWeekday(after: date, calendar: calendar)
+  }
+}
+
+// MARK: - Open time
+
+extension WeeklyRecap {
+  /// Timed tasks, calendar events and focus blocks still to come.
+  static func busyIntervals(tasks: [TaskEntity], focusBlocks: [FocusBlockEntity], calendar: Calendar = WeeklyReview.calendar) -> [DateInterval] {
+    tasks.compactMap { task in
+      guard !task.completed, let due = task.dueDate else { return nil }
+      let parts = calendar.dateComponents([.hour, .minute], from: due)
+      guard parts.hour != 0 || parts.minute != 0 else { return nil }
+      let minutes = isCalendarEvent(task) ? calendarEventMinutes : TodayBriefing.defaultTaskMinutes
+      return DateInterval(start: due, duration: minutes * 60)
+    } + focusBlocks.filter { $0.status != .done && $0.end > $0.start }.map { DateInterval(start: $0.start, end: $0.end) }
+  }
+
+  /// Weekday slots of `minutes` starting at each of `hours`, after `from` and before `until`, that touch nothing busy.
+  static func openSlots(
+    busy: [DateInterval],
+    from: Date,
+    until: Date,
+    hours: [Int],
+    minutes: Int,
+    calendar: Calendar = WeeklyReview.calendar
+  ) -> [DateInterval] {
+    var slots: [DateInterval] = []
+    var day = calendar.startOfDay(for: from)
+    while day < until {
+      let weekday = calendar.component(.weekday, from: day)
+      if weekday != 1 && weekday != 7 {
+        for hour in hours.sorted() {
+          guard let start = calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day), start > from, start < until else { continue }
+          let slot = DateInterval(start: start, duration: Double(minutes) * 60)
+          if !busy.contains(where: { $0.intersects(slot) && $0.end != slot.start && $0.start != slot.end }) {
+            slots.append(slot)
+          }
+        }
+      }
+      day = calendar.date(byAdding: .day, value: 1, to: day) ?? until
+    }
+    return slots
+  }
+
+  /// Hours offered by "Pick other times".
+  static let otherSlotHours = [9, 11, 14, 16]
+}
+
+// MARK: - Email drafts
+
+extension WeeklyRecap {
+  private static let messageWords: Set<String> = ["email", "e-mail", "mail", "reply", "respond", "invoice", "remind", "reminder", "chase", "follow", "message", "write", "send", "ping", "nudge"]
+
+  /// Whether a stuck task reads like a message to someone, so a draft would help.
+  static func looksLikeMessage(_ title: String) -> Bool {
+    let words = Set(title.lowercased().split { !$0.isLetter && $0 != "-" }.map(String.init))
+    return !words.isDisjoint(with: messageWords)
+  }
+
+  /// A starting point to edit, never sent anywhere.
+  static func emailDraft(for task: TaskEntity) -> String {
+    var topic = task.title.trimmingCharacters(in: .whitespacesAndNewlines)
+    for lead in ["send an ", "send a ", "send the ", "send ", "email ", "reply to ", "follow up on ", "follow up with ", "follow up ", "chase ", "remind ", "write to ", "message ", "ping "] where topic.lowercased().hasPrefix(lead) {
+      topic = String(topic.dropFirst(lead.count))
+      break
+    }
+    return """
+    Subject: \(topic.prefix(1).uppercased() + topic.dropFirst())
+
+    Hi,
+
+    I wanted to follow up on \(topic). Could you let me know where things stand, or what you need from me to move it forward?
+
+    Thanks,
+    """
   }
 }
 
@@ -1288,9 +1427,11 @@ struct RecapFormat {
     list(slots.map { "\(weekday($0.start)) morning" })
   }
 
-  /// "Tue 17 and Thu 19, 9:00–10:30".
+  /// "Tue 17 and Thu 19, 9:00–10:30", or each with its own time when they differ.
   func slotList(_ slots: [DateInterval]) -> String {
     guard let first = slots.first else { return "" }
+    let sameTime = slots.allSatisfy { time($0.start) == time(first.start) && time($0.end) == time(first.end) }
+    guard sameTime else { return list(slots.map { "\(dayLabel($0.start)) \(time($0.start))–\(time($0.end))" }) }
     return "\(list(slots.map { dayLabel($0.start) })), \(time(first.start))–\(time(first.end))"
   }
 
