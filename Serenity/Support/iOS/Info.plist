@@ -29,6 +29,8 @@
   </array>
   <key>NSMicrophoneUsageDescription</key>
   <string>Serenity records voice captures so they can be transcribed into tasks, journal entries and check-ins.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Serenity transcribes voice captures on this device when OpenAI isn't set up or can't be reached.</string>
   <key>CFBundleVersion</key>
   <string>$(CURRENT_PROJECT_VERSION)</string>
   <key>SLACK_CLIENT_ID</key>

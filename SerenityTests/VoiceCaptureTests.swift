@@ -90,6 +90,20 @@ final class VoiceCaptureParserTests: XCTestCase {
     XCTAssertNil(tokens.billedSeconds)
   }
 
+  func testDictationStandsInForOpenAIUnlessNothingWasSaid() {
+    XCTAssertTrue(VoiceTranscriptionFallback.shouldFallBack(after: AIProviderAPIError.network("offline")))
+    XCTAssertTrue(VoiceTranscriptionFallback.shouldFallBack(after: AIProviderAPIError.invalidKey))
+    XCTAssertTrue(VoiceTranscriptionFallback.shouldFallBack(after: AIProviderAPIError.unexpected(503, nil)))
+    XCTAssertFalse(VoiceTranscriptionFallback.shouldFallBack(after: VoiceTranscriptionError.nothingHeard))
+    XCTAssertFalse(VoiceTranscriptionFallback.shouldFallBack(after: VoiceTranscriptionError.emptyRecording))
+  }
+
+  func testTheEngineIsNamedInTheSheet() {
+    XCTAssertEqual(VoiceTranscriptionEngine.openAI(.gpt4oMiniTranscribe).label, "gpt-4o-mini-transcribe")
+    XCTAssertEqual(VoiceTranscriptionEngine.apple(onDevice: true).label, "On-device dictation")
+    XCTAssertEqual(VoiceTranscriptionEngine.apple(onDevice: false).label, "Apple dictation")
+  }
+
   func testTranscriptionCostFollowsAudioLength() {
     XCTAssertEqual(VoiceTranscriptionClient.cost(model: .gpt4oTranscribe, seconds: 90)!, 0.009, accuracy: 1e-9)
     XCTAssertEqual(VoiceTranscriptionClient.cost(model: .gpt4oMiniTranscribe, seconds: 60)!, 0.003, accuracy: 1e-9)

@@ -9864,7 +9864,7 @@ private struct SettingsSectionView: View {
             .serenityInputField()
             .frame(maxWidth: 460)
         }
-        Text("Recordings are sent to OpenAI to be transcribed and deleted from this device straight after. Splitting the transcript into items uses your active AI provider.")
+        Text("Recordings are sent to OpenAI to be transcribed and deleted from this device straight after. With no OpenAI key, or when OpenAI can't be reached, Apple's dictation transcribes on this device instead. Splitting the transcript into items uses your active AI provider.")
           .font(SerenityType.caption)
           .foregroundStyle(SerenityPalette.textSecondary)
           .fixedSize(horizontal: false, vertical: true)
@@ -15916,6 +15916,8 @@ struct VoiceCaptureView: View {
   @State private var splitProblem: String?
   @State private var saving = false
   @State private var showTranscript = false
+  @State private var engine: VoiceTranscriptionEngine?
+  @State private var fallbackReason: String?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
@@ -15981,7 +15983,7 @@ struct VoiceCaptureView: View {
           .foregroundStyle(SerenityPalette.textSecondary)
       }
       Spacer()
-      Text(VoiceTranscriptionSettings.model.rawValue)
+      Text(engine?.label ?? VoiceTranscriptionSettings.model.rawValue)
         .font(SerenityType.caption)
         .foregroundStyle(SerenityPalette.textSecondary)
         .padding(.horizontal, 8)
@@ -16063,6 +16065,16 @@ struct VoiceCaptureView: View {
 
   private var reviewBody: some View {
     VStack(alignment: .leading, spacing: 12) {
+      if case .apple(let onDevice) = engine {
+        Label(
+          "\(onDevice ? "Transcribed on this device" : "Transcribed by Apple dictation")\(fallbackReason.map { " · \($0)" } ?? "")",
+          systemImage: "waveform"
+        )
+        .font(SerenityType.caption)
+        .foregroundStyle(SerenityPalette.textSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+      }
+
       if let splitProblem {
         Text(splitProblem)
           .font(SerenityType.caption)
@@ -16127,6 +16139,8 @@ struct VoiceCaptureView: View {
     transcript = ""
     items = []
     splitProblem = nil
+    engine = nil
+    fallbackReason = nil
     guard await VoiceRecorder.requestPermission() else {
       phase = .failed("Serenity doesn't have microphone access. Allow it in System Settings > Privacy & Security > Microphone, then try again.")
       return
@@ -16144,14 +16158,17 @@ struct VoiceCaptureView: View {
     phase = .transcribing
     Task {
       do {
-        let text = try await appState.transcribeVoiceCapture(fileURL: url)
+        let result = try await appState.transcribeVoiceCapture(fileURL: url)
+        let text = result.text
         transcript = text
+        engine = result.engine
+        fallbackReason = result.fallbackReason
         phase = .splitting
         do {
           items = try await appState.splitVoiceCapture(transcript: text)
         } catch {
-          items = [VoiceCaptureItem(kind: .task, text: text)]
-          splitProblem = "Couldn't split it into separate items (\(error.localizedDescription)), so it's one task you can edit."
+          items = VoiceGoalMatcher.split(text, goals: appState.voiceCaptureContext.goals)
+          splitProblem = "Couldn't sort it with your AI provider (\(error.localizedDescription)), so goal check-ins were matched by unit and the rest is one task you can edit."
         }
         phase = .review
       } catch {

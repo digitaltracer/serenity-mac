@@ -433,17 +433,21 @@ actor AIWorkflowService {
 
   // MARK: - Voice capture
 
-  /// Transcription always goes to OpenAI, so it needs an enabled OpenAI key whatever the active provider is.
-  func transcribeVoiceCapture(fileURL: URL) async throws -> String {
+  /// OpenAI transcribes when an enabled OpenAI key exists, whatever the active provider is. With no key,
+  /// or when that request fails, Apple's Speech framework transcribes on the device instead.
+  func transcribeVoiceCapture(fileURL: URL) async throws -> VoiceTranscript {
     defer { try? FileManager.default.removeItem(at: fileURL) }
     let repositories = try await requireRepositories()
     let openAI = try repositories.credentials.fetchAll(enabledOnly: true)
       .filter { $0.provider == .openai }
       .sorted { $0.priority < $1.priority }
+
+    var fallbackReason = "No OpenAI key"
     for credential in openAI {
-      if let key = try secretStore.secret(for: keychainKeyForCredential(credential.id)), !key.isEmpty {
-        let model = VoiceTranscriptionSettings.model
-        let recordedSeconds = try? await AVURLAsset(url: fileURL).load(.duration).seconds
+      guard let key = try secretStore.secret(for: keychainKeyForCredential(credential.id)), !key.isEmpty else { continue }
+      let model = VoiceTranscriptionSettings.model
+      let recordedSeconds = try? await AVURLAsset(url: fileURL).load(.duration).seconds
+      do {
         let result = try await VoiceTranscriptionClient.transcribe(
           fileURL: fileURL,
           apiKey: key,
@@ -457,10 +461,16 @@ actor AIWorkflowService {
           result: result,
           recordedSeconds: recordedSeconds
         )
-        return result.text
+        return VoiceTranscript(text: result.text, engine: .openAI(model))
+      } catch {
+        guard VoiceTranscriptionFallback.shouldFallBack(after: error) else { throw error }
+        fallbackReason = "OpenAI failed: \(error.localizedDescription)"
+        break
       }
     }
-    throw VoiceTranscriptionError.noOpenAIKey
+
+    let dictated = try await AppleSpeechTranscriber.transcribe(fileURL: fileURL, vocabulary: VoiceTranscriptionSettings.vocabulary)
+    return VoiceTranscript(text: dictated.text, engine: .apple(onDevice: dictated.onDevice), fallbackReason: fallbackReason)
   }
 
   private func recordTranscriptionUsage(

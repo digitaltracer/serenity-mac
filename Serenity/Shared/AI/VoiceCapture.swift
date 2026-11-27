@@ -1,5 +1,6 @@
 import AVFoundation
 import Foundation
+import Speech
 
 // MARK: - Settings
 
@@ -171,6 +172,103 @@ enum VoiceTranscriptionClient {
           let error = object["error"] as? [String: Any]
     else { return nil }
     return error["message"] as? String
+  }
+}
+
+// MARK: - On-device fallback
+
+/// Which engine turned the recording into text, so the review can say so.
+enum VoiceTranscriptionEngine: Equatable {
+  case openAI(VoiceTranscriptionModel)
+  /// Apple's Speech framework; `onDevice` is false when this Mac or iPhone can only do it on Apple's servers.
+  case apple(onDevice: Bool)
+
+  var label: String {
+    switch self {
+    case .openAI(let model): return model.rawValue
+    case .apple(let onDevice): return onDevice ? "On-device dictation" : "Apple dictation"
+    }
+  }
+}
+
+struct VoiceTranscript: Equatable {
+  var text: String
+  var engine: VoiceTranscriptionEngine
+  /// Why OpenAI was not used, when it was skipped or failed.
+  var fallbackReason: String?
+}
+
+enum AppleSpeechError: Error, LocalizedError, Equatable {
+  case notAllowed
+  case unavailable
+
+  var errorDescription: String? {
+    switch self {
+    case .notAllowed:
+      return "Serenity isn't allowed to use speech recognition. Allow it in System Settings > Privacy & Security > Speech Recognition, or add an OpenAI key in Settings > AI Provider."
+    case .unavailable:
+      return "Dictation isn't available for this language right now. Add an OpenAI key in Settings > AI Provider to transcribe with OpenAI."
+    }
+  }
+}
+
+enum VoiceTranscriptionFallback {
+  /// OpenAI failures that dictation can stand in for. Nothing heard or an empty file would fail there too.
+  static func shouldFallBack(after error: Error) -> Bool {
+    switch error {
+    case VoiceTranscriptionError.emptyRecording, VoiceTranscriptionError.nothingHeard:
+      return false
+    default:
+      return true
+    }
+  }
+}
+
+enum AppleSpeechTranscriber {
+  static func requestPermission() async -> Bool {
+    switch SFSpeechRecognizer.authorizationStatus() {
+    case .authorized:
+      return true
+    case .notDetermined:
+      return await withCheckedContinuation { continuation in
+        SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0 == .authorized) }
+      }
+    default:
+      return false
+    }
+  }
+
+  static func transcribe(fileURL: URL, vocabulary: String) async throws -> (text: String, onDevice: Bool) {
+    guard await requestPermission() else { throw AppleSpeechError.notAllowed }
+    guard let recognizer = SFSpeechRecognizer(), recognizer.isAvailable else { throw AppleSpeechError.unavailable }
+
+    let request = SFSpeechURLRecognitionRequest(url: fileURL)
+    request.shouldReportPartialResults = false
+    request.addsPunctuation = true
+    let onDevice = recognizer.supportsOnDeviceRecognition
+    request.requiresOnDeviceRecognition = onDevice
+    request.contextualStrings = vocabulary
+      .components(separatedBy: CharacterSet(charactersIn: ",\n"))
+      .map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+
+    let text: String = try await withCheckedThrowingContinuation { continuation in
+      var finished = false
+      recognizer.recognitionTask(with: request) { result, error in
+        guard !finished else { return }
+        if let error {
+          finished = true
+          continuation.resume(throwing: error)
+        } else if let result, result.isFinal {
+          finished = true
+          continuation.resume(returning: result.bestTranscription.formattedString)
+        }
+      }
+    }
+    withExtendedLifetime(recognizer) {}
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { throw VoiceTranscriptionError.nothingHeard }
+    return (trimmed, onDevice)
   }
 }
 

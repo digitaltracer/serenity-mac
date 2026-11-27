@@ -4257,7 +4257,7 @@ final class AppState: ObservableObject {
     )
   }
 
-  func transcribeVoiceCapture(fileURL: URL) async throws -> String {
+  func transcribeVoiceCapture(fileURL: URL) async throws -> VoiceTranscript {
     try await aiWorkflowService.transcribeVoiceCapture(fileURL: fileURL)
   }
 
