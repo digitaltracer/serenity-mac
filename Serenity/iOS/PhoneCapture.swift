@@ -444,6 +444,11 @@ struct PhoneCaptureOverlay: View {
         .fixedSize(horizontal: false, vertical: true)
 
       micArea(hint: "Tap to talk, or hold and let go to sort")
+
+      Text("Also on the Lock Screen and the Home Screen widget")
+        .font(.system(size: 13))
+        .foregroundStyle(SerenityPalette.textSecondary)
+        .frame(maxWidth: .infinity)
     }
     .onAppear { fieldFocused = true }
   }

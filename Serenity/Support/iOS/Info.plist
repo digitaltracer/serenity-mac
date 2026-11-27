@@ -26,6 +26,16 @@
         <string>$(GOOGLE_REVERSED_CLIENT_ID)</string>
       </array>
     </dict>
+    <dict>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>CFBundleURLName</key>
+      <string>com.digitaltracer.serenity.links</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>serenity</string>
+      </array>
+    </dict>
   </array>
   <key>NSMicrophoneUsageDescription</key>
   <string>Serenity records voice captures so they can be transcribed into tasks, journal entries and check-ins.</string>

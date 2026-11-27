@@ -81,7 +81,6 @@ struct PhoneRowDivider: View {
 struct PhoneTodayView: View {
   @EnvironmentObject private var appState: AppState
   @State private var standupPending = 0
-  @State private var focusScreenOpen = false
   @State private var showFullPlan = false
 
   var body: some View {
@@ -123,10 +122,6 @@ struct PhoneTodayView: View {
     .task(id: appState.tasks.count) {
       standupPending = await appState.standupPendingCount()
     }
-    .fullScreenCover(isPresented: $focusScreenOpen) {
-      PhoneFocusScreen()
-        .environmentObject(appState)
-    }
     .sheet(isPresented: $showFullPlan) {
       NavigationStack {
         ScrollView {
@@ -156,7 +151,7 @@ struct PhoneTodayView: View {
   private func cardView(_ card: PhoneTodayCard, now: Date) -> some View {
     switch card {
     case .focus:
-      PhoneFocusCard(onOpen: { focusScreenOpen = true })
+      PhoneFocusCard(onOpen: { appState.isPhoneFocusPresented = true })
     case .needsYou:
       TodayNeedsYouPanel(standupPending: standupPending)
     case .nextUp:

@@ -198,6 +198,10 @@ final class AppState: ObservableObject {
   @Published var isHelpCenterPresented = false
   /// The phone's More sheet, opened from Today.
   @Published var isPhoneMorePresented = false
+  /// The phone's full-screen focus view.
+  @Published var isPhoneFocusPresented = false
+  /// A serenity:// link from a widget or the Lock Screen, waiting for the phone shell.
+  @Published var phoneDeepLink: URL?
   @Published var globalSearchQuery = ""
   @Published var globalSearchResults: [GlobalSearchResult] = []
   @Published var databaseManagementLines: [String] = []

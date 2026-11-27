@@ -92,3 +92,19 @@ final class PhoneCaptureRouteTests: XCTestCase {
     XCTAssertEqual(PhoneCaptureRoute.route("journal it later"), .review)
   }
 }
+
+final class PhoneDeepLinkTests: XCTestCase {
+  func testWidgetLinksResolve() {
+    XCTAssertEqual(PhoneDeepLink(URL(string: "serenity://capture?voice=1")!), .capture(voice: true))
+    XCTAssertEqual(PhoneDeepLink(URL(string: "serenity://capture")!), .capture(voice: false))
+    XCTAssertEqual(PhoneDeepLink(URL(string: "serenity://focus")!), .focus)
+    XCTAssertEqual(PhoneDeepLink(URL(string: "serenity://routines")!), .routines)
+    XCTAssertEqual(PhoneDeepLink(URL(string: "serenity://goals?id=run")!), .goal("run"))
+    XCTAssertEqual(PhoneDeepLink(URL(string: "serenity://today")!), .today)
+  }
+
+  func testOtherLinksAreIgnored() {
+    XCTAssertNil(PhoneDeepLink(URL(string: "https://serenity.app/capture")!))
+    XCTAssertNil(PhoneDeepLink(URL(string: "serenity://somewhere")!))
+  }
+}

@@ -35,7 +35,11 @@ struct SerenityAppScene: View {
     .foregroundStyle(SerenityPalette.textPrimary)
     .preferredColorScheme(appState.themePreference.colorScheme)
     .onOpenURL { url in
-      GoogleCalendarConfiguration.handleSignInURL(url)
+      if url.scheme == "serenity" {
+        appState.phoneDeepLink = url
+      } else {
+        GoogleCalendarConfiguration.handleSignInURL(url)
+      }
     }
     .overlay(alignment: .top) {
       if let toast = appState.activeToast {

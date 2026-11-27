@@ -11,7 +11,9 @@ struct SerenityIOSApp: App {
 
   init() {
     SettingsSyncCoordinator.shared.start()
-    _appState = StateObject(wrappedValue: AppState())
+    let state = AppState()
+    _appState = StateObject(wrappedValue: state)
+    PhoneWidgetBridge.shared.start(state)
   }
 
   var body: some Scene {
@@ -22,9 +24,18 @@ struct SerenityIOSApp: App {
           UIApplication.shared.registerForRemoteNotifications()
         }
         .onChange(of: scenePhase) { _, phase in
-          // Picks up AI keys that arrived through iCloud Keychain while the app was away.
-          guard phase == .active else { return }
-          Task { await appState.refreshAIWorkflows() }
+          // Picks up AI keys from iCloud Keychain and widget taps made while the app was away.
+          switch phase {
+          case .active:
+            Task {
+              await appState.refreshAIWorkflows()
+              await PhoneWidgetBridge.shared.drainQueue()
+            }
+          case .background:
+            PhoneWidgetBridge.shared.publish(force: true)
+          default:
+            break
+          }
         }
     }
   }

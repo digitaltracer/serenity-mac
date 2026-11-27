@@ -156,6 +156,14 @@
 		A0000000000000000000018D /* PhoneJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000018C /* PhoneJournal.swift */; };
 		A0000000000000000000018F /* AICredentialSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000018E /* AICredentialSync.swift */; };
 		A00000000000000000000190 /* AICredentialSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000018E /* AICredentialSync.swift */; };
+		A00000000000000000000192 /* PhoneWidgetModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000191 /* PhoneWidgetModel.swift */; };
+		A00000000000000000000194 /* PhoneWidgetSnapshotBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000193 /* PhoneWidgetSnapshotBuilder.swift */; };
+		A00000000000000000000196 /* PhoneWidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000195 /* PhoneWidgetBridge.swift */; };
+		A000000000000000000001A8 /* PhoneWidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000197 /* PhoneWidgetIntents.swift */; };
+		A000000000000000000001A9 /* SerenityWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000198 /* SerenityWidgets.swift */; };
+		A000000000000000000001AA /* PhoneWidgetModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000191 /* PhoneWidgetModel.swift */; };
+		A000000000000000000001AB /* PhoneWidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000197 /* PhoneWidgetIntents.swift */; };
+		A000000000000000000001AC /* SerenityWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A0000000000000000000019B /* SerenityWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -165,6 +173,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A0000000000000000000015B;
 			remoteInfo = SerenityMCP;
+		};
+		A000000000000000000001A6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A0000000000000000000019E;
+			remoteInfo = SerenityWidgets;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -178,6 +193,17 @@
 				A00000000000000000000163 /* serenity-mcp in Embed Helpers */,
 			);
 			name = "Embed Helpers";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A000000000000000000001A5 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A000000000000000000001AC /* SerenityWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -271,6 +297,14 @@
 		A0000000000000000000018A /* PhoneRoutines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneRoutines.swift; sourceTree = "<group>"; };
 		A0000000000000000000018C /* PhoneJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneJournal.swift; sourceTree = "<group>"; };
 		A0000000000000000000018E /* AICredentialSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AICredentialSync.swift; sourceTree = "<group>"; };
+		A00000000000000000000191 /* PhoneWidgetModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneWidgetModel.swift; sourceTree = "<group>"; };
+		A00000000000000000000193 /* PhoneWidgetSnapshotBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneWidgetSnapshotBuilder.swift; sourceTree = "<group>"; };
+		A00000000000000000000195 /* PhoneWidgetBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneWidgetBridge.swift; sourceTree = "<group>"; };
+		A00000000000000000000197 /* PhoneWidgetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneWidgetIntents.swift; sourceTree = "<group>"; };
+		A00000000000000000000198 /* SerenityWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerenityWidgets.swift; sourceTree = "<group>"; };
+		A00000000000000000000199 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A0000000000000000000019A /* SerenityWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SerenityWidgets.entitlements; sourceTree = "<group>"; };
+		A0000000000000000000019B /* SerenityWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SerenityWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -294,6 +328,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A000000000000000000001A3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -310,6 +351,7 @@
 		A00000000000000000000003 /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				A0000000000000000000019B /* SerenityWidgets.appex */,
 				A0000000000000000000003E /* Serenity.app */,
 				A0000000000000000000003F /* Serenity.app */,
 				A0000000000000000000015A /* serenity-mcp */,
@@ -320,6 +362,7 @@
 		A00000000000000000000004 /* Serenity */ = {
 			isa = PBXGroup;
 			children = (
+				A0000000000000000000019C /* Widgets */,
 				A000000000000000000000EF /* Assets.xcassets */,
 				A00000000000000000000005 /* Shared */,
 				A0000000000000000000000D /* macOS */,
@@ -346,6 +389,8 @@
 		A00000000000000000000006 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				A00000000000000000000193 /* PhoneWidgetSnapshotBuilder.swift */,
+				A00000000000000000000191 /* PhoneWidgetModel.swift */,
 				A00000000000000000000183 /* PhoneLists.swift */,
 				A0000000000000000000017E /* PhoneTodayLayout.swift */,
 				A00000000000000000000177 /* PhoneShellModel.swift */,
@@ -468,6 +513,7 @@
 		A0000000000000000000000E /* iOS */ = {
 			isa = PBXGroup;
 			children = (
+				A00000000000000000000195 /* PhoneWidgetBridge.swift */,
 				A0000000000000000000018C /* PhoneJournal.swift */,
 				A0000000000000000000018A /* PhoneRoutines.swift */,
 				A00000000000000000000188 /* PhoneTasks.swift */,
@@ -483,6 +529,7 @@
 		A0000000000000000000000F /* Support */ = {
 			isa = PBXGroup;
 			children = (
+				A0000000000000000000019D /* Widgets */,
 				A00000000000000000000010 /* macOS */,
 				A00000000000000000000011 /* iOS */,
 			);
@@ -535,6 +582,24 @@
 			path = Main;
 			sourceTree = "<group>";
 		};
+		A0000000000000000000019C /* Widgets */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000197 /* PhoneWidgetIntents.swift */,
+				A00000000000000000000198 /* SerenityWidgets.swift */,
+			);
+			path = Widgets;
+			sourceTree = "<group>";
+		};
+		A0000000000000000000019D /* Widgets */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000199 /* Info.plist */,
+				A0000000000000000000019A /* SerenityWidgets.entitlements */,
+			);
+			path = Widgets;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -569,10 +634,12 @@
 				A00000000000000000000053 /* Sources */,
 				A00000000000000000000055 /* Frameworks */,
 				A00000000000000000000057 /* Resources */,
+				A000000000000000000001A5 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A000000000000000000001A7 /* PBXTargetDependency */,
 			);
 			name = SerenityIOS;
 			packageProductDependencies = (
@@ -598,6 +665,23 @@
 			productName = "serenity-mcp";
 			productReference = A0000000000000000000015A /* serenity-mcp */;
 			productType = "com.apple.product-type.tool";
+		};
+		A0000000000000000000019E /* SerenityWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A0000000000000000000019F /* Build configuration list for PBXNativeTarget "SerenityWidgets" */;
+			buildPhases = (
+				A000000000000000000001A2 /* Sources */,
+				A000000000000000000001A3 /* Frameworks */,
+				A000000000000000000001A4 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SerenityWidgets;
+			productName = SerenityWidgets;
+			productReference = A0000000000000000000019B /* SerenityWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -630,6 +714,7 @@
 				A00000000000000000000050 /* SerenityMac */,
 				A00000000000000000000051 /* SerenityIOS */,
 				A0000000000000000000015B /* SerenityMCP */,
+				A0000000000000000000019E /* SerenityWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -648,6 +733,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				A000000000000000000000ED /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A000000000000000000001A4 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -731,6 +823,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A000000000000000000001AB /* PhoneWidgetIntents.swift in Sources */,
+				A00000000000000000000196 /* PhoneWidgetBridge.swift in Sources */,
+				A00000000000000000000194 /* PhoneWidgetSnapshotBuilder.swift in Sources */,
+				A00000000000000000000192 /* PhoneWidgetModel.swift in Sources */,
 				A00000000000000000000190 /* AICredentialSync.swift in Sources */,
 				A0000000000000000000018D /* PhoneJournal.swift in Sources */,
 				A0000000000000000000018B /* PhoneRoutines.swift in Sources */,
@@ -815,6 +911,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A000000000000000000001A2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A000000000000000000001A8 /* PhoneWidgetIntents.swift in Sources */,
+				A000000000000000000001A9 /* SerenityWidgets.swift in Sources */,
+				A000000000000000000001AA /* PhoneWidgetModel.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -822,6 +928,11 @@
 			isa = PBXTargetDependency;
 			target = A0000000000000000000015B /* SerenityMCP */;
 			targetProxy = A00000000000000000000160 /* PBXContainerItemProxy */;
+		};
+		A000000000000000000001A7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A0000000000000000000019E /* SerenityWidgets */;
+			targetProxy = A000000000000000000001A6 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1052,6 +1163,63 @@
 			};
 			name = Release;
 		};
+		A000000000000000000001A0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Serenity/Support/Widgets/SerenityWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N3B962X7RX;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Serenity/Support/Widgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.digitaltracer.serenity.widgets;
+				PRODUCT_NAME = SerenityWidgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.10;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A000000000000000000001A1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Serenity/Support/Widgets/SerenityWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N3B962X7RX;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Serenity/Support/Widgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.digitaltracer.serenity.widgets;
+				PRODUCT_NAME = SerenityWidgets;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.10;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1087,6 +1255,15 @@
 			buildConfigurations = (
 				A0000000000000000000015E /* Debug */,
 				A0000000000000000000015F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A0000000000000000000019F /* Build configuration list for PBXNativeTarget "SerenityWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A000000000000000000001A0 /* Debug */,
+				A000000000000000000001A1 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

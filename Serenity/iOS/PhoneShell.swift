@@ -56,6 +56,15 @@ struct SerenityPhoneTabShell: View {
     }
     .animation(.spring(response: 0.34, dampingFraction: 0.9), value: capture.isHidden)
     .onAppear { capture.appState = appState }
+    .fullScreenCover(isPresented: $appState.isPhoneFocusPresented) {
+      PhoneFocusScreen()
+        .environmentObject(appState)
+    }
+    .onChange(of: appState.phoneDeepLink) { _, url in
+      guard let url else { return }
+      appState.phoneDeepLink = nil
+      open(PhoneDeepLink(url))
+    }
     .sheet(isPresented: $appState.isPhoneMorePresented, onDismiss: runPendingMoreAction) {
       PhoneMoreSheet { action in
         pendingMoreAction = action
@@ -108,6 +117,29 @@ struct SerenityPhoneTabShell: View {
         appState.setSection(tab.rootSection)
       }
     )
+  }
+
+  private func open(_ link: PhoneDeepLink?) {
+    guard let link else { return }
+    appState.isPhoneMorePresented = false
+    switch link {
+    case .capture(let voice):
+      if voice {
+        Task { await capture.beginListening(holding: false) }
+      } else {
+        capture.openTyping()
+      }
+    case .today:
+      appState.setSection(.home)
+    case .focus:
+      appState.setSection(.home)
+      appState.isPhoneFocusPresented = appState.activeFocusBlock != nil
+    case .routines:
+      appState.setSection(.routines)
+    case .goal(let id):
+      appState.focusedGoalID = id
+      appState.setSection(.goals)
+    }
   }
 
   private func runPendingMoreAction() {

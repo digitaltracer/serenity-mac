@@ -136,3 +136,31 @@ enum PhoneCaptureRoute: Equatable {
     }
   }
 }
+
+/// serenity:// links from widgets, the Lock Screen and notifications.
+enum PhoneDeepLink: Equatable {
+  case capture(voice: Bool)
+  case today
+  case focus
+  case routines
+  case goal(String?)
+
+  init?(_ url: URL) {
+    guard url.scheme == "serenity" else { return nil }
+    let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+    switch url.host {
+    case "capture":
+      self = .capture(voice: items.contains { $0.name == "voice" && $0.value == "1" })
+    case "today", nil:
+      self = .today
+    case "focus":
+      self = .focus
+    case "routines":
+      self = .routines
+    case "goals":
+      self = .goal(items.first { $0.name == "id" }?.value)
+    default:
+      return nil
+    }
+  }
+}
