@@ -10,6 +10,14 @@ enum VoiceTranscriptionModel: String, CaseIterable, Identifiable {
 
   var id: String { rawValue }
 
+  /// OpenAI's list price per minute of audio.
+  var usdPerMinute: Double {
+    switch self {
+    case .gpt4oTranscribe, .whisper: return 0.006
+    case .gpt4oMiniTranscribe: return 0.003
+    }
+  }
+
   var detail: String {
     switch self {
     case .gpt4oTranscribe:
@@ -57,15 +65,28 @@ enum VoiceTranscriptionError: Error, LocalizedError, Equatable {
   }
 }
 
+struct VoiceTranscriptionResult: Equatable {
+  var text: String
+  var inputTokens = 0
+  var outputTokens = 0
+  /// Audio length the provider billed, when it said so.
+  var billedSeconds: Double?
+}
+
 enum VoiceTranscriptionClient {
   static let endpoint = URL(string: "https://api.openai.com/v1/audio/transcriptions")!
+
+  static func cost(model: VoiceTranscriptionModel, seconds: Double?) -> Double? {
+    guard let seconds, seconds > 0 else { return nil }
+    return seconds / 60 * model.usdPerMinute
+  }
 
   static func transcribe(
     fileURL: URL,
     apiKey: String,
     model: VoiceTranscriptionModel,
     vocabulary: String
-  ) async throws -> String {
+  ) async throws -> VoiceTranscriptionResult {
     let audio = try Data(contentsOf: fileURL)
     guard !audio.isEmpty else { throw VoiceTranscriptionError.emptyRecording }
 
@@ -102,13 +123,30 @@ enum VoiceTranscriptionClient {
       throw AIProviderAPIError.unexpected(http.statusCode, errorMessage(in: data))
     }
 
-    struct Payload: Decodable { let text: String }
+    return try decodeResponse(data)
+  }
+
+  static func decodeResponse(_ data: Data) throws -> VoiceTranscriptionResult {
+    struct Payload: Decodable {
+      struct Usage: Decodable {
+        let input_tokens: Int?
+        let output_tokens: Int?
+        let seconds: Double?
+      }
+      let text: String
+      let usage: Usage?
+    }
     guard let payload = try? JSONDecoder().decode(Payload.self, from: data) else {
       throw AIProviderAPIError.decoding
     }
     let text = payload.text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { throw VoiceTranscriptionError.nothingHeard }
-    return text
+    return VoiceTranscriptionResult(
+      text: text,
+      inputTokens: payload.usage?.input_tokens ?? 0,
+      outputTokens: payload.usage?.output_tokens ?? 0,
+      billedSeconds: payload.usage?.seconds
+    )
   }
 
   static func multipartBody(boundary: String, fields: [String: String], fileName: String, fileData: Data) -> Data {

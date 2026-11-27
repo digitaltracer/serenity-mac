@@ -10,7 +10,7 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
 
     let summary = try await runner.bootstrapDatabase(at: databaseURL)
 
-    XCTAssertEqual(summary.appliedMigrations.count, 19)
+    XCTAssertEqual(summary.appliedMigrations.count, 20)
     XCTAssertTrue(summary.skippedMigrations.isEmpty)
 
     let dbQueue = try DatabaseQueue(path: databaseURL.path)
@@ -74,7 +74,7 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
     let secondRun = try await runner.bootstrapDatabase(at: databaseURL)
 
     XCTAssertTrue(secondRun.appliedMigrations.isEmpty)
-    XCTAssertEqual(secondRun.skippedMigrations.count, 19)
+    XCTAssertEqual(secondRun.skippedMigrations.count, 20)
   }
 
   func testNvidiaIsAcceptedByEveryProviderConstrainedTable() async throws {
@@ -131,6 +131,26 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
     } catch {
       // Expected: the widened CHECK still rejects anything outside the enum.
     }
+  }
+
+  func testTranscriptionOperationIsAcceptedByTheUsageTable() async throws {
+    let databaseURL = try makeTemporaryDatabaseURL()
+    _ = try await DatabaseMigrationRunner().bootstrapDatabase(at: databaseURL)
+    let dbQueue = try DatabaseQueue(path: databaseURL.path)
+
+    try await dbQueue.write { db in
+      try db.execute(
+        sql: """
+        INSERT INTO ai_usage (id, timestamp, provider, operation, model, total_cost_usd)
+        VALUES ('usage-voice', '2026-11-27T10:00:00Z', 'openai', 'transcription', 'gpt-4o-transcribe', 0.006);
+        """
+      )
+    }
+
+    let stored = try await dbQueue.read { db in
+      try String.fetchOne(db, sql: "SELECT operation FROM ai_usage WHERE id = 'usage-voice';")
+    }
+    XCTAssertEqual(stored, "transcription")
   }
 
   func testCustomProviderIsAcceptedByTheProviderTables() async throws {
@@ -193,6 +213,7 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
         "20261111_018_focus_block_pauses",
         "20261112_019_focus_block_links",
         "20261116_020_weekly_reviews",
+        "20261127_021_transcription_usage",
       ]
     )
 

@@ -74,6 +74,27 @@ final class VoiceCaptureParserTests: XCTestCase {
     XCTAssertTrue(text.contains("filename=\"note.m4a\"\r\nContent-Type: audio/mp4\r\n\r\naudio\r\n"))
     XCTAssertTrue(text.hasSuffix("--B--\r\n"))
   }
+
+  func testTranscriptionResponseCarriesBilledUsage() throws {
+    let whisper = try VoiceTranscriptionClient.decodeResponse(
+      Data(#"{"text":" Buy milk ","usage":{"type":"duration","seconds":42}}"#.utf8)
+    )
+    XCTAssertEqual(whisper.text, "Buy milk")
+    XCTAssertEqual(whisper.billedSeconds, 42)
+
+    let tokens = try VoiceTranscriptionClient.decodeResponse(
+      Data(#"{"text":"Buy milk","usage":{"type":"tokens","input_tokens":120,"output_tokens":8,"total_tokens":128}}"#.utf8)
+    )
+    XCTAssertEqual(tokens.inputTokens, 120)
+    XCTAssertEqual(tokens.outputTokens, 8)
+    XCTAssertNil(tokens.billedSeconds)
+  }
+
+  func testTranscriptionCostFollowsAudioLength() {
+    XCTAssertEqual(VoiceTranscriptionClient.cost(model: .gpt4oTranscribe, seconds: 90)!, 0.009, accuracy: 1e-9)
+    XCTAssertEqual(VoiceTranscriptionClient.cost(model: .gpt4oMiniTranscribe, seconds: 60)!, 0.003, accuracy: 1e-9)
+    XCTAssertNil(VoiceTranscriptionClient.cost(model: .whisper, seconds: nil))
+  }
 }
 
 @MainActor

@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 enum AIWorkflowError: Error, LocalizedError, Equatable {
@@ -441,15 +442,52 @@ actor AIWorkflowService {
       .sorted { $0.priority < $1.priority }
     for credential in openAI {
       if let key = try secretStore.secret(for: keychainKeyForCredential(credential.id)), !key.isEmpty {
-        return try await VoiceTranscriptionClient.transcribe(
+        let model = VoiceTranscriptionSettings.model
+        let recordedSeconds = try? await AVURLAsset(url: fileURL).load(.duration).seconds
+        let result = try await VoiceTranscriptionClient.transcribe(
           fileURL: fileURL,
           apiKey: key,
-          model: VoiceTranscriptionSettings.model,
+          model: model,
           vocabulary: VoiceTranscriptionSettings.vocabulary
         )
+        try? recordTranscriptionUsage(
+          repositories: repositories,
+          credential: credential,
+          model: model,
+          result: result,
+          recordedSeconds: recordedSeconds
+        )
+        return result.text
       }
     }
     throw VoiceTranscriptionError.noOpenAIKey
+  }
+
+  private func recordTranscriptionUsage(
+    repositories: GRDBAIRepositorySet,
+    credential: AICredentialEntity,
+    model: VoiceTranscriptionModel,
+    result: VoiceTranscriptionResult,
+    recordedSeconds: Double?
+  ) throws {
+    let seconds = result.billedSeconds ?? recordedSeconds.flatMap { $0.isFinite ? $0 : nil }
+    let total = result.inputTokens + result.outputTokens
+    try repositories.usage.save(
+      AIUsageEntity(
+        id: UUID().uuidString,
+        timestamp: Date(),
+        provider: .openai,
+        operation: .transcription,
+        model: model.rawValue,
+        promptTokens: result.inputTokens,
+        completionTokens: result.outputTokens,
+        totalTokens: total,
+        inputCostUSD: VoiceTranscriptionClient.cost(model: model, seconds: seconds),
+        outputCostUSD: nil,
+        totalCostUSD: VoiceTranscriptionClient.cost(model: model, seconds: seconds)
+      )
+    )
+    try repositories.credentials.recordSuccess(id: credential.id, tokensUsed: total, at: Date())
   }
 
   /// Splits a transcript into tasks, journal lines, goal check-ins and routine ticks with the active

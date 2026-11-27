@@ -1084,5 +1084,40 @@ actor DatabaseMigrationRunner {
         "INSERT OR REPLACE INTO app_metadata (key, value) VALUES ('schema_version', '18');",
       ]
     ),
+    DatabaseMigration(
+      identifier: "20261127_021_transcription_usage",
+      statements: [
+        """
+        CREATE TABLE ai_usage_new (
+          id TEXT PRIMARY KEY,
+          timestamp TEXT NOT NULL,
+          provider TEXT NOT NULL CHECK (provider IN ('openai', 'gemini', 'anthropic', 'nvidia', 'custom')),
+          operation TEXT NOT NULL CHECK (operation IN ('analyze', 'recap', 'quickadd', 'summary', 'slack', 'transcription')),
+          prompt_tokens INTEGER DEFAULT 0,
+          completion_tokens INTEGER DEFAULT 0,
+          total_tokens INTEGER DEFAULT 0,
+          model TEXT,
+          input_cost_usd REAL,
+          output_cost_usd REAL,
+          total_cost_usd REAL
+        );
+        """,
+        """
+        INSERT INTO ai_usage_new (
+          id, timestamp, provider, operation, prompt_tokens, completion_tokens, total_tokens,
+          model, input_cost_usd, output_cost_usd, total_cost_usd
+        )
+        SELECT
+          id, timestamp, provider, operation, prompt_tokens, completion_tokens, total_tokens,
+          model, input_cost_usd, output_cost_usd, total_cost_usd
+        FROM ai_usage;
+        """,
+        "DROP TABLE ai_usage;",
+        "ALTER TABLE ai_usage_new RENAME TO ai_usage;",
+        "CREATE INDEX IF NOT EXISTS idx_ai_usage_timestamp ON ai_usage(timestamp DESC);",
+        "CREATE INDEX IF NOT EXISTS idx_ai_usage_model ON ai_usage(provider, model);",
+        "INSERT OR REPLACE INTO app_metadata (key, value) VALUES ('schema_version', '19');",
+      ]
+    ),
   ]
 }

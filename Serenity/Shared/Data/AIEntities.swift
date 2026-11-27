@@ -182,6 +182,7 @@ public enum AIUsageOperation: String, Codable, CaseIterable, Sendable {
   case quickadd
   case summary
   case slack
+  case transcription
 
   /// What Cost Center calls each kind of call; the raw values are fixed by the `ai_usage` CHECK constraint.
   var label: String {
@@ -191,6 +192,7 @@ public enum AIUsageOperation: String, Codable, CaseIterable, Sendable {
     case .quickadd: return "Capture"
     case .summary: return "Stand-up"
     case .slack: return "Slack"
+    case .transcription: return "Voice transcription"
     }
   }
 }
