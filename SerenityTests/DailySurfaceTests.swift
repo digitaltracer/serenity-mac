@@ -176,8 +176,10 @@ final class DailySurfaceTests: XCTestCase {
     let sameYear = calendar.date(from: DateComponents(year: 2026, month: 12, day: 5))!
     let nextYear = calendar.date(from: DateComponents(year: 2027, month: 12, day: 5))!
 
-    XCTAssertEqual(SerenityDateText.due(sameYear, now: now, calendar: calendar), "Dec 5")
-    XCTAssertEqual(SerenityDateText.due(nextYear, now: now, calendar: calendar), "Dec 5, 2027")
+    let english = Locale(identifier: "en_US")
+
+    XCTAssertEqual(SerenityDateText.due(sameYear, now: now, calendar: calendar, locale: english), "Dec 5")
+    XCTAssertEqual(SerenityDateText.due(nextYear, now: now, calendar: calendar, locale: english), "Dec 5, 2027")
   }
 
   func testMidnightIsTreatedAsDateOnly() {

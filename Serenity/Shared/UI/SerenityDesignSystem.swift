@@ -510,7 +510,9 @@ extension SerenityEmptyState where Action == EmptyView {
 /// Due dates read as distances, not calendar coordinates — "Tomorrow" beats
 /// "12/5/2026" for the one question a task list has to answer.
 enum SerenityDateText {
-  static func due(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+  static func due(
+    _ date: Date, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .autoupdatingCurrent
+  ) -> String {
     let day = calendar.startOfDay(for: date)
     let today = calendar.startOfDay(for: now)
     let dayDelta = calendar.dateComponents([.day], from: today, to: day).day ?? 0
@@ -523,14 +525,14 @@ enum SerenityDateText {
     case -1:
       return "Yesterday"
     case 2...6:
-      return date.formatted(.dateTime.weekday(.wide))
+      return date.formatted(.dateTime.weekday(.wide).locale(locale))
     case -6...(-2):
-      return "Overdue · \(date.formatted(.dateTime.weekday(.abbreviated)))"
+      return "Overdue · \(date.formatted(.dateTime.weekday(.abbreviated).locale(locale)))"
     default:
       let sameYear = calendar.component(.year, from: day) == calendar.component(.year, from: today)
       let stamp = sameYear
-        ? date.formatted(.dateTime.month(.abbreviated).day())
-        : date.formatted(.dateTime.month(.abbreviated).day().year())
+        ? date.formatted(.dateTime.month(.abbreviated).day().locale(locale))
+        : date.formatted(.dateTime.month(.abbreviated).day().year().locale(locale))
       return dayDelta < 0 ? "Overdue · \(stamp)" : stamp
     }
   }
