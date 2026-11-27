@@ -163,6 +163,21 @@ final class SerenityMCPServerTests: XCTestCase {
     )
   }
 
+  func testEachCopyOfTheAppHasItsOwnSocketAndItsHelperFindsIt() {
+    let release = "/Applications/Serenity.app"
+    let debug = "/Users/me/Library/Developer/Xcode/DerivedData/Serenity-abc/Build/Products/Debug/Serenity.app"
+
+    XCTAssertEqual(SerenityBridgeClient.socketFileName(forAppAt: release), ClaudeBridgeWire.socketFileName(forAppAt: release))
+    XCTAssertEqual(SerenityBridgeClient.socketFileName(forAppAt: debug), ClaudeBridgeWire.socketFileName(forAppAt: debug))
+    XCTAssertNotEqual(ClaudeBridgeWire.socketFileName(forAppAt: release), ClaudeBridgeWire.socketFileName(forAppAt: debug))
+    XCTAssertEqual(ClaudeBridgeWire.socketFileName(forAppAt: release), ClaudeBridgeWire.socketFileName(forAppAt: release + "/"))
+
+    let helperPath = SerenityBridgeClient.defaultSocketPath(environment: [:], executablePath: debug + "/Contents/Helpers/serenity-mcp")
+    XCTAssertTrue(helperPath.hasSuffix("/Serenity/" + ClaudeBridgeWire.socketFileName(forAppAt: debug)))
+    XCTAssertEqual(ClaudeBridgeWire.socketURL(appBundlePath: debug)?.lastPathComponent, ClaudeBridgeWire.socketFileName(forAppAt: debug))
+    XCTAssertLessThan(helperPath.utf8.count, 104, "Unix socket paths are capped at 104 bytes")
+  }
+
   func testAMissingAppIsReportedAfterTryingToOpenIt() {
     var launched = 0
     let client = SerenityBridgeClient(socketPath: "/tmp/serenity-missing-\(UUID().uuidString.prefix(8)).sock", launchApp: { launched += 1 }, launchWait: 0.3)

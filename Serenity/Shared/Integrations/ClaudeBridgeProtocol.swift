@@ -4,11 +4,23 @@ import Foundation
 /// A request is `{"id": 1, "method": "tasks.add", "params": {...}}`; the reply carries the same id
 /// and either `result` or `error`.
 enum ClaudeBridgeWire {
-  static let socketFileName = "claude-bridge.sock"
   /// Longer lines are refused, so a stuck client can't grow the buffer without end.
   static let maximumLineBytes = 1_048_576
 
-  static func socketURL(fileManager: FileManager = .default) -> URL? {
+  /// Each copy of the app listens on its own socket, named for where it lives, so a Debug build and
+  /// the installed app don't fight over one. The bundled helper derives the same name from its path.
+  static func socketFileName(forAppAt bundlePath: String) -> String {
+    var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+    for byte in URL(fileURLWithPath: bundlePath).standardizedFileURL.path.utf8 {
+      hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01b3
+    }
+    return "claude-bridge-\(String(format: "%016llx", hash)).sock"
+  }
+
+  static func socketURL(
+    appBundlePath: String = Bundle.main.bundleURL.resolvingSymlinksInPath().path,
+    fileManager: FileManager = .default
+  ) -> URL? {
     guard let support = try? fileManager.url(
       for: .applicationSupportDirectory,
       in: .userDomainMask,
@@ -17,7 +29,7 @@ enum ClaudeBridgeWire {
     ) else { return nil }
     return support
       .appendingPathComponent("Serenity", isDirectory: true)
-      .appendingPathComponent(socketFileName)
+      .appendingPathComponent(socketFileName(forAppAt: appBundlePath))
   }
 }
 

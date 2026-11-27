@@ -51,12 +51,38 @@ public final class SerenityBridgeClient: BridgeTransport {
     disconnect()
   }
 
-  /// The app's socket: the environment can point elsewhere for tests and debugging.
-  public static func defaultSocketPath(environment: [String: String] = ProcessInfo.processInfo.environment) -> String {
+  /// The socket of the app this helper ships inside, so each copy of Serenity answers its own helper.
+  /// Outside a bundle it picks the most recently opened app's socket. The environment can point
+  /// elsewhere for tests and debugging.
+  public static func defaultSocketPath(
+    environment: [String: String] = ProcessInfo.processInfo.environment,
+    executablePath: String = Bundle.main.executablePath ?? CommandLine.arguments[0],
+    fileManager: FileManager = .default
+  ) -> String {
     if let override = environment[socketEnvironmentKey], !override.isEmpty { return override }
-    let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+    let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
       ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-    return support.appendingPathComponent("Serenity/claude-bridge.sock").path
+    let directory = support.appendingPathComponent("Serenity", isDirectory: true)
+    if let app = enclosingApp(executablePath: executablePath) {
+      return directory.appendingPathComponent(socketFileName(forAppAt: app.path)).path
+    }
+    let sockets = (try? fileManager.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey]))?
+      .filter { $0.lastPathComponent.hasPrefix("claude-bridge-") && $0.pathExtension == "sock" } ?? []
+    let newest = sockets.max { lhs, rhs in
+      let left = (try? lhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+      let right = (try? rhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+      return left < right
+    }
+    return (newest ?? directory.appendingPathComponent("claude-bridge.sock")).path
+  }
+
+  /// Must match the app's `ClaudeBridgeWire.socketFileName(forAppAt:)`; a test holds them together.
+  public static func socketFileName(forAppAt bundlePath: String) -> String {
+    var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+    for byte in URL(fileURLWithPath: bundlePath).standardizedFileURL.path.utf8 {
+      hash = (hash ^ UInt64(byte)) &* 0x0000_0100_0000_01b3
+    }
+    return "claude-bridge-\(String(format: "%016llx", hash)).sock"
   }
 
   /// The app this helper ships inside, found from its own path; nil when run outside a bundle.
