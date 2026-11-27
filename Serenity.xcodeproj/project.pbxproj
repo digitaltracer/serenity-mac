@@ -169,6 +169,7 @@
 		A000000000000000000001B1 /* FocusLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001B0 /* FocusLiveActivity.swift */; };
 		A000000000000000000001B3 /* FocusEndSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001B2 /* FocusEndSummary.swift */; };
 		A000000000000000000001B5 /* PhoneFocusActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001B4 /* PhoneFocusActivity.swift */; };
+		A000000000000000000001B8 /* SerenityTourUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001B7 /* SerenityTourUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -185,6 +186,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A0000000000000000000019E;
 			remoteInfo = SerenityWidgets;
+		};
+		A000000000000000000001C0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000051;
+			remoteInfo = SerenityIOS;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -314,6 +322,8 @@
 		A000000000000000000001B0 /* FocusLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusLiveActivity.swift; sourceTree = "<group>"; };
 		A000000000000000000001B2 /* FocusEndSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FocusEndSummary.swift; sourceTree = "<group>"; };
 		A000000000000000000001B4 /* PhoneFocusActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneFocusActivity.swift; sourceTree = "<group>"; };
+		A000000000000000000001B7 /* SerenityTourUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerenityTourUITests.swift; sourceTree = "<group>"; };
+		A000000000000000000001B9 /* SerenityUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SerenityUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -344,6 +354,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A000000000000000000001BC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -351,6 +368,7 @@
 			isa = PBXGroup;
 			children = (
 				A00000000000000000000004 /* Serenity */,
+				A000000000000000000001B6 /* SerenityUITests */,
 				A0000000000000000000014F /* SerenityMCP */,
 				A00000000000000000000003 /* Products */,
 				C73A2CAF2FAA2C2200AB200C /* GoogleAuth.local.xcconfig */,
@@ -361,6 +379,7 @@
 			isa = PBXGroup;
 			children = (
 				A0000000000000000000019B /* SerenityWidgets.appex */,
+				A000000000000000000001B9 /* SerenityUITests.xctest */,
 				A0000000000000000000003E /* Serenity.app */,
 				A0000000000000000000003F /* Serenity.app */,
 				A0000000000000000000015A /* serenity-mcp */,
@@ -613,6 +632,14 @@
 			path = Widgets;
 			sourceTree = "<group>";
 		};
+		A000000000000000000001B6 /* SerenityUITests */ = {
+			isa = PBXGroup;
+			children = (
+				A000000000000000000001B7 /* SerenityTourUITests.swift */,
+			);
+			path = SerenityUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -696,6 +723,23 @@
 			productReference = A0000000000000000000019B /* SerenityWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A000000000000000000001BA /* SerenityUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A000000000000000000001BD /* Build configuration list for PBXNativeTarget "SerenityUITests" */;
+			buildPhases = (
+				A000000000000000000001BB /* Sources */,
+				A000000000000000000001BC /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A000000000000000000001C1 /* PBXTargetDependency */,
+			);
+			name = SerenityUITests;
+			productName = SerenityUITests;
+			productReference = A000000000000000000001B9 /* SerenityUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -726,6 +770,7 @@
 			targets = (
 				A00000000000000000000050 /* SerenityMac */,
 				A00000000000000000000051 /* SerenityIOS */,
+				A000000000000000000001BA /* SerenityUITests */,
 				A0000000000000000000015B /* SerenityMCP */,
 				A0000000000000000000019E /* SerenityWidgets */,
 			);
@@ -939,6 +984,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A000000000000000000001BB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A000000000000000000001B8 /* SerenityTourUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -951,6 +1004,11 @@
 			isa = PBXTargetDependency;
 			target = A0000000000000000000019E /* SerenityWidgets */;
 			targetProxy = A000000000000000000001A6 /* PBXContainerItemProxy */;
+		};
+		A000000000000000000001C1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000051 /* SerenityIOS */;
+			targetProxy = A000000000000000000001C0 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1238,6 +1296,44 @@
 			};
 			name = Release;
 		};
+		A000000000000000000001BE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N3B962X7RX;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.digitaltracer.serenity.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.10;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SerenityIOS;
+			};
+			name = Debug;
+		};
+		A000000000000000000001BF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N3B962X7RX;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.digitaltracer.serenity.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.10;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SerenityIOS;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1282,6 +1378,15 @@
 			buildConfigurations = (
 				A000000000000000000001A0 /* Debug */,
 				A000000000000000000001A1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A000000000000000000001BD /* Build configuration list for PBXNativeTarget "SerenityUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A000000000000000000001BE /* Debug */,
+				A000000000000000000001BF /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

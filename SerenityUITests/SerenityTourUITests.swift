@@ -1,0 +1,145 @@
+import XCTest
+
+/// Walks the iPhone app and keeps a screenshot of each screen. It adds one task named
+/// `Sync check <stamp>` so a sync round trip can be confirmed on another device.
+/// Skipped unless `SERENITY_TOUR` is set (`TEST_RUNNER_SERENITY_TOUR=1` from xcodebuild).
+final class SerenityTourUITests: XCTestCase {
+  private var app: XCUIApplication!
+  private var n = 0
+
+  override func setUp() {
+    continueAfterFailure = true
+  }
+
+  private func shot(_ name: String) {
+    n += 1
+    usleep(800_000)
+    let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+    attachment.name = String(format: "%02d-%@", n, name)
+    attachment.lifetime = .keepAlways
+    add(attachment)
+  }
+
+  @discardableResult
+  private func tap(_ element: XCUIElement, _ what: String, timeout: TimeInterval = 10) -> Bool {
+    guard element.waitForExistence(timeout: timeout) else {
+      XCTFail("no \(what)")
+      shot("missing-\(what.replacingOccurrences(of: " ", with: "-"))")
+      return false
+    }
+    element.tap()
+    return true
+  }
+
+  private func tab(_ title: String) {
+    tap(app.buttons[title].firstMatch, "\(title) tab")
+    sleep(1)
+  }
+
+  private func dismissSheet() {
+    let window = app.windows.firstMatch
+    window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08))
+      .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)))
+    sleep(1)
+  }
+
+  func testTour() throws {
+    guard ProcessInfo.processInfo.environment["SERENITY_TOUR"] != nil else {
+      throw XCTSkip("set TEST_RUNNER_SERENITY_TOUR=1")
+    }
+    addUIInterruptionMonitor(withDescription: "System alerts") { alert in
+      for title in ["Allow", "OK", "Allow While Using App", "Continue"] where alert.buttons[title].exists {
+        alert.buttons[title].tap()
+        return true
+      }
+      return false
+    }
+
+    app = XCUIApplication()
+    app.launch()
+    XCTAssertTrue(app.buttons["Today"].firstMatch.waitForExistence(timeout: 40), app.debugDescription)
+    sleep(3)
+    shot("today")
+    app.swipeUp()
+    shot("today-scrolled")
+    app.swipeDown()
+
+    if tap(app.buttons["More: routines, stand-up, weekly review, settings"].firstMatch, "More") {
+      sleep(1)
+      shot("more")
+      if tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Settings'")).firstMatch, "Settings", timeout: 5) {
+        sleep(2)
+        shot("settings")
+        app.swipeUp()
+        shot("settings-scrolled")
+      }
+      dismissSheet()
+      if app.buttons["Done"].firstMatch.exists { app.buttons["Done"].firstMatch.tap() }
+    }
+
+    tab("Tasks")
+    shot("tasks")
+    if let expected = ProcessInfo.processInfo.environment["SERENITY_EXPECT_TASK"], !expected.isEmpty {
+      let row = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", expected)).firstMatch
+      var found = row.waitForExistence(timeout: 5)
+      for _ in 0..<6 where !found {
+        tab("Today")
+        tab("Tasks")
+        found = row.waitForExistence(timeout: 10)
+      }
+      print("SERENITY_EXPECT_TASK found=\(found): \(expected)")
+      XCTAssertTrue(found, "task from the other device never arrived: \(expected)")
+      shot(found ? "synced-task-found" : "synced-task-missing")
+    }
+    tab("Goals")
+    shot("goals")
+    tab("Journal")
+    shot("journal")
+    tab("Today")
+
+    let stamp = ISO8601DateFormatter().string(from: Date())
+    let title = "Sync check \(stamp)"
+    print("SERENITY_TOUR_TASK: \(title)")
+    if tap(app.buttons["Capture: tap to type, hold to talk"].firstMatch, "capture button") {
+      let field = app.textFields["Type a task, a note, a check-in…"].firstMatch
+      if field.waitForExistence(timeout: 8) {
+        field.tap()
+        field.typeText(title)
+        shot("capture-typed")
+        tap(app.buttons["Sort what I typed"].firstMatch, "sort button")
+        let save = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Save'")).firstMatch
+        if save.waitForExistence(timeout: 30) {
+          shot("capture-review")
+          save.tap()
+          sleep(2)
+          shot("after-capture")
+        } else {
+          XCTFail("no Save in capture review")
+          shot("capture-review-missing")
+        }
+      } else {
+        XCTFail("no capture text field")
+        shot("capture-sheet")
+      }
+    }
+
+    tab("Tasks")
+    shot("tasks-after-capture")
+    tab("Today")
+
+    if tap(app.buttons["Start focus"].firstMatch, "Start focus", timeout: 6) {
+      sleep(1)
+      shot("focus-start-sheet")
+      if tap(app.buttons["Start"].firstMatch, "Start", timeout: 6) {
+        sleep(2)
+        shot("focus-running")
+        if tap(app.buttons["Pause focus"].firstMatch, "Pause focus", timeout: 6) {
+          sleep(1)
+          shot("focus-paused")
+          tap(app.buttons["Resume focus"].firstMatch, "Resume focus", timeout: 6)
+        }
+      }
+    }
+    shot("end")
+  }
+}
