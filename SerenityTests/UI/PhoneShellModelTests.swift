@@ -78,3 +78,17 @@ final class PhoneShellModelTests: XCTestCase {
     XCTAssertEqual(tracker.release(), .none)
   }
 }
+
+final class PhoneCaptureRouteTests: XCTestCase {
+  func testCommandsAndJournalPrefixKeepTheMacRouting() {
+    XCTAssertEqual(PhoneCaptureRoute.route("/slack https://acme.slack.com/archives/C123/p1700000000000100"), .command)
+    XCTAssertEqual(PhoneCaptureRoute.route("/github https://github.com/acme/app/pull/12"), .command)
+    XCTAssertEqual(PhoneCaptureRoute.route("Journal: slept badly"), .command)
+    XCTAssertEqual(PhoneCaptureRoute.route("/slack"), .command)
+  }
+
+  func testPlainTextGoesToReview() {
+    XCTAssertEqual(PhoneCaptureRoute.route("Send the Acme invoice Thursday. Ran 5 km."), .review)
+    XCTAssertEqual(PhoneCaptureRoute.route("journal it later"), .review)
+  }
+}

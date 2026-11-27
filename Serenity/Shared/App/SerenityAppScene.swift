@@ -1340,6 +1340,193 @@ private struct HomeSectionHeader: View {
 
 }
 
+/// The drafted-task confirmation for a /slack or /github capture, on Today on both platforms.
+struct CaptureDraftPreviewCard: View {
+  @EnvironmentObject private var appState: AppState
+  let preview: CaptureDraftPreview
+  /// Gets the typed line back so a near miss can be re-run.
+  var onDiscard: (String) -> Void = { _ in }
+
+  /// The confirmation surface for a command. Always shown, whatever the
+  /// confidence: a drafted task is six lines long and cost a round trip, so
+  /// reading it before it is written is the point.
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack(alignment: .firstTextBaseline) {
+        Label(
+          preview.drafts.count == 1 ? "Drafted task" : "\(preview.drafts.count) drafted tasks",
+          systemImage: preview.kind == .slack ? "number" : "chevron.left.forwardslash.chevron.right"
+        )
+        .font(SerenityType.sectionTitle)
+        .foregroundStyle(SerenityPalette.textPrimary)
+
+        Spacer()
+
+        if !preview.draftedByModel {
+          Text("No AI key")
+            .font(SerenityType.caption)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(SerenityPalette.panelBackgroundRaised, in: Capsule())
+            .foregroundStyle(SerenityPalette.textSecondary)
+        }
+      }
+
+      ForEach(preview.drafts) { draft in
+        captureDraftRow(draft)
+      }
+
+      HStack(spacing: 8) {
+        Spacer()
+
+        Button("Discard") {
+          appState.discardPendingCaptureDraft()
+          // The typed line comes back so a near miss can be re-run with one word
+          // changed rather than pasted again.
+          onDiscard(preview.typedText)
+        }
+        .buttonStyle(SerenitySecondaryButtonStyle())
+        .hoverCursor(.pointingHand)
+
+        Button(saveButtonTitle(for: preview)) {
+          Task { await appState.savePendingCaptureDraft() }
+        }
+        .buttonStyle(SerenityPrimaryButtonStyle())
+        .hoverCursor(.pointingHand)
+      }
+    }
+    .padding(16)
+    .background(SerenityPalette.panelBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: 12, style: .continuous)
+        .stroke(SerenityPalette.border, lineWidth: 1)
+    )
+  }
+
+  /// The badge states which task the draft would write to, so it is also where
+  /// that decision is made: a match the user disagrees with becomes its own
+  /// task without losing the draft. A draft that matched nothing has no second
+  /// shape to offer, so it stays a plain label.
+  @ViewBuilder
+  private func draftKindControl(_ draft: CaptureDraft) -> some View {
+    if draft.matchesExistingTask {
+      HStack(spacing: 2) {
+        draftKindSegment(.create, in: draft)
+        draftKindSegment(.update, in: draft)
+      }
+      .padding(2)
+      .background(SerenityPalette.panelBackground, in: Capsule())
+      .overlay(Capsule().stroke(SerenityPalette.thinBorder, lineWidth: 1))
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("Save this draft as")
+    } else {
+      Text("New task")
+        .font(SerenityType.caption)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .background(SerenityPalette.headerIconBackground, in: Capsule())
+        .foregroundStyle(SerenityPalette.accent)
+    }
+  }
+
+  private func draftKindSegment(_ kind: CaptureDraftKind, in draft: CaptureDraft) -> some View {
+    let selected = draft.resolvedKind == kind
+
+    return Button {
+      appState.chooseCaptureDraftKind(kind, forDraftID: draft.id)
+    } label: {
+      Text(kind == .create ? "New task" : "Update")
+        .font(SerenityType.caption)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 3)
+        .foregroundStyle(selected ? SerenityPalette.accent : SerenityPalette.textSecondary)
+        .background(selected ? SerenityPalette.headerIconBackground : Color.clear, in: Capsule())
+        .contentShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .hoverCursor(.pointingHand)
+    .accessibilityAddTraits(selected ? [.isSelected] : [])
+  }
+
+  private func saveButtonTitle(for preview: CaptureDraftPreview) -> String {
+    guard preview.drafts.count > 1 else {
+      return preview.drafts.first?.resolvedKind == .update ? "Apply update" : "Save task"
+    }
+    return "Save \(preview.drafts.count) tasks"
+  }
+
+  private func captureDraftRow(_ draft: CaptureDraft) -> some View {
+    let isUpdate = draft.resolvedKind == .update
+    let payload = draft.resolvedPayload
+    // A draft saved as new work is not about the task it matched, so nothing
+    // below reads from that task any more.
+    let target = isUpdate ? draft.targetTaskID.flatMap({ id in appState.tasks.first { $0.id == id } }) : nil
+
+    return VStack(alignment: .leading, spacing: 8) {
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        // One paste can be part-new and part-already-tracked, so the badge sits
+        // on every row rather than on the card.
+        draftKindControl(draft)
+
+        Text(payload.title ?? target?.title ?? "Untitled")
+          .font(SerenityType.bodyLarge.weight(.semibold))
+          .foregroundStyle(SerenityPalette.textPrimary)
+          .fixedSize(horizontal: false, vertical: true)
+
+        Spacer(minLength: 8)
+
+        if draft.confidence > 0 {
+          Text("\(Int(draft.confidence * 100))%")
+            .font(SerenityType.caption)
+            .foregroundStyle(SerenityPalette.textSecondary)
+        }
+      }
+
+      let changes = DraftChanges.rows(
+        payload: payload,
+        isUpdate: isUpdate,
+        target: target
+      )
+      if !changes.isEmpty {
+        DraftChangeRowsView(rows: changes)
+      }
+
+      if let reason = draft.reason {
+        Text(reason)
+          .font(SerenityType.body)
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+
+      if !draft.sourceLabel.isEmpty {
+        HStack(spacing: 6) {
+          Text("from \(draft.sourceLabel)")
+            .font(SerenityType.caption)
+            .foregroundStyle(SerenityPalette.textSecondary)
+
+          ForEach(Array(draft.sourceLinks.enumerated()), id: \.offset) { index, link in
+            if let url = URL(string: link) {
+              Link(destination: url) {
+                Text("open\(draft.sourceLinks.count > 1 ? " \(index + 1)" : "")")
+                  .font(SerenityType.caption)
+                  .foregroundStyle(SerenityPalette.accent)
+              }
+              .hoverCursor(.pointingHand)
+            }
+          }
+        }
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(12)
+    .background(SerenityPalette.panelBackgroundRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: 10, style: .continuous)
+        .stroke(SerenityPalette.thinBorder, lineWidth: 1)
+    )
+  }
+}
+
 private struct HomeSectionView: View {
   let density: SerenityContentDensity
   let onEditTask: (TaskEntity) -> Void
@@ -1367,7 +1554,7 @@ private struct HomeSectionView: View {
     VStack(alignment: .leading, spacing: density.sectionSpacing) {
       quickCaptureCard
       if let preview = appState.pendingCaptureDraft {
-        captureDraftPreview(preview)
+        CaptureDraftPreviewCard(preview: preview) { quickCapture = $0 }
       }
       if let preview = appState.pendingAIQuickCapturePreview {
         aiQuickCapturePreview(preview)
@@ -1858,185 +2045,6 @@ private struct HomeSectionView: View {
     if await appState.submitCapture(text, credentialID: selectedQuickCaptureCredential?.id) {
       quickCapture = ""
     }
-  }
-
-  /// The confirmation surface for a command. Always shown, whatever the
-  /// confidence: a drafted task is six lines long and cost a round trip, so
-  /// reading it before it is written is the point.
-  private func captureDraftPreview(_ preview: CaptureDraftPreview) -> some View {
-    VStack(alignment: .leading, spacing: 12) {
-      HStack(alignment: .firstTextBaseline) {
-        Label(
-          preview.drafts.count == 1 ? "Drafted task" : "\(preview.drafts.count) drafted tasks",
-          systemImage: preview.kind == .slack ? "number" : "chevron.left.forwardslash.chevron.right"
-        )
-        .font(SerenityType.sectionTitle)
-        .foregroundStyle(SerenityPalette.textPrimary)
-
-        Spacer()
-
-        if !preview.draftedByModel {
-          Text("No AI key")
-            .font(SerenityType.caption)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(SerenityPalette.panelBackgroundRaised, in: Capsule())
-            .foregroundStyle(SerenityPalette.textSecondary)
-        }
-      }
-
-      ForEach(preview.drafts) { draft in
-        captureDraftRow(draft)
-      }
-
-      HStack(spacing: 8) {
-        Spacer()
-
-        Button("Discard") {
-          appState.discardPendingCaptureDraft()
-          // The typed line comes back so a near miss can be re-run with one word
-          // changed rather than pasted again.
-          quickCapture = preview.typedText
-        }
-        .buttonStyle(SerenitySecondaryButtonStyle())
-        .hoverCursor(.pointingHand)
-
-        Button(saveButtonTitle(for: preview)) {
-          Task { await appState.savePendingCaptureDraft() }
-        }
-        .buttonStyle(SerenityPrimaryButtonStyle())
-        .hoverCursor(.pointingHand)
-      }
-    }
-    .padding(16)
-    .background(SerenityPalette.panelBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .stroke(SerenityPalette.border, lineWidth: 1)
-    )
-  }
-
-  /// The badge states which task the draft would write to, so it is also where
-  /// that decision is made: a match the user disagrees with becomes its own
-  /// task without losing the draft. A draft that matched nothing has no second
-  /// shape to offer, so it stays a plain label.
-  @ViewBuilder
-  private func draftKindControl(_ draft: CaptureDraft) -> some View {
-    if draft.matchesExistingTask {
-      HStack(spacing: 2) {
-        draftKindSegment(.create, in: draft)
-        draftKindSegment(.update, in: draft)
-      }
-      .padding(2)
-      .background(SerenityPalette.panelBackground, in: Capsule())
-      .overlay(Capsule().stroke(SerenityPalette.thinBorder, lineWidth: 1))
-      .accessibilityElement(children: .contain)
-      .accessibilityLabel("Save this draft as")
-    } else {
-      Text("New task")
-        .font(SerenityType.caption)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .background(SerenityPalette.headerIconBackground, in: Capsule())
-        .foregroundStyle(SerenityPalette.accent)
-    }
-  }
-
-  private func draftKindSegment(_ kind: CaptureDraftKind, in draft: CaptureDraft) -> some View {
-    let selected = draft.resolvedKind == kind
-
-    return Button {
-      appState.chooseCaptureDraftKind(kind, forDraftID: draft.id)
-    } label: {
-      Text(kind == .create ? "New task" : "Update")
-        .font(SerenityType.caption)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
-        .foregroundStyle(selected ? SerenityPalette.accent : SerenityPalette.textSecondary)
-        .background(selected ? SerenityPalette.headerIconBackground : Color.clear, in: Capsule())
-        .contentShape(Capsule())
-    }
-    .buttonStyle(.plain)
-    .hoverCursor(.pointingHand)
-    .accessibilityAddTraits(selected ? [.isSelected] : [])
-  }
-
-  private func saveButtonTitle(for preview: CaptureDraftPreview) -> String {
-    guard preview.drafts.count > 1 else {
-      return preview.drafts.first?.resolvedKind == .update ? "Apply update" : "Save task"
-    }
-    return "Save \(preview.drafts.count) tasks"
-  }
-
-  private func captureDraftRow(_ draft: CaptureDraft) -> some View {
-    let isUpdate = draft.resolvedKind == .update
-    let payload = draft.resolvedPayload
-    // A draft saved as new work is not about the task it matched, so nothing
-    // below reads from that task any more.
-    let target = isUpdate ? draft.targetTaskID.flatMap({ id in appState.tasks.first { $0.id == id } }) : nil
-
-    return VStack(alignment: .leading, spacing: 8) {
-      HStack(alignment: .firstTextBaseline, spacing: 8) {
-        // One paste can be part-new and part-already-tracked, so the badge sits
-        // on every row rather than on the card.
-        draftKindControl(draft)
-
-        Text(payload.title ?? target?.title ?? "Untitled")
-          .font(SerenityType.bodyLarge.weight(.semibold))
-          .foregroundStyle(SerenityPalette.textPrimary)
-          .fixedSize(horizontal: false, vertical: true)
-
-        Spacer(minLength: 8)
-
-        if draft.confidence > 0 {
-          Text("\(Int(draft.confidence * 100))%")
-            .font(SerenityType.caption)
-            .foregroundStyle(SerenityPalette.textSecondary)
-        }
-      }
-
-      let changes = DraftChanges.rows(
-        payload: payload,
-        isUpdate: isUpdate,
-        target: target
-      )
-      if !changes.isEmpty {
-        DraftChangeRowsView(rows: changes)
-      }
-
-      if let reason = draft.reason {
-        Text(reason)
-          .font(SerenityType.body)
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-
-      if !draft.sourceLabel.isEmpty {
-        HStack(spacing: 6) {
-          Text("from \(draft.sourceLabel)")
-            .font(SerenityType.caption)
-            .foregroundStyle(SerenityPalette.textSecondary)
-
-          ForEach(Array(draft.sourceLinks.enumerated()), id: \.offset) { index, link in
-            if let url = URL(string: link) {
-              Link(destination: url) {
-                Text("open\(draft.sourceLinks.count > 1 ? " \(index + 1)" : "")")
-                  .font(SerenityType.caption)
-                  .foregroundStyle(SerenityPalette.accent)
-              }
-              .hoverCursor(.pointingHand)
-            }
-          }
-        }
-      }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(12)
-    .background(SerenityPalette.panelBackgroundRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 10, style: .continuous)
-        .stroke(SerenityPalette.thinBorder, lineWidth: 1)
-    )
   }
 
   private func aiQuickCapturePreview(_ preview: AIQuickCapturePreview) -> some View {

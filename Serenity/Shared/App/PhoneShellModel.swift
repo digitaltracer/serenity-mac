@@ -118,3 +118,21 @@ struct CaptureHoldTracker: Equatable {
     return armedToCancel ? .cancel : .finish
   }
 }
+
+/// Where a typed phone capture goes: commands and `journal:` behave as on the Mac,
+/// everything else is sorted into "what Serenity heard".
+enum PhoneCaptureRoute: Equatable {
+  case command
+  case review
+
+  static func route(_ text: String) -> PhoneCaptureRoute {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    if trimmed.lowercased().hasPrefix("journal:") { return .command }
+    do {
+      return try CaptureCommandParser.parse(trimmed) == nil ? .review : .command
+    } catch {
+      // A malformed /slack or /github line still belongs to the command path, which explains the problem.
+      return .command
+    }
+  }
+}

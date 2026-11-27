@@ -94,6 +94,14 @@ struct PhoneTodayView: View {
             .font(SerenityType.body)
             .foregroundStyle(SerenityPalette.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
+          if let progress = appState.captureCommandProgress {
+            Label(progress.message, systemImage: "hourglass")
+              .font(SerenityType.body)
+              .foregroundStyle(SerenityPalette.textSecondary)
+          }
+          if let preview = appState.pendingCaptureDraft {
+            CaptureDraftPreviewCard(preview: preview)
+          }
           ForEach(order(now), id: \.self) { card in
             cardView(card, now: now)
           }

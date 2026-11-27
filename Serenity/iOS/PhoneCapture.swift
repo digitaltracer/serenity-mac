@@ -127,9 +127,16 @@ final class PhoneCaptureModel: ObservableObject {
 
   func submitTyped() async {
     let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !typed.isEmpty else { return }
+    guard !typed.isEmpty, let appState else { return }
     source = .typed
     engineNote = nil
+    if PhoneCaptureRoute.route(typed) == .command {
+      close()
+      if await appState.submitCapture(typed, credentialID: nil) {
+        PhoneHaptics.success()
+      }
+      return
+    }
     await sort(typed)
   }
 
