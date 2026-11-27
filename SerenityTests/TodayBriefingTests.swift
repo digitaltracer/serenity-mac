@@ -184,6 +184,25 @@ final class FocusBlockAppStateTests: XCTestCase {
     XCTAssertEqual(report.current, 0.75, accuracy: 0.01)
   }
 
+  func testFocusOnATaskLinksItAndUsesTheLastLength() async throws {
+    let saved = UserDefaults.standard.object(forKey: AppState.focusLengthDefaultsKey)
+    defer { UserDefaults.standard.set(saved, forKey: AppState.focusLengthDefaultsKey) }
+    AppState.lastFocusMinutes = 35
+
+    let state = try makeState()
+    _ = await state.createTask(title: "Write the brief", priority: .medium, dueDate: nil, tags: [], subtaskTitles: [])
+    let task = try XCTUnwrap(state.tasks.first)
+    XCTAssertFalse(state.isFocusing(onTask: task.id))
+
+    await state.startFocus(on: task)
+
+    let running = try XCTUnwrap(state.activeFocusBlock)
+    XCTAssertEqual(running.title, "Write the brief")
+    XCTAssertEqual(running.taskIds, [task.id])
+    XCTAssertEqual(running.plannedMinutes, 35, accuracy: 0.01)
+    XCTAssertTrue(state.isFocusing(onTask: task.id))
+  }
+
   func testStartingPicksUpTheBlockPlannedForNow() async throws {
     let state = try makeState()
     let now = Date()

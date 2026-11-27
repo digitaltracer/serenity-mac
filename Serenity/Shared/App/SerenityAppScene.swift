@@ -4539,6 +4539,8 @@ private struct ActionHubSectionView: View {
           .padding(.vertical, 3)
           .background(priorityColor(task.priority).opacity(0.18), in: Capsule())
 
+        FocusOnTaskButton(task: task)
+
         Button {
           withAnimation(.easeInOut(duration: 0.18)) {
             expandedTaskID = isExpanded ? nil : task.id
@@ -5321,6 +5323,8 @@ private struct TodayOverviewView: View {
             .font(SerenityType.caption)
             .foregroundStyle(kind == .overdue ? Color.red.opacity(0.9) : SerenityPalette.textSecondary)
         }
+
+        FocusOnTaskButton(task: task)
 
         Button {
           toggleExpansion(of: task)
@@ -13445,6 +13449,45 @@ private func serenityChip(_ value: String, tint: Color = SerenityPalette.textSec
 
 /// The expanded task panel, shared by ActionHub's task list and Home's overview
 /// so the two cannot drift apart.
+/// Starts a focus session linked to the task, at the last length used.
+private struct FocusOnTaskButton: View {
+  let task: TaskEntity
+  var showsTitle = false
+
+  @EnvironmentObject private var appState: AppState
+
+  var body: some View {
+    if !task.completed {
+      let focusing = appState.isFocusing(onTask: task.id)
+      Group {
+        if showsTitle {
+          Button(action: start) {
+            Label(focusing ? "Focusing" : "Focus on this", systemImage: focusing ? "timer.circle.fill" : "timer")
+          }
+          .buttonStyle(SerenitySecondaryButtonStyle())
+        } else {
+          Button(action: start) {
+            Image(systemName: focusing ? "timer.circle.fill" : "timer")
+              .font(SerenityType.scaledSystem(size: 13, weight: .medium))
+              .foregroundStyle(focusing ? SerenityPalette.accent : SerenityPalette.textSecondary)
+              .frame(width: 22, height: 22)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+        }
+      }
+      .hoverCursor(.pointingHand)
+      .disabled(focusing)
+      .help(focusing ? "Focusing on this now" : "Focus on this")
+      .accessibilityLabel(focusing ? "Focusing on \(task.title)" : "Focus on \(task.title)")
+    }
+  }
+
+  private func start() {
+    Task { await appState.startFocus(on: task) }
+  }
+}
+
 private struct TaskDetailPanel: View {
   let task: TaskEntity
   let onEditTask: (TaskEntity) -> Void
@@ -13532,6 +13575,8 @@ private struct TaskDetailPanel: View {
       )
 
       HStack(spacing: 8) {
+        FocusOnTaskButton(task: task, showsTitle: true)
+
         Spacer()
 
         Button("Edit") {
@@ -15348,6 +15393,8 @@ private struct TodayPlanPanel: View {
                 .strikethrough(task.completed, color: SerenityPalette.textSecondary)
                 .foregroundStyle(task.completed ? SerenityPalette.textSecondary : SerenityPalette.textPrimary)
                 .lineLimit(1)
+              Spacer(minLength: 8)
+              FocusOnTaskButton(task: task)
             }
           }
         }
@@ -16264,6 +16311,8 @@ private struct TodayTopThreeCard: View {
               .strikethrough(task.completed, color: SerenityPalette.textSecondary)
               .foregroundStyle(task.completed ? SerenityPalette.textSecondary : SerenityPalette.textPrimary)
               .lineLimit(2)
+            Spacer(minLength: 8)
+            FocusOnTaskButton(task: task)
           }
           .frame(minHeight: 32)
         }

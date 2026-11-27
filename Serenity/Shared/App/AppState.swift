@@ -4363,6 +4363,15 @@ final class AppState: ObservableObject {
     await begin(linked, title: title, minutes: length, goalId: goalId, now: now)
   }
 
+  /// Starts a session on `task` at the last length used.
+  func startFocus(on task: TaskEntity, now: Date = Date()) async {
+    await startFocus(title: task.title, minutes: Self.lastFocusMinutes, goalId: nil, taskId: task.id, now: now)
+  }
+
+  func isFocusing(onTask id: String) -> Bool {
+    activeFocusBlock?.taskIds.contains(id) == true
+  }
+
   private func begin(_ block: FocusBlockEntity, title: String, minutes: Double?, goalId: String?, now: Date) async {
     let previous = activeFocusBlock.flatMap { $0.id == block.id ? nil : finished($0, now: now) }
     var started = block
