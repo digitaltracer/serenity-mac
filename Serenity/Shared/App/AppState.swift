@@ -342,6 +342,9 @@ final class AppState: ObservableObject {
     if keys.contains(Self.localLockEnabledDefaultsKey) {
       settings.localLockEnabled = UserDefaults.standard.bool(forKey: Self.localLockEnabledDefaultsKey)
     }
+    if keys.contains(Self.lastShutdownDayKey) {
+      lastShutdownDay = UserDefaults.standard.string(forKey: Self.lastShutdownDayKey)
+    }
   }
 
   var filteredTasks: [TaskEntity] {
@@ -3916,7 +3919,7 @@ final class AppState: ObservableObject {
       _ = await createJournalEntry(title: "Shutdown · \(now.formatted(.dateTime.weekday(.wide).day().month(.abbreviated)))", content: line, mood: nil, tags: ["shutdown"])
     }
     let key = RoutineDay.key(for: RoutineDay.current(now: now))
-    UserDefaults.standard.set(key, forKey: Self.lastShutdownDayKey)
+    SettingsSyncCoordinator.shared.setSyncable(key, forKey: Self.lastShutdownDayKey)
     lastShutdownDay = key
   }
 

@@ -22,6 +22,12 @@ final class SettingsSyncCoordinator: @unchecked Sendable {
   static let allowlist: Set<String> = [
     "serenity.ui.themePreference",
     "serenity.security.localLock.enabled",
+    "serenity.daily.lastShutdownDay",
+  ]
+
+  /// Day-key markers where the later day wins when both devices have one.
+  static let laterValueWins: Set<String> = [
+    "serenity.daily.lastShutdownDay",
   ]
 
   private let defaults: UserDefaults
@@ -102,14 +108,23 @@ final class SettingsSyncCoordinator: @unchecked Sendable {
       let localValue = defaults.object(forKey: key)
       let cloudValue = kvStore.object(forKey: key)
 
-      switch (localValue, cloudValue) {
-      case (nil, let cloud?):
-        defaults.set(cloud, forKey: key)
-      case (let local?, nil):
-        kvStore.set(local, forKey: key)
-      default:
-        break
-      }
+      guard let value = Self.initialValue(forKey: key, local: localValue, cloud: cloudValue) else { continue }
+      if !valuesEqual(localValue, value) { defaults.set(value, forKey: key) }
+      if !valuesEqual(cloudValue, value) { kvStore.set(value, forKey: key) }
+    }
+  }
+
+  /// The value both stores should hold after launch, or nil to leave them as they are.
+  static func initialValue(forKey key: String, local: Any?, cloud: Any?) -> Any? {
+    switch (local, cloud) {
+    case (nil, let cloud?):
+      return cloud
+    case (let local?, nil):
+      return local
+    case (let local as String, let cloud as String) where laterValueWins.contains(key):
+      return max(local, cloud)
+    default:
+      return nil
     }
   }
 

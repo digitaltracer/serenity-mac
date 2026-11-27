@@ -40,8 +40,64 @@ final class DailyRhythmTests: XCTestCase {
   }
 }
 
+final class ShutdownMarkerSyncTests: XCTestCase {
+  func testShutdownMarkerFollowsTheUserAcrossDevices() {
+    XCTAssertTrue(SettingsSyncCoordinator.allowlist.contains(AppState.lastShutdownDayKey))
+  }
+
+  func testTheLaterShutdownDayWinsAtLaunch() {
+    let key = AppState.lastShutdownDayKey
+    XCTAssertEqual(SettingsSyncCoordinator.initialValue(forKey: key, local: "2026-11-26", cloud: "2026-11-27") as? String, "2026-11-27")
+    XCTAssertEqual(SettingsSyncCoordinator.initialValue(forKey: key, local: "2026-11-27", cloud: "2026-11-26") as? String, "2026-11-27")
+    XCTAssertEqual(SettingsSyncCoordinator.initialValue(forKey: key, local: nil, cloud: "2026-11-27") as? String, "2026-11-27")
+    XCTAssertNil(
+      SettingsSyncCoordinator.initialValue(forKey: "serenity.ui.themePreference", local: "light", cloud: "dark"),
+      "other settings keep the local value when both are set"
+    )
+  }
+}
+
 @MainActor
 final class DailyRhythmAppStateTests: XCTestCase {
+  func testShutdownFinishedOnAnotherDeviceClearsItHere() async throws {
+    let key = AppState.lastShutdownDayKey
+    let saved = UserDefaults.standard.string(forKey: key)
+    defer { UserDefaults.standard.set(saved, forKey: key) }
+    UserDefaults.standard.removeObject(forKey: key)
+
+    let baseURL = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+      .appendingPathComponent("serenity-shutdown-sync-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: baseURL, withIntermediateDirectories: true)
+    let suiteName = "serenity.shutdown.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suiteName)!
+    defer {
+      defaults.removePersistentDomain(forName: suiteName)
+      try? FileManager.default.removeItem(at: baseURL)
+    }
+    let state = AppState(
+      backendProfileManager: BackendProfileManager(
+        defaults: defaults,
+        defaultsKey: "shutdown.backend",
+        registry: BackendProfileRegistry(
+          descriptors: BackendProfileRegistry.live.descriptors,
+          validators: [.sqliteLocal: { .available(message: "ok") }]
+        )
+      ),
+      sqliteBackendAdapter: SQLiteBackendAdapter(databaseURL: baseURL.appendingPathComponent("serenity.sqlite")),
+      serenityCloudAdapter: nil,
+      externalPostgresAdapter: nil
+    )
+    XCTAssertFalse(state.isShutdownDone)
+
+    UserDefaults.standard.set(RoutineDay.key(for: RoutineDay.current()), forKey: key)
+    NotificationCenter.default.post(name: .settingsDidChangeRemotely, object: nil, userInfo: ["changedKeys": [key]])
+    for _ in 0..<20 where !state.isShutdownDone {
+      try await Task.sleep(nanoseconds: 10_000_000)
+    }
+
+    XCTAssertTrue(state.isShutdownDone)
+  }
+
   func testSomedayLeavesTheInboxAndTopThreeTagsTomorrow() async throws {
     let baseURL = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
       .appendingPathComponent("serenity-rhythm-state-\(UUID().uuidString)", isDirectory: true)
