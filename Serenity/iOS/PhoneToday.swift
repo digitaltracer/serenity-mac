@@ -102,6 +102,9 @@ struct PhoneTodayView: View {
           if let preview = appState.pendingCaptureDraft {
             CaptureDraftPreviewCard(preview: preview)
           }
+          if let preview = appState.pendingAIQuickCapturePreview {
+            AIQuickCapturePreviewCard(preview: preview)
+          }
           ForEach(order(now), id: \.self) { card in
             cardView(card, now: now)
           }

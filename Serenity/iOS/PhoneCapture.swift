@@ -132,7 +132,7 @@ final class PhoneCaptureModel: ObservableObject {
     engineNote = nil
     if PhoneCaptureRoute.route(typed) == .command {
       close()
-      if await appState.submitCapture(typed, credentialID: nil) {
+      if await appState.submitCapture(typed, credentialID: appState.defaultQuickCaptureCredentialID) {
         PhoneHaptics.success()
       }
       return
