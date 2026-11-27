@@ -7,6 +7,7 @@ import UIKit
 struct SerenityIOSApp: App {
   @UIApplicationDelegateAdaptor(SerenityIOSAppDelegate.self) private var appDelegate
   @StateObject private var appState: AppState
+  @Environment(\.scenePhase) private var scenePhase
 
   init() {
     SettingsSyncCoordinator.shared.start()
@@ -19,6 +20,11 @@ struct SerenityIOSApp: App {
         .onAppear {
           appDelegate.appState = appState
           UIApplication.shared.registerForRemoteNotifications()
+        }
+        .onChange(of: scenePhase) { _, phase in
+          // Picks up AI keys that arrived through iCloud Keychain while the app was away.
+          guard phase == .active else { return }
+          Task { await appState.refreshAIWorkflows() }
         }
     }
   }

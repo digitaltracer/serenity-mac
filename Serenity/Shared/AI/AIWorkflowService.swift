@@ -822,8 +822,6 @@ actor AIWorkflowService {
     let id = UUID().uuidString
     let keychainKey = keychainKeyForCredential(id)
 
-    try secretStore.setSecret(apiKey, for: keychainKey)
-
     let currentCount = try repositories.credentials.fetchAll(enabledOnly: false).count
     let credential = AICredentialEntity(
       id: id,
@@ -845,8 +843,48 @@ actor AIWorkflowService {
       updatedAt: now
     )
 
+    try secretStore.setSecret(apiKey, for: keychainKey, label: AICredentialCard(credential).encoded())
     try repositories.credentials.save(credential)
     return credential
+  }
+
+  /// Brings in keys added on other devices, drops ones deleted there, moves keys saved before
+  /// syncing into iCloud Keychain, and refreshes this device's cards. Secrets never leave the Keychain.
+  @discardableResult
+  func syncCredentialsWithKeychain(now: Date = Date()) async throws -> AICredentialSyncPlan {
+    let repositories = try await requireRepositories()
+    do {
+      try secretStore.moveLocalItemsToICloud()
+    } catch {
+      AppLogger.error("Moving AI keys to iCloud Keychain failed: \(error.localizedDescription)")
+    }
+    let local = try repositories.credentials.fetchAll(enabledOnly: false)
+    let plan = AICredentialSyncPlan.make(local: local, accounts: try secretStore.accounts())
+    guard !plan.isEmpty else { return plan }
+
+    for (id, card) in plan.imports {
+      if let credential = card.credential(id: id, keychainKey: keychainKeyForCredential(id), now: now) {
+        try repositories.credentials.save(credential)
+      }
+    }
+    for (id, card) in plan.refreshes {
+      guard var row = try repositories.credentials.fetchByID(id) else { continue }
+      row.name = card.name
+      row.modelPreference = card.modelPreference
+      row.metadataJSON = AICredentialCard.addingMarker(card.metadataJSON)
+      if let provider = AICredentialProvider(rawValue: card.provider) { row.provider = provider }
+      row.updatedAt = now
+      try repositories.credentials.save(row)
+    }
+    for id in plan.removals {
+      try repositories.credentials.delete(id: id)
+    }
+    for id in plan.cardsToWrite {
+      guard let row = local.first(where: { $0.id == id }),
+            let secret = try secretStore.secret(for: keychainKeyForCredential(id)) else { continue }
+      try secretStore.setSecret(secret, for: keychainKeyForCredential(id), label: AICredentialCard(row).encoded())
+    }
+    return plan
   }
 
   private func encodeCredentialMetadata(availableModels: [String]?, baseURL: String?) -> String {
@@ -1781,7 +1819,7 @@ actor AIWorkflowService {
   }
 
   private func keychainKeyForCredential(_ id: String) -> String {
-    "ai.credentials.\(id).apiKey"
+    AICredentialSyncPlan.account(forCredential: id)
   }
 
   private func requireRepositories() async throws -> GRDBAIRepositorySet {

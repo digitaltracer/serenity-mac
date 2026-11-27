@@ -2176,6 +2176,11 @@ final class AppState: ObservableObject {
 
   func refreshAIWorkflows() async {
     do {
+      try await aiWorkflowService.syncCredentialsWithKeychain()
+    } catch {
+      AppLogger.error("AI key sync failed: \(error.localizedDescription)")
+    }
+    do {
       let snapshot = try await aiWorkflowService.fetchSnapshot(limit: 200)
       aiCredentials = snapshot.credentials
       aiSettings = snapshot.settings
