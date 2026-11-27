@@ -180,6 +180,8 @@ final class AppState: ObservableObject {
   @Published var isInboxTriagePresented = false
   @Published var isShutdownPresented = false
   @Published private(set) var lastShutdownDay: String? = UserDefaults.standard.string(forKey: AppState.lastShutdownDayKey)
+  @Published private(set) var snoozedAttention: [String: String] =
+    UserDefaults.standard.dictionary(forKey: AppState.snoozedAttentionKey) as? [String: String] ?? [:]
   @Published var taskFilter = TaskWorkflowFilter()
   @Published var selectedTaskIDs: Set<String> = []
   @Published var journalDateRangeEnabled = false
@@ -349,6 +351,9 @@ final class AppState: ObservableObject {
     if keys.contains(Self.lastShutdownDayKey) {
       lastShutdownDay = UserDefaults.standard.string(forKey: Self.lastShutdownDayKey)
     }
+    if keys.contains(Self.snoozedAttentionKey) {
+      snoozedAttention = UserDefaults.standard.dictionary(forKey: Self.snoozedAttentionKey) as? [String: String] ?? [:]
+    }
   }
 
   var filteredTasks: [TaskEntity] {
@@ -389,7 +394,7 @@ final class AppState: ObservableObject {
     let today = Calendar.current.startOfDay(for: Date())
     return tasks
       .filter { task in
-        guard let dueDate = task.dueDate else { return false }
+        guard let dueDate = task.dueDate, !Snooze.isSnoozed(task.tags) else { return false }
         return Calendar.current.isDate(dueDate, inSameDayAs: today)
       }
       .sorted { lhs, rhs in
@@ -401,7 +406,7 @@ final class AppState: ObservableObject {
     let startOfToday = Calendar.current.startOfDay(for: Date())
     return tasks
       .filter { task in
-        guard let dueDate = task.dueDate else { return false }
+        guard let dueDate = task.dueDate, !Snooze.isSnoozed(task.tags) else { return false }
         return !task.completed && dueDate < startOfToday
       }
       .sorted { lhs, rhs in
@@ -424,7 +429,7 @@ final class AppState: ObservableObject {
 
     return tasks
       .filter { task in
-        guard !task.completed, let dueDate = task.dueDate else { return false }
+        guard !task.completed, let dueDate = task.dueDate, !Snooze.isSnoozed(task.tags) else { return false }
         return dueDate >= startOfTomorrow && dueDate < horizon
       }
       .sorted { ($0.dueDate ?? $0.createdAt) < ($1.dueDate ?? $1.createdAt) }
@@ -440,11 +445,56 @@ final class AppState: ObservableObject {
   /// Undated open tasks waiting to be sorted. Ones kept for someday have been sorted, so they leave.
   var inboxTasks: [TaskEntity] {
     tasks
-      .filter { !$0.completed && $0.dueDate == nil && !$0.tags.contains(Self.somedayTag) }
+      .filter { !$0.completed && $0.dueDate == nil && !$0.tags.contains(Self.somedayTag) && !Snooze.isSnoozed($0.tags) }
       .sorted { $0.createdAt > $1.createdAt }
   }
 
   static let somedayTag = "someday"
+
+  /// Every task except the snoozed ones, for Today's plan.
+  var unsnoozedTasks: [TaskEntity] {
+    tasks.filter { !Snooze.isSnoozed($0.tags) }
+  }
+
+  // MARK: Snooze
+
+  static let snoozedAttentionKey = "serenity.today.snoozedAttention"
+
+  func snoozeTask(id: String, until day: Date) async {
+    guard let previous = tasks.first(where: { $0.id == id })?.tags else { return }
+    await adjustTask(id: id) { task in
+      task.tags.removeAll(where: Snooze.isTag)
+      task.tags.append(Snooze.tag(until: day))
+    }
+    offerUndo("Snoozed until \(Self.snoozeDayText(day))") { [weak self] in
+      await self?.adjustTask(id: id) { $0.tags = previous }
+    }
+  }
+
+  func isAttentionSnoozed(_ id: String, now: Date = Date()) -> Bool {
+    Snooze.isHidden(id, in: snoozedAttention, on: now)
+  }
+
+  func snoozeAttention(id: String, until day: Date, now: Date = Date()) {
+    let previous = snoozedAttention
+    var next = Snooze.pruned(previous, on: now)
+    next[id] = RoutineDay.key(for: Calendar.current.startOfDay(for: day))
+    saveSnoozedAttention(next)
+    offerUndo("Snoozed until \(Self.snoozeDayText(day))") { [weak self] in
+      self?.saveSnoozedAttention(previous)
+    }
+  }
+
+  private func saveSnoozedAttention(_ value: [String: String]) {
+    snoozedAttention = value
+    SettingsSyncCoordinator.shared.setSyncable(value.isEmpty ? nil : value, forKey: Self.snoozedAttentionKey)
+  }
+
+  static func snoozeDayText(_ day: Date) -> String {
+    let calendar = Calendar.current
+    if calendar.isDate(day, inSameDayAs: Snooze.tomorrow()) { return "tomorrow" }
+    return day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+  }
 
   var filteredJournalEntries: [JournalEntryEntity] {
     guard journalDateRangeEnabled else {
@@ -3898,7 +3948,7 @@ final class AppState: ObservableObject {
 
   func topThreeTasks(on day: Date = Date()) -> [TaskEntity] {
     let tag = Self.topThreeTag(for: day)
-    return tasks.filter { $0.tags.contains(tag) }.sorted { $0.createdAt < $1.createdAt }
+    return tasks.filter { $0.tags.contains(tag) && !Snooze.isSnoozed($0.tags, on: day) }.sorted { $0.createdAt < $1.createdAt }
   }
 
   func setTopThree(taskIDs: [String], for day: Date) async {

@@ -40,6 +40,40 @@ final class DailyRhythmTests: XCTestCase {
   }
 }
 
+final class SnoozeTests: XCTestCase {
+  private let calendar = Calendar(identifier: .gregorian)
+
+  private func day(_ d: Int, hour: Int = 9) -> Date {
+    calendar.date(from: DateComponents(year: 2026, month: 11, day: d, hour: hour))!
+  }
+
+  func testASnoozedTaskComesBackOnItsDay() {
+    let tags = ["work", Snooze.tag(until: day(28), calendar: calendar)]
+    XCTAssertEqual(tags[1], "snoozed-2026-11-28")
+    XCTAssertTrue(Snooze.isSnoozed(tags, on: day(27, hour: 23), calendar: calendar))
+    XCTAssertFalse(Snooze.isSnoozed(tags, on: day(28, hour: 0), calendar: calendar), "back the morning it was snoozed to")
+    XCTAssertFalse(Snooze.isSnoozed(["work"], on: day(27), calendar: calendar))
+  }
+
+  func testTheLatestSnoozeTagWins() {
+    XCTAssertEqual(Snooze.returnDayKey(of: ["snoozed-2026-11-28", "snoozed-2026-12-02"]), "2026-12-02")
+  }
+
+  func testNeedsYouCardsHideUntilTheirDayAndExpiredEntriesArePruned() {
+    let snoozed = ["overdue": "2026-11-28", "inbox": "2026-11-26"]
+    XCTAssertTrue(Snooze.isHidden("overdue", in: snoozed, on: day(27), calendar: calendar))
+    XCTAssertFalse(Snooze.isHidden("inbox", in: snoozed, on: day(27), calendar: calendar))
+    XCTAssertFalse(Snooze.isHidden("standup", in: snoozed, on: day(27), calendar: calendar))
+    XCTAssertEqual(Snooze.pruned(snoozed, on: day(27), calendar: calendar), ["overdue": "2026-11-28"])
+  }
+
+  func testNextWeekIsTheComingMonday() {
+    // 27 Nov 2026 is a Friday.
+    XCTAssertEqual(calendar.component(.weekday, from: Snooze.nextWeek(after: day(27), calendar: calendar)), 2)
+    XCTAssertEqual(calendar.component(.day, from: Snooze.nextWeek(after: day(27), calendar: calendar)), 30)
+  }
+}
+
 final class ShutdownMarkerSyncTests: XCTestCase {
   func testShutdownMarkerFollowsTheUserAcrossDevices() {
     XCTAssertTrue(SettingsSyncCoordinator.allowlist.contains(AppState.lastShutdownDayKey))
@@ -59,6 +93,81 @@ final class ShutdownMarkerSyncTests: XCTestCase {
 
 @MainActor
 final class DailyRhythmAppStateTests: XCTestCase {
+  func testSnoozingAnInboxTaskHidesItUntilThenAndUndoBringsItBack() async throws {
+    let baseURL = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+      .appendingPathComponent("serenity-snooze-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: baseURL, withIntermediateDirectories: true)
+    let suiteName = "serenity.snooze.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suiteName)!
+    defer {
+      defaults.removePersistentDomain(forName: suiteName)
+      try? FileManager.default.removeItem(at: baseURL)
+    }
+    let state = AppState(
+      backendProfileManager: BackendProfileManager(
+        defaults: defaults,
+        defaultsKey: "snooze.backend",
+        registry: BackendProfileRegistry(
+          descriptors: BackendProfileRegistry.live.descriptors,
+          validators: [.sqliteLocal: { .available(message: "ok") }]
+        )
+      ),
+      sqliteBackendAdapter: SQLiteBackendAdapter(databaseURL: baseURL.appendingPathComponent("serenity.sqlite")),
+      serenityCloudAdapter: nil,
+      externalPostgresAdapter: nil
+    )
+
+    _ = await state.createTask(title: "Reply to Sam", priority: .medium, dueDate: nil, tags: ["mail"], subtaskTitles: [])
+    let task = try XCTUnwrap(state.tasks.first)
+    XCTAssertEqual(state.inboxTasks.map(\.id), [task.id])
+
+    await state.snoozeTask(id: task.id, until: Snooze.nextWeek())
+    XCTAssertTrue(state.inboxTasks.isEmpty)
+    XCTAssertTrue(state.unsnoozedTasks.isEmpty)
+    XCTAssertEqual(state.tasks.first?.tags.filter { !Snooze.isTag($0) }, ["mail"])
+    XCTAssertNotNil(state.undoToast)
+
+    await state.performUndo()
+    XCTAssertEqual(state.tasks.first?.tags, ["mail"])
+    XCTAssertEqual(state.inboxTasks.map(\.id), [task.id])
+  }
+
+  func testSnoozingANeedsYouCardIsUndoable() async throws {
+    let key = AppState.snoozedAttentionKey
+    let saved = UserDefaults.standard.object(forKey: key)
+    defer { UserDefaults.standard.set(saved, forKey: key) }
+
+    let baseURL = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
+      .appendingPathComponent("serenity-snooze-card-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: baseURL, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: baseURL) }
+    let suiteName = "serenity.snooze-card.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suiteName)!
+    defer { defaults.removePersistentDomain(forName: suiteName) }
+    let state = AppState(
+      backendProfileManager: BackendProfileManager(
+        defaults: defaults,
+        defaultsKey: "snooze-card.backend",
+        registry: BackendProfileRegistry(
+          descriptors: BackendProfileRegistry.live.descriptors,
+          validators: [.sqliteLocal: { .available(message: "ok") }]
+        )
+      ),
+      sqliteBackendAdapter: SQLiteBackendAdapter(databaseURL: baseURL.appendingPathComponent("serenity.sqlite")),
+      serenityCloudAdapter: nil,
+      externalPostgresAdapter: nil
+    )
+
+    state.snoozeAttention(id: "goal-run", until: Snooze.tomorrow())
+    XCTAssertTrue(state.isAttentionSnoozed("goal-run"))
+    XCTAssertFalse(state.isAttentionSnoozed("goal-run", now: Snooze.tomorrow()))
+    XCTAssertNotNil(UserDefaults.standard.dictionary(forKey: key)?["goal-run"])
+    XCTAssertTrue(SettingsSyncCoordinator.allowlist.contains(key))
+
+    await state.performUndo()
+    XCTAssertFalse(state.isAttentionSnoozed("goal-run"))
+  }
+
   func testShutdownFinishedOnAnotherDeviceClearsItHere() async throws {
     let key = AppState.lastShutdownDayKey
     let saved = UserDefaults.standard.string(forKey: key)

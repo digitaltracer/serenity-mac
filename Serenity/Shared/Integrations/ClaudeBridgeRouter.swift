@@ -119,7 +119,7 @@ final class ClaudeBridgeRouter {
     let topThree = appState.topThreeTasks(on: now)
     let topIDs = Set(topThree.map(\.id))
     let plan = TodayBriefing.planItems(
-      tasks: appState.tasks,
+      tasks: appState.unsnoozedTasks,
       focusBlocks: appState.focusBlocks(on: now),
       day: now,
       now: now

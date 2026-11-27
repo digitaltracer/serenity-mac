@@ -349,3 +349,51 @@ enum WeeklyReview {
     return calendar.nextDate(after: today, matching: DateComponents(weekday: 2), matchingPolicy: .nextTime) ?? today
   }
 }
+
+/// Snoozed tasks carry a dated tag, like the top three, so they sync with the task and come back
+/// on that day without anything having to run. Needs-you cards that are not tasks keep the same
+/// day keys in a small synced map.
+enum Snooze {
+  static let tagPrefix = "snoozed-"
+
+  static func tag(until day: Date, calendar: Calendar = .current) -> String {
+    tagPrefix + RoutineDay.key(for: calendar.startOfDay(for: day), calendar: calendar)
+  }
+
+  static func isTag(_ tag: String) -> Bool { tag.hasPrefix(tagPrefix) }
+
+  /// The day the task comes back, as a day key, or nil when it was never snoozed.
+  static func returnDayKey(of tags: [String]) -> String? {
+    tags.filter(isTag).map { String($0.dropFirst(tagPrefix.count)) }.max()
+  }
+
+  static func isSnoozed(_ tags: [String], on now: Date = Date(), calendar: Calendar = .current) -> Bool {
+    guard let key = returnDayKey(of: tags) else { return false }
+    return key > RoutineDay.key(for: calendar.startOfDay(for: now), calendar: calendar)
+  }
+
+  static func isHidden(_ id: String, in snoozed: [String: String], on now: Date = Date(), calendar: Calendar = .current) -> Bool {
+    guard let key = snoozed[id] else { return false }
+    return key > RoutineDay.key(for: calendar.startOfDay(for: now), calendar: calendar)
+  }
+
+  /// Drops entries whose day has come, so the synced map stays small.
+  static func pruned(_ snoozed: [String: String], on now: Date = Date(), calendar: Calendar = .current) -> [String: String] {
+    let today = RoutineDay.key(for: calendar.startOfDay(for: now), calendar: calendar)
+    return snoozed.filter { $0.value > today }
+  }
+
+  static func tomorrow(after now: Date = Date(), calendar: Calendar = .current) -> Date {
+    calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
+  }
+
+  static func nextWeek(after now: Date = Date(), calendar: Calendar = .current) -> Date {
+    WeeklyReview.nextMonday(after: tomorrow(after: now, calendar: calendar), calendar: calendar)
+  }
+
+  static func day(fromKey key: String, calendar: Calendar = .current) -> Date? {
+    let parts = key.split(separator: "-").compactMap { Int($0) }
+    guard parts.count == 3 else { return nil }
+    return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+  }
+}

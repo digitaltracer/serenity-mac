@@ -1530,7 +1530,7 @@ private struct HomeSectionHeader: View {
 
   var body: some View {
     let now = Date()
-    let plan = TodayBriefing.planItems(tasks: appState.tasks, focusBlocks: appState.focusBlocks(on: now), day: now)
+    let plan = TodayBriefing.planItems(tasks: appState.unsnoozedTasks, focusBlocks: appState.focusBlocks(on: now), day: now)
     let reports = appState.goalReports(now: now)
     let behind = reports.first { report in
       if case .behind = report.pace, report.goal.status == .active { return true }
@@ -13483,6 +13483,12 @@ private struct TaskDetailPanel: View {
         .font(SerenityType.caption)
         .foregroundStyle(SerenityPalette.textSecondary)
 
+      if Snooze.isSnoozed(task.tags), let key = Snooze.returnDayKey(of: task.tags), let day = Snooze.day(fromKey: key) {
+        Label("Snoozed until \(AppState.snoozeDayText(day))", systemImage: "moon.zzz")
+          .font(SerenityType.caption)
+          .foregroundStyle(SerenityPalette.textSecondary)
+      }
+
       let focused = appState.focusMinutes(onTask: task.id)
       if focused > 0 {
         Label("\(TodayBriefing.durationText(minutes: focused)) of focus", systemImage: "timer")
@@ -13494,14 +13500,15 @@ private struct TaskDetailPanel: View {
         descriptionPreview(description)
       }
 
-      if !task.tags.isEmpty {
+      let tags = task.tags.filter { !Snooze.isTag($0) }
+      if !tags.isEmpty {
         taskEditorButton(accessibilityLabel: "Edit task \(task.title) tags") {
           HStack(spacing: 6) {
-            ForEach(task.tags.prefix(4), id: \.self) { tag in
+            ForEach(tags.prefix(4), id: \.self) { tag in
               serenityChip(tag)
             }
-            if task.tags.count > 4 {
-              serenityChip("+\(task.tags.count - 4)")
+            if tags.count > 4 {
+              serenityChip("+\(tags.count - 4)")
             }
           }
         }
@@ -15184,7 +15191,7 @@ private struct TodayNeedsYouPanel: View {
       standupPending: standupPending,
       shutdownDue: TodayBriefing.shutdownDue(lastShutdownDay: appState.lastShutdownDay),
       weeklyReviewDue: appState.isWeeklyReviewDue
-    )
+    ).filter { !appState.isAttentionSnoozed($0.id) }
 
     VStack(alignment: .leading, spacing: 14) {
       HStack(alignment: .firstTextBaseline) {
@@ -15233,13 +15240,19 @@ private struct TodayNeedsYouPanel: View {
 
       Spacer(minLength: 8)
 
-      Button(item.actionTitle) {
-        open(item.destination)
+      VStack(alignment: .trailing, spacing: 6) {
+        Button(item.actionTitle) {
+          open(item.destination)
+        }
+        .buttonStyle(.plain)
+        .font(SerenityType.bodyMedium)
+        .foregroundStyle(item.isUrgent ? SerenityPalette.attention : SerenityPalette.accent)
+        .hoverCursor(.pointingHand)
+
+        SnoozeMenu(subject: item.title) { day in
+          appState.snoozeAttention(id: item.id, until: day)
+        }
       }
-      .buttonStyle(.plain)
-      .font(SerenityType.bodyMedium)
-      .foregroundStyle(item.isUrgent ? SerenityPalette.attention : SerenityPalette.accent)
-      .hoverCursor(.pointingHand)
     }
     .padding(14)
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -15343,7 +15356,7 @@ private struct TodayPlanPanel: View {
   }
 
   private func content(now: Date) -> some View {
-    let plan = TodayBriefing.planItems(tasks: appState.tasks, focusBlocks: appState.focusBlocks(on: now), day: now, now: now)
+    let plan = TodayBriefing.planItems(tasks: appState.unsnoozedTasks, focusBlocks: appState.focusBlocks(on: now), day: now, now: now)
     let hours = hourRange(for: plan.timed, now: now)
 
     return VStack(alignment: .leading, spacing: 14) {
@@ -16350,6 +16363,58 @@ private struct TodayShutdownCard: View {
   }
 }
 
+/// Hides something until tomorrow, next week or a picked day; it comes back on its own.
+private struct SnoozeMenu: View {
+  let subject: String
+  let onSnooze: (Date) -> Void
+
+  @State private var pickingDay = false
+  @State private var pickedDay = Snooze.tomorrow()
+
+  var body: some View {
+    Menu {
+      Button("Tomorrow") { onSnooze(Snooze.tomorrow()) }
+      Button("Next week") { onSnooze(Snooze.nextWeek()) }
+      Button("Pick a day…") {
+        pickedDay = Snooze.tomorrow()
+        pickingDay = true
+      }
+    } label: {
+      Label("Snooze", systemImage: "moon.zzz")
+        .font(SerenityType.caption)
+        .foregroundStyle(SerenityPalette.textSecondary)
+    }
+    .menuStyle(.borderlessButton)
+    .menuIndicator(.hidden)
+    .fixedSize()
+    .hoverCursor(.pointingHand)
+    .accessibilityLabel("Snooze \(subject)")
+    .sheet(isPresented: $pickingDay) {
+      VStack(alignment: .leading, spacing: 14) {
+        Text("Snooze until")
+          .font(SerenityType.sectionTitle)
+        DatePicker("Day", selection: $pickedDay, in: Snooze.tomorrow()..., displayedComponents: .date)
+          .datePickerStyle(.graphical)
+          .labelsHidden()
+        HStack {
+          Spacer()
+          Button("Cancel") { pickingDay = false }
+            .buttonStyle(SerenitySecondaryButtonStyle())
+            .keyboardShortcut(.cancelAction)
+          Button("Snooze") {
+            onSnooze(pickedDay)
+            pickingDay = false
+          }
+          .buttonStyle(SerenityPrimaryButtonStyle())
+          .keyboardShortcut(.defaultAction)
+        }
+      }
+      .padding(20)
+      .frame(minWidth: 320)
+    }
+  }
+}
+
 /// Buttons that move a task to a day, shared by triage and shutdown.
 private struct TaskDayButtons: View {
   @EnvironmentObject private var appState: AppState
@@ -16449,6 +16514,9 @@ private struct InboxTriageSheet: View {
       }
       HStack(spacing: 8) {
         TaskDayButtons(task: task, includesSomeday: true)
+        SnoozeMenu(subject: task.title) { day in
+          Task { await appState.snoozeTask(id: task.id, until: day) }
+        }
         Spacer(minLength: 8)
         Picker("Project", selection: Binding(
           get: { task.projectId },

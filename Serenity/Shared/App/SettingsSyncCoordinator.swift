@@ -23,6 +23,7 @@ final class SettingsSyncCoordinator: @unchecked Sendable {
     "serenity.ui.themePreference",
     "serenity.security.localLock.enabled",
     "serenity.daily.lastShutdownDay",
+    "serenity.today.snoozedAttention",
   ]
 
   /// Day-key markers where the later day wins when both devices have one.
