@@ -12,53 +12,59 @@ struct PhoneGoalsView: View {
   @State private var editorTarget: PhoneGoalEditorTarget?
   @State private var logReport: GoalReport?
   @State private var showStartFocus = false
+  @State private var highlightedGoalID: String?
 
   var body: some View {
     let reports = appState.goalReports()
     let active = reports.filter { $0.goal.status != .completed }
     let finished = reports.filter { $0.goal.status == .completed }
 
-    ScrollView {
-      VStack(alignment: .leading, spacing: 14) {
-        header
-        if reports.isEmpty {
-          PhoneCard(padding: EdgeInsets(top: 20, leading: 16, bottom: 20, trailing: 16)) {
-            VStack(alignment: .leading, spacing: 10) {
-              Text("No goals yet")
-                .font(.system(size: 17, weight: .semibold))
-              Text("A finish line, a weekly or monthly habit, or an area to keep alive.")
-                .font(SerenityType.body)
-                .foregroundStyle(SerenityPalette.textSecondary)
-              Button("Create your first goal") { editorTarget = PhoneGoalEditorTarget(goal: nil) }
-                .buttonStyle(SerenityPrimaryButtonStyle())
+    ScrollViewReader { proxy in
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) {
+          header
+          if reports.isEmpty {
+            PhoneCard(padding: EdgeInsets(top: 20, leading: 16, bottom: 20, trailing: 16)) {
+              VStack(alignment: .leading, spacing: 10) {
+                Text("No goals yet")
+                  .font(.system(size: 17, weight: .semibold))
+                Text("A finish line, a weekly or monthly habit, or an area to keep alive.")
+                  .font(SerenityType.body)
+                  .foregroundStyle(SerenityPalette.textSecondary)
+                Button("Create your first goal") { editorTarget = PhoneGoalEditorTarget(goal: nil) }
+                  .buttonStyle(SerenityPrimaryButtonStyle())
+              }
             }
-          }
-        } else {
-          GoalSummaryPills(reports: active)
-          if active.contains(where: { $0.kind != .area && !$0.needsSetup }) {
-            Text("The line on each bar is where an even pace puts you today.")
-              .font(.system(size: 13))
-              .foregroundStyle(SerenityPalette.textSecondary)
-          }
-          ForEach(GoalKind.allCases, id: \.self) { kind in
-            let group = active.filter { $0.kind == kind }
-            if !group.isEmpty {
-              groupTitle(kind.groupTitle)
-              ForEach(group) { report in
+          } else {
+            GoalSummaryPills(reports: active)
+            if active.contains(where: { $0.kind != .area && !$0.needsSetup }) {
+              Text("The line on each bar is where an even pace puts you today.")
+                .font(.system(size: 13))
+                .foregroundStyle(SerenityPalette.textSecondary)
+            }
+            ForEach(GoalKind.allCases, id: \.self) { kind in
+              let group = active.filter { $0.kind == kind }
+              if !group.isEmpty {
+                groupTitle(kind.groupTitle)
+                ForEach(group) { report in
+                  goalCard(report)
+                }
+              }
+            }
+            if !finished.isEmpty {
+              groupTitle("Finished")
+              ForEach(finished) { report in
                 goalCard(report)
               }
             }
           }
-          if !finished.isEmpty {
-            groupTitle("Finished")
-            ForEach(finished) { report in
-              goalCard(report)
-            }
-          }
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
       }
-      .padding(.horizontal, 16)
-      .padding(.vertical, 8)
+      .onAppear { revealFocusedGoal(proxy) }
+      .onChange(of: appState.focusedGoalID) { _, _ in revealFocusedGoal(proxy) }
+      .onChange(of: appState.goals.count) { _, _ in revealFocusedGoal(proxy) }
     }
     .refreshable { await appState.refreshCoreWorkflowData() }
     .onAppear { Task { await appState.refreshCoreWorkflowData() } }
@@ -86,6 +92,22 @@ struct PhoneGoalsView: View {
       }
       .environmentObject(appState)
       .presentationDetents([.medium, .large])
+    }
+  }
+
+  /// Scrolls to the goal a link or Today asked for, flashes it, then clears the request as the Mac does.
+  /// Waits for the goals to load so a cold-start link is not dropped.
+  private func revealFocusedGoal(_ proxy: ScrollViewProxy) {
+    guard let id = appState.focusedGoalID, appState.goals.contains(where: { $0.id == id }) else { return }
+    appState.focusedGoalID = nil
+    withAnimation(.easeInOut(duration: 0.3)) {
+      proxy.scrollTo(id, anchor: .center)
+    }
+    withAnimation(.easeIn(duration: 0.2)) { highlightedGoalID = id }
+    Task { @MainActor in
+      try? await Task.sleep(nanoseconds: 1_600_000_000)
+      guard highlightedGoalID == id else { return }
+      withAnimation(.easeOut(duration: 0.6)) { highlightedGoalID = nil }
     }
   }
 
@@ -159,6 +181,13 @@ struct PhoneGoalsView: View {
         }
       }
     }
+    .overlay(
+      RoundedRectangle(cornerRadius: 16, style: .continuous)
+        .stroke(SerenityPalette.accent, lineWidth: 2)
+        .opacity(highlightedGoalID == report.id ? 1 : 0)
+        .allowsHitTesting(false)
+    )
+    .id(report.id)
     .contextMenu {
       Button("Edit") { editorTarget = PhoneGoalEditorTarget(goal: report.goal) }
       if report.goal.status == .active {
