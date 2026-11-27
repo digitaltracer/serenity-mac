@@ -125,7 +125,12 @@ private struct PhoneTabRoot: View {
   let tab: SerenityPhoneTab
 
   var body: some View {
-    SectionView(section: tab.rootSection)
+    switch tab {
+    case .home:
+      PhoneTodayView()
+    default:
+      SectionView(section: tab.rootSection)
+    }
   }
 }
 

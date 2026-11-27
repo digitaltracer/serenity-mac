@@ -6252,7 +6252,7 @@ private struct GoalLogPanel: View {
   }
 }
 
-private struct GoalPaceBar: View {
+struct GoalPaceBar: View {
   let fraction: Double
   let expected: Double?
   let tint: Color
@@ -6320,7 +6320,7 @@ private struct GoalPaceChart: View {
   }
 }
 
-private extension GoalReport {
+extension GoalReport {
   var statusTint: Color {
     if goal.status == .completed { return SerenityPalette.routineAccent }
     if isPaused || needsSetup { return SerenityPalette.textSecondary }
@@ -14950,7 +14950,7 @@ enum FocusBlockTiming {
   }
 }
 
-private struct TodayNeedsYouPanel: View {
+struct TodayNeedsYouPanel: View {
   @EnvironmentObject private var appState: AppState
   let standupPending: Int
   @State private var showSlackProposals = false
@@ -15085,7 +15085,7 @@ private struct TodayNeedsYouPanel: View {
   }
 }
 
-private struct TodayPlanPanel: View {
+struct TodayPlanPanel: View {
   @EnvironmentObject private var appState: AppState
   @State private var showPlanFocus = false
   @State private var showStartFocus = false
@@ -15579,7 +15579,7 @@ private struct TodayRoutinesCard: View {
   }
 }
 
-private struct FocusPlanSheet: View {
+struct FocusPlanSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   let goals: [GoalEntity]
@@ -16736,7 +16736,7 @@ private struct FocusLengthPicker: View {
 }
 
 /// One step to start: type what it is for, or nothing, and press Return. More options holds the rest.
-private struct FocusStartPopover: View {
+struct FocusStartPopover: View {
   @EnvironmentObject private var appState: AppState
   @Environment(\.dismiss) private var dismiss
 
@@ -16857,7 +16857,7 @@ private struct FocusStartPopover: View {
 }
 
 /// Points a session at a task or a journal entry, during the session or any time after it.
-private struct FocusLinkSheet: View {
+struct FocusLinkSheet: View {
   private enum Kind: Hashable {
     case task
     case journal
@@ -17018,7 +17018,7 @@ private struct FocusLinkSheet: View {
 }
 
 /// Rename, retime, correct or delete any focus session, planned, running or finished.
-private struct FocusEditSheet: View {
+struct FocusEditSheet: View {
   @EnvironmentObject private var appState: AppState
   @Environment(\.dismiss) private var dismiss
 
