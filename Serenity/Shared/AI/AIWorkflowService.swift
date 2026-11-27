@@ -491,7 +491,7 @@ actor AIWorkflowService {
   }
 
   /// Splits a transcript into tasks, journal lines, goal check-ins and routine ticks with the active
-  /// model. With no model configured the whole transcript comes back as one task to edit.
+  /// model. With no model configured, goal check-ins are matched by unit and the rest comes back as one task.
   func splitVoiceCapture(transcript: String, context: VoiceCaptureContext, now: Date = Date()) async throws -> [VoiceCaptureItem] {
     let repositories = try await requireRepositories()
     let settings = try repositories.settings.fetch() ?? .defaultValue
@@ -499,7 +499,7 @@ actor AIWorkflowService {
     do {
       selection = try chooseCredential(settings: settings)
     } catch AIWorkflowError.noCredentialConfigured {
-      return [VoiceCaptureItem(kind: .task, text: transcript)]
+      return VoiceGoalMatcher.split(transcript, goals: context.goals)
     }
 
     do {

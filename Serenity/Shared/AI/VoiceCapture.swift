@@ -244,8 +244,11 @@ enum VoiceCaptureParser {
     Kinds:
     - task: something to do. "text" is a short imperative title. Set "due" when a day or time is said.
     - journal: a feeling, reflection or observation. "text" is the person's words, lightly cleaned up.
-    - goal_check_in: progress toward one of the listed goals, such as distance run. Set "goalId" to a \
-    listed id and "amount" in the goal's unit. Put any remark in "text", or "" when there is none.
+    - goal_check_in: progress already made toward one of the listed goals, such as "ran 5 km", \
+    "log 5 k" or "read a book". Pick the goal whose unit matches what was said ("k" means km, "a" or \
+    "one" means 1) and, when several share that unit, whose name fits. Set "goalId" to its id and \
+    "amount" in the goal's unit. Put any remark in "text", or "" when there is none. Something still \
+    to do, like "run 5 km tomorrow", is a task.
     - routine_done: the person did one of the listed routines today. Set "routineId" to a listed id.
 
     Only use ids from the lists. When nothing listed fits, make it a task or a journal entry instead. \
@@ -307,7 +310,7 @@ enum VoiceCaptureParser {
       var kind = VoiceCaptureItem.Kind(rawValue: item.kind) ?? .task
       let words = item.text.trimmingCharacters(in: .whitespacesAndNewlines)
       // An id the model made up demotes the item rather than pointing it at nothing.
-      if kind == .goalCheckIn, item.goalId.map(goalIDs.contains) != true || item.amount == nil { kind = .journal }
+      if kind == .goalCheckIn, item.goalId.map(goalIDs.contains) != true { kind = .journal }
       if kind == .routineDone, item.routineId.map(routineIDs.contains) != true { kind = .task }
       if words.isEmpty, kind == .task || kind == .journal { return nil }
 
@@ -319,7 +322,7 @@ enum VoiceCaptureParser {
         hasTime: kind == .task && due != nil && (item.hasTime ?? false),
         projectId: kind == .task ? item.projectId.flatMap { projectIDs.contains($0) ? $0 : nil } : nil,
         goalId: kind == .goalCheckIn ? item.goalId : nil,
-        amount: kind == .goalCheckIn ? item.amount : nil,
+        amount: kind == .goalCheckIn ? (item.amount ?? 1) : nil,
         routineId: kind == .routineDone ? item.routineId : nil
       )
     }
@@ -433,5 +436,147 @@ final class VoiceRecorder: ObservableObject {
     let level = max(0.04, min(1, pow(10, power / 40)))
     levels = Array(levels.dropFirst()) + [level]
     elapsed = recorder.currentTime
+  }
+}
+
+// MARK: - Goal check-ins without a model
+
+/// Finds "ran 5 km", "log 5 k" or "read a book" in a transcript and ties each to a hand-logged goal
+/// by unit, using the goal's name to choose between goals that share one.
+enum VoiceGoalMatcher {
+  struct Match: Equatable {
+    let goalId: String
+    let amount: Double
+    let clause: String
+  }
+
+  private static let unitAliases: [Set<String>] = [
+    ["k", "km", "kms", "kilometer", "kilometers", "kilometre", "kilometres", "klick", "klicks"],
+    ["mi", "mile", "miles"],
+    ["min", "mins", "minute", "minutes"],
+    ["h", "hr", "hrs", "hour", "hours"],
+    ["page", "pages", "pg", "pgs"],
+    ["book", "books", "novel", "novels"],
+    ["step", "steps"],
+    ["rep", "reps", "repetition", "repetitions"],
+  ]
+
+  private static let numberWords: [String: Double] = [
+    "a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
+    "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "fifteen": 15, "twenty": 20,
+    "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "hundred": 100, "half": 0.5,
+  ]
+
+  private static let irregular: [String: String] = [
+    "ran": "run", "running": "run", "runs": "run", "read": "read", "reading": "read", "wrote": "write",
+    "written": "write", "writing": "write", "swam": "swim", "swimming": "swim", "rode": "ride",
+    "riding": "ride", "did": "do", "done": "do", "went": "go", "meditated": "meditate",
+  ]
+
+  /// Words that make a clause a plan rather than something already done.
+  private static let planMarkers: Set<String> = [
+    "tomorrow", "tonight", "next", "later", "need", "needs", "should", "must", "remind", "want", "will", "going", "plan",
+  ]
+
+  private static let stopwords: Set<String> = [
+    "a", "an", "the", "of", "to", "in", "on", "for", "per", "by", "and", "my", "i", "this", "month", "week",
+    "year", "day", "daily", "weekly", "monthly", "every", "each",
+  ]
+
+  static func matches(in transcript: String, goals: [VoiceCaptureContext.Goal]) -> [Match] {
+    let withUnits = goals.filter { !$0.unit.trimmingCharacters(in: .whitespaces).isEmpty }
+    guard !withUnits.isEmpty else { return [] }
+    return clauses(of: transcript).compactMap { match(clause: $0, goals: withUnits) }
+  }
+
+  /// Check-ins for what matched, and the rest of the note as one task, for when no model can split it.
+  static func split(_ transcript: String, goals: [VoiceCaptureContext.Goal]) -> [VoiceCaptureItem] {
+    let found = matches(in: transcript, goals: goals)
+    var items = found.map { VoiceCaptureItem(kind: .goalCheckIn, text: "", goalId: $0.goalId, amount: $0.amount) }
+    let matched = Set(found.map(\.clause))
+    let rest = clauses(of: transcript).filter { !matched.contains($0) }.joined(separator: ", ")
+    if found.isEmpty {
+      items.append(VoiceCaptureItem(kind: .task, text: transcript.trimmingCharacters(in: .whitespacesAndNewlines)))
+    } else if !rest.isEmpty {
+      items.append(VoiceCaptureItem(kind: .task, text: rest.prefix(1).uppercased() + rest.dropFirst()))
+    }
+    return items
+  }
+
+  static func clauses(of text: String) -> [String] {
+    let lowered = text.lowercased()
+    let separators = CharacterSet(charactersIn: ".,;!?\n")
+    return lowered.components(separatedBy: separators)
+      .flatMap { $0.components(separatedBy: " and ") }
+      .flatMap { $0.components(separatedBy: " then ") }
+      .map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+  }
+
+  private static func match(clause: String, goals: [VoiceCaptureContext.Goal]) -> Match? {
+    let words = tokens(clause)
+    guard !words.contains(where: planMarkers.contains) else { return nil }
+
+    for (index, word) in words.enumerated() {
+      guard let amount = amount(word) else { continue }
+      // "5k" arrives as one word; "5 k" as two.
+      let attached = word.first?.isNumber == true ? word.drop { $0.isNumber || $0 == "." } : ""
+      let unitWord = attached.isEmpty ? (index + 1 < words.count ? words[index + 1] : "") : String(attached)
+      let candidates = goals.filter { forms(of: $0.unit).contains(unitWord) }
+      guard !candidates.isEmpty else { continue }
+
+      let stems = words.map(stem)
+      let scored = candidates.map { goal in
+        (goal, nameWords(goal).filter { name in stems.contains { fits($0, name) } }.count)
+      }
+      let best = scored.map(\.1).max() ?? 0
+      let winners = scored.filter { $0.1 == best }
+      guard winners.count == 1 || candidates.count == 1 else { continue }
+      return Match(goalId: winners[0].0.id, amount: amount, clause: clause)
+    }
+    return nil
+  }
+
+  private static func tokens(_ text: String) -> [String] {
+    text.split { !$0.isLetter && !$0.isNumber && $0 != "." }
+      .map { String($0).trimmingCharacters(in: CharacterSet(charactersIn: ".")) }
+      .filter { !$0.isEmpty }
+  }
+
+  private static func amount(_ word: String) -> Double? {
+    if let value = numberWords[word] { return value }
+    let digits = word.prefix { $0.isNumber || $0 == "." }
+    guard !digits.isEmpty, let value = Double(digits), value > 0 else { return nil }
+    return value
+  }
+
+  private static func forms(of unit: String) -> Set<String> {
+    let base = unit.lowercased().trimmingCharacters(in: .whitespaces)
+    let singular = GoalReport.singular(base)
+    var forms: Set<String> = [base, singular, singular + "s"]
+    for group in unitAliases where !group.isDisjoint(with: forms) { forms.formUnion(group) }
+    return forms
+  }
+
+  private static func nameWords(_ goal: VoiceCaptureContext.Goal) -> Set<String> {
+    let unitForms = forms(of: goal.unit)
+    return Set(tokens(goal.title.lowercased())
+      .filter { !stopwords.contains($0) && !unitForms.contains($0) && amount($0) == nil }
+      .map(stem))
+  }
+
+  /// "cycl" from "cycled" fits "cycle".
+  private static func fits(_ lhs: String, _ rhs: String) -> Bool {
+    if lhs == rhs { return true }
+    let (short, long) = lhs.count <= rhs.count ? (lhs, rhs) : (rhs, lhs)
+    return short.count >= 4 && long.hasPrefix(short)
+  }
+
+  private static func stem(_ word: String) -> String {
+    if let base = irregular[word] { return base }
+    for suffix in ["ing", "ed", "s"] where word.hasSuffix(suffix) && word.count > suffix.count + 2 {
+      return String(word.dropLast(suffix.count))
+    }
+    return word
   }
 }

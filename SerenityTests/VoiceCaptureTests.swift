@@ -97,6 +97,53 @@ final class VoiceCaptureParserTests: XCTestCase {
   }
 }
 
+final class VoiceGoalMatcherTests: XCTestCase {
+  private let goals: [VoiceCaptureContext.Goal] = [
+    .init(id: "run", title: "Run 60 km a month", unit: "km"),
+    .init(id: "ride", title: "Cycle 200 km", unit: "km"),
+    .init(id: "books", title: "Read 12 books", unit: "books"),
+    .init(id: "pages", title: "Read 300 pages", unit: "pages"),
+  ]
+
+  func testDistanceGoesToTheGoalWhoseNameFits() {
+    XCTAssertEqual(VoiceGoalMatcher.matches(in: "Ran 5 km this morning", goals: goals).map(\.goalId), ["run"])
+    XCTAssertEqual(VoiceGoalMatcher.matches(in: "cycled 20 kilometres", goals: goals).map(\.goalId), ["ride"])
+  }
+
+  func testShortUnitsAndWordNumbersCount() {
+    let single = [VoiceCaptureContext.Goal(id: "run", title: "Run 60 km a month", unit: "km")]
+    XCTAssertEqual(VoiceGoalMatcher.matches(in: "log 5 k", goals: single).first?.amount, 5)
+    XCTAssertEqual(VoiceGoalMatcher.matches(in: "log 5k", goals: single).first?.amount, 5)
+    XCTAssertEqual(VoiceGoalMatcher.matches(in: "read a book", goals: goals).first, .init(goalId: "books", amount: 1, clause: "read a book"))
+    XCTAssertEqual(VoiceGoalMatcher.matches(in: "read twenty pages", goals: goals).first?.goalId, "pages")
+  }
+
+  func testAmbiguousUnitsAndPlansAreLeftAlone() {
+    XCTAssertTrue(VoiceGoalMatcher.matches(in: "did 5 km", goals: goals).isEmpty, "two km goals and no name to choose by")
+    XCTAssertTrue(VoiceGoalMatcher.matches(in: "run 5 km tomorrow", goals: goals).isEmpty)
+    XCTAssertTrue(VoiceGoalMatcher.matches(in: "call the bank", goals: goals).isEmpty)
+  }
+
+  func testSplitKeepsTheRestAsOneTask() {
+    let items = VoiceGoalMatcher.split("Ran 5 km and email Priya about the invoice", goals: goals)
+    XCTAssertEqual(items.map(\.kind), [.goalCheckIn, .task])
+    XCTAssertEqual(items[0].goalId, "run")
+    XCTAssertEqual(items[0].amount, 5)
+    XCTAssertEqual(items[1].text, "Email priya about the invoice")
+
+    let plain = VoiceGoalMatcher.split("Email Priya", goals: goals)
+    XCTAssertEqual(plain.map(\.kind), [.task])
+    XCTAssertEqual(plain.first?.text, "Email Priya")
+  }
+
+  func testACheckInWithoutAnAmountCountsAsOne() throws {
+    let response = #"{"items":[{"kind":"goal_check_in","text":"","due":null,"hasTime":false,"projectId":null,"goalId":"books","amount":null,"routineId":null}]}"#
+    let items = try VoiceCaptureParser.decode(response, context: VoiceCaptureContext(goals: goals))
+    XCTAssertEqual(items.first?.kind, .goalCheckIn)
+    XCTAssertEqual(items.first?.amount, 1)
+  }
+}
+
 @MainActor
 final class VoiceCaptureSavingTests: XCTestCase {
   func testSavesEachKindWhereItBelongs() async throws {
@@ -149,5 +196,13 @@ final class VoiceCaptureSavingTests: XCTestCase {
     XCTAssertEqual(state.journalEntries.map(\.content), ["Felt scattered."])
     XCTAssertEqual(state.goals.first?.config.checkIns?.map(\.amount), [5])
     XCTAssertEqual(state.routineSummaries().first?.today, .done)
+
+    var focus = GoalDraft()
+    focus.title = "Deep work"
+    focus.kind = .target
+    focus.source = .focusTime
+    focus.target = 10
+    await state.createGoal(focus)
+    XCTAssertEqual(state.voiceCaptureContext.goals.map(\.title), ["Run"], "only hand-logged goals take voice check-ins")
   }
 }

@@ -4250,7 +4250,7 @@ final class AppState: ObservableObject {
   var voiceCaptureContext: VoiceCaptureContext {
     VoiceCaptureContext(
       goals: goals
-        .filter { $0.status == .active && $0.config.kind != .area }
+        .filter { $0.status == .active && $0.config.kind != .area && ($0.config.source ?? .manual) == .manual }
         .map { VoiceCaptureContext.Goal(id: $0.id, title: $0.title, unit: $0.config.unit ?? "") },
       routines: routines.filter { !$0.archived }.map { VoiceCaptureContext.Routine(id: $0.id, title: $0.title) },
       projects: projects.filter { !$0.archived }.map { VoiceCaptureContext.Project(id: $0.id, name: $0.name) }
