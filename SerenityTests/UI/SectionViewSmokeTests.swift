@@ -27,7 +27,7 @@ final class SectionViewSmokeTests: XCTestCase {
 
   func testTaskInspectorIsHostedOutsideActionHubScrollContent() throws {
     let source = try appSceneSource()
-    let sectionView = try XCTUnwrap(source.slice(from: "private struct SectionView", to: "private struct HomeSectionView"))
+    let sectionView = try XCTUnwrap(source.slice(from: "\nstruct SectionView: View", to: "private struct HomeSectionView"))
     let actionHub = try XCTUnwrap(source.slice(from: "private struct ActionHubSectionView", to: "private struct TodayOverviewView"))
 
     XCTAssertTrue(sectionView.contains(".inspector(isPresented: editorIsPresented)"))
@@ -80,7 +80,7 @@ final class SectionViewSmokeTests: XCTestCase {
 
   func testHomeHeaderAndCaptureCardSurvive() throws {
     let source = try appSceneSource()
-    let sectionView = try XCTUnwrap(source.slice(from: "private struct SectionView", to: "private struct HomeSectionHeader"))
+    let sectionView = try XCTUnwrap(source.slice(from: "\nstruct SectionView: View", to: "private struct HomeSectionHeader"))
     let header = try XCTUnwrap(source.slice(from: "private struct HomeSectionHeader", to: "private struct HomeSectionView"))
     let home = try XCTUnwrap(source.slice(from: "private struct HomeSectionView", to: "private struct ActionHubSectionView"))
     let quickCaptureCard = try XCTUnwrap(String(home).slice(from: "private var quickCaptureCard", to: "private var quickCaptureProviderDropdown"))

@@ -141,6 +141,10 @@
 		A00000000000000000000163 /* serenity-mcp in Embed Helpers */ = {isa = PBXBuildFile; fileRef = A0000000000000000000015A /* serenity-mcp */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 		A00000000000000000000165 /* TodayCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000164 /* TodayCard.swift */; };
 		A00000000000000000000167 /* ClaudeDesktopInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000166 /* ClaudeDesktopInstaller.swift */; };
+		A00000000000000000000178 /* PhoneShellModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000177 /* PhoneShellModel.swift */; };
+		A00000000000000000000179 /* PhoneShellModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000177 /* PhoneShellModel.swift */; };
+		A0000000000000000000017B /* PhoneShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000017A /* PhoneShell.swift */; };
+		A0000000000000000000017D /* PhoneCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000017C /* PhoneCapture.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -245,6 +249,9 @@
 		A0000000000000000000015A /* serenity-mcp */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = "serenity-mcp"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000164 /* TodayCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayCard.swift; sourceTree = "<group>"; };
 		A00000000000000000000166 /* ClaudeDesktopInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeDesktopInstaller.swift; sourceTree = "<group>"; };
+		A00000000000000000000177 /* PhoneShellModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneShellModel.swift; sourceTree = "<group>"; };
+		A0000000000000000000017A /* PhoneShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneShell.swift; sourceTree = "<group>"; };
+		A0000000000000000000017C /* PhoneCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneCapture.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -320,6 +327,7 @@
 		A00000000000000000000006 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				A00000000000000000000177 /* PhoneShellModel.swift */,
 				A00000000000000000000020 /* AppLogger.swift */,
 				A00000000000000000000021 /* AppSection.swift */,
 				A00000000000000000000022 /* AppState.swift */,
@@ -438,6 +446,8 @@
 		A0000000000000000000000E /* iOS */ = {
 			isa = PBXGroup;
 			children = (
+				A0000000000000000000017C /* PhoneCapture.swift */,
+				A0000000000000000000017A /* PhoneShell.swift */,
 				A0000000000000000000003B /* SerenityIOSApp.swift */,
 			);
 			path = iOS;
@@ -621,6 +631,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A00000000000000000000178 /* PhoneShellModel.swift in Sources */,
 				A00000000000000000000080 /* AppLogger.swift in Sources */,
 				A00000000000000000000081 /* AppSection.swift in Sources */,
 				A00000000000000000000082 /* AppState.swift in Sources */,
@@ -690,6 +701,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A0000000000000000000017D /* PhoneCapture.swift in Sources */,
+				A0000000000000000000017B /* PhoneShell.swift in Sources */,
+				A00000000000000000000179 /* PhoneShellModel.swift in Sources */,
 				A000000000000000000000A0 /* AppLogger.swift in Sources */,
 				A000000000000000000000A1 /* AppSection.swift in Sources */,
 				A000000000000000000000A2 /* AppState.swift in Sources */,

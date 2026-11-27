@@ -86,7 +86,8 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Equatable {
     #if os(macOS)
     [.appearance, .aiProvider, .claude, .costCenter, .appLock, .database]
     #else
-    [.appearance, .aiProvider, .costCenter, .appLock, .database]
+    // Cost Center and databases are managed on the Mac.
+    [.appearance, .aiProvider, .appLock]
     #endif
   }
 

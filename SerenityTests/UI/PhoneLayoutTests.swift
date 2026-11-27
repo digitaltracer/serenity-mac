@@ -7,26 +7,26 @@ import XCTest
 final class PhoneLayoutTests: XCTestCase {
   func testCompactShellUsesTabsAndRegularShellKeepsTheSplitView() throws {
     let source = try appSceneSource()
-    let scene = try XCTUnwrap(source.slice(from: "struct SerenityAppScene: View", to: "private extension AppThemePreference"))
+    let scene = try XCTUnwrap(source.slice(from: "struct SerenityAppScene: View", to: "\nextension AppThemePreference {"))
 
     XCTAssertTrue(scene.contains("if isCompactLayout {"))
     XCTAssertTrue(scene.contains("SerenityPhoneTabShell()"))
     XCTAssertTrue(scene.contains("NavigationSplitView(columnVisibility: $splitViewVisibility)"))
-    XCTAssertTrue(source.contains("TabView(selection: tabSelection)"))
+    XCTAssertTrue(try phoneShellSource().contains("TabView(selection: tabSelection)"))
   }
 
   /// The tab bar must not become a second source of truth for the route.
   func testPhoneTabsDeriveFromTheSelectedSection() throws {
-    let source = try appSceneSource()
-    let shell = try XCTUnwrap(source.slice(from: "private struct SerenityPhoneTabShell", to: "private struct MorePhoneList"))
+    let shell = try XCTUnwrap(phoneShellSource().slice(from: "struct SerenityPhoneTabShell", to: "private struct PhoneTabRoot"))
 
     XCTAssertTrue(shell.contains("get: { SerenityPhoneTab.containing(appState.selectedSection) }"))
     XCTAssertTrue(shell.contains("set: { appState.setSection($0.rootSection) }"))
+    XCTAssertTrue(shell.contains(".toolbar(.hidden, for: .tabBar)"))
   }
 
   func testTaskEditorIsASheetOnCompactAndAnInspectorOtherwise() throws {
     let source = try appSceneSource()
-    let sectionView = try XCTUnwrap(source.slice(from: "private struct SectionView", to: "private struct HomeSectionView"))
+    let sectionView = try XCTUnwrap(source.slice(from: "\nstruct SectionView: View", to: "private struct HomeSectionView"))
 
     XCTAssertTrue(sectionView.contains(".inspector(isPresented: editorIsPresented)"))
     XCTAssertTrue(sectionView.contains(".sheet(isPresented: editorIsPresented)"))
@@ -36,7 +36,7 @@ final class PhoneLayoutTests: XCTestCase {
 
   func testPhoneWidthsGetTheirOwnDensityTier() throws {
     let source = try appSceneSource()
-    let density = try XCTUnwrap(source.slice(from: "private enum SerenityContentDensity", to: "private struct SectionView"))
+    let density = try XCTUnwrap(source.slice(from: "private enum SerenityContentDensity", to: "\nstruct SectionView: View"))
 
     XCTAssertTrue(density.contains("case phone"))
     XCTAssertTrue(density.contains("if width < 480 {"))
@@ -70,6 +70,10 @@ final class PhoneLayoutTests: XCTestCase {
 
   private func appSceneSource() throws -> String {
     try repositoryFile("Serenity/Shared/App/SerenityAppScene.swift")
+  }
+
+  private func phoneShellSource() throws -> String {
+    try repositoryFile("Serenity/iOS/PhoneShell.swift")
   }
 
   private func designSystemSource() throws -> String {

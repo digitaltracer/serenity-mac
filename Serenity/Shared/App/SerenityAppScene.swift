@@ -51,7 +51,8 @@ struct SerenityAppScene: View {
           onDismiss: { appState.dismissUndo() }
         )
         .id(toast.id)
-        .padding(.bottom, 28)
+        // Clears the phone's floating tab bar.
+        .padding(.bottom, isCompactLayout ? 96 : 28)
         .padding(.horizontal, 16)
         .transition(.move(edge: .bottom).combined(with: .opacity))
       }
@@ -213,7 +214,7 @@ struct SerenityAppScene: View {
   }
 }
 
-private extension AppThemePreference {
+extension AppThemePreference {
   var colorScheme: ColorScheme? {
     switch self {
     case .system:
@@ -301,7 +302,7 @@ extension SerenityCursor {
 }
 #endif
 
-private struct SerenityDetailBackground: View {
+struct SerenityDetailBackground: View {
   var body: some View {
     ZStack {
       LinearGradient(
@@ -407,238 +408,6 @@ private struct SerenityTopBar: View {
 
     let next = all[(currentIndex + 1) % all.count]
     appState.setThemePreference(next)
-  }
-}
-#endif
-
-#if os(iOS)
-/// The phone shell. Tabs cover the daily surfaces and everything else is pushed
-/// from More. `AppState.selectedSection` stays the source of truth, so global
-/// search, Help Center destinations and the last-section restore keep working.
-enum SerenityPhoneTab: String, CaseIterable, Identifiable {
-  case home
-  case actionHub
-  case journal
-  case goals
-  case more
-
-  var id: String { rawValue }
-
-  /// The section the tab lands on. More has a list of its own instead.
-  var rootSection: AppSection? {
-    switch self {
-    case .home:
-      return .home
-    case .actionHub:
-      return .actionHub
-    case .journal:
-      return .journal
-    case .goals:
-      return .goals
-    case .more:
-      return nil
-    }
-  }
-
-  var title: String {
-    switch self {
-    case .home:
-      return "Today"
-    case .actionHub:
-      return "Hub"
-    case .journal:
-      return "Journal"
-    case .goals:
-      return "Goals"
-    case .more:
-      return "More"
-    }
-  }
-
-  var systemImage: String {
-    rootSection?.systemImage ?? "ellipsis"
-  }
-
-  /// Projects has no tab of its own but belongs under ActionHub, which is where
-  /// projects are managed. Every other tabless section belongs to More.
-  static func containing(_ section: AppSection?) -> SerenityPhoneTab {
-    switch section {
-    case .home:
-      return .home
-    case .actionHub, .projects:
-      return .actionHub
-    case .journal:
-      return .journal
-    case .goals:
-      return .goals
-    default:
-      return .more
-    }
-  }
-}
-
-private struct SerenityPhoneTabShell: View {
-  @EnvironmentObject private var appState: AppState
-
-  var body: some View {
-    TabView(selection: tabSelection) {
-      ForEach(SerenityPhoneTab.allCases) { tab in
-        tabStack(tab)
-          .tabItem {
-            Label(tab.title, systemImage: tab.systemImage)
-          }
-          .tag(tab)
-      }
-    }
-  }
-
-  private var tabSelection: Binding<SerenityPhoneTab> {
-    Binding(
-      get: { SerenityPhoneTab.containing(appState.selectedSection) },
-      // Re-selecting the active tab clears its push, which is the standard
-      // tap-the-tab-again-to-go-back behaviour.
-      set: { appState.setSection($0.rootSection) }
-    )
-  }
-
-  private func tabStack(_ tab: SerenityPhoneTab) -> some View {
-    NavigationStack {
-      Group {
-        if let root = tab.rootSection {
-          SectionView(section: root)
-        } else {
-          MorePhoneList()
-        }
-      }
-      // A background rather than a ZStack sibling: the backdrop's blur circles
-      // are wider than a phone, and as a sibling they size the stack.
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background { SerenityDetailBackground() }
-      .toolbar(.hidden, for: .navigationBar)
-      .navigationDestination(isPresented: pushBinding(tab)) {
-        Group {
-          if let pushed = pushedSection(tab) {
-            SectionView(section: pushed)
-          }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { SerenityDetailBackground() }
-        .navigationBarTitleDisplayMode(.inline)
-      }
-    }
-  }
-
-  /// A tab pushes when the selected section is one it owns but is not its own
-  /// root: Projects under ActionHub, and everything under More.
-  private func pushedSection(_ tab: SerenityPhoneTab) -> AppSection? {
-    guard let selected = appState.selectedSection else { return nil }
-    guard SerenityPhoneTab.containing(selected) == tab else { return nil }
-    guard selected != tab.rootSection else { return nil }
-    return selected
-  }
-
-  private func pushBinding(_ tab: SerenityPhoneTab) -> Binding<Bool> {
-    Binding(
-      get: { pushedSection(tab) != nil },
-      set: { presented in
-        guard !presented else { return }
-        appState.setSection(tab.rootSection)
-      }
-    )
-  }
-}
-
-private struct MorePhoneList: View {
-  @EnvironmentObject private var appState: AppState
-
-  private let sections: [AppSection] = [.routines, .review, .standup, .integrations, .settings]
-
-  var body: some View {
-    SerenityThemedScrollView {
-      VStack(alignment: .leading, spacing: 18) {
-        Text("More")
-          .font(SerenityType.scaledSystem(size: 24, weight: .semibold))
-          .padding(.top, 4)
-
-        VStack(spacing: 8) {
-          ForEach(sections) { section in
-            row(section.title, systemImage: section.systemImage) {
-              appState.setSection(section)
-            }
-          }
-        }
-
-        VStack(spacing: 8) {
-          row("Search", systemImage: "magnifyingglass") {
-            appState.openGlobalSearch()
-          }
-          row("Help Center", systemImage: "questionmark.circle") {
-            appState.openHelpCenter()
-          }
-          row(
-            "Appearance",
-            systemImage: appState.themePreference.topBarSymbol,
-            detail: appState.themePreference.moreRowDetail
-          ) {
-            cycleThemePreference()
-          }
-        }
-      }
-      .padding(16)
-      .frame(maxWidth: .infinity, alignment: .topLeading)
-    }
-  }
-
-  private func row(
-    _ title: String,
-    systemImage: String,
-    detail: String? = nil,
-    action: @escaping () -> Void
-  ) -> some View {
-    Button(action: action) {
-      HStack(spacing: 12) {
-        Image(systemName: systemImage)
-          .font(SerenityType.scaledSystem(size: 14, weight: .semibold))
-          .foregroundStyle(SerenityPalette.accent)
-          .frame(width: 28, height: 28)
-          .background(SerenityPalette.headerIconBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-
-        Text(title)
-          .font(SerenityType.bodyLarge)
-
-        Spacer(minLength: 8)
-
-        if let detail {
-          Text(detail)
-            .font(SerenityType.body)
-            .foregroundStyle(SerenityPalette.textSecondary)
-        } else {
-          Image(systemName: "chevron.right")
-            .font(SerenityType.scaledSystem(size: 12, weight: .semibold))
-            .foregroundStyle(SerenityPalette.textSecondary)
-        }
-      }
-      .padding(.horizontal, 14)
-      .frame(minHeight: SerenityTouchMetrics.minimumTarget + 12)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .background(SerenityPalette.panelBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .stroke(SerenityPalette.border, lineWidth: 1)
-    )
-  }
-
-  private func cycleThemePreference() {
-    let all = AppThemePreference.allCases
-    guard let currentIndex = all.firstIndex(of: appState.themePreference) else {
-      appState.setThemePreference(.system)
-      return
-    }
-
-    appState.setThemePreference(all[(currentIndex + 1) % all.count])
   }
 }
 #endif
@@ -974,7 +743,7 @@ private enum SerenityContentDensity {
 
 }
 
-private struct SectionView: View {
+struct SectionView: View {
   @EnvironmentObject private var appState: AppState
   @Environment(\.serenityCompactLayout) private var compactLayout
 #if os(iOS)
@@ -1122,6 +891,11 @@ private struct SectionView: View {
 
         TopBarButton(symbol: "magnifyingglass", accessibilityLabel: "Search") {
           appState.openGlobalSearch()
+        }
+        if section == .home {
+          TopBarButton(symbol: "ellipsis.circle", accessibilityLabel: "More: routines, stand-up, weekly review, settings") {
+            appState.isPhoneMorePresented = true
+          }
         }
       }
     } else {

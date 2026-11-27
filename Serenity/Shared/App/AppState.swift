@@ -196,6 +196,8 @@ final class AppState: ObservableObject {
   @Published var notificationLeadMinutes = 0
   @Published var isGlobalSearchPresented = false
   @Published var isHelpCenterPresented = false
+  /// The phone's More sheet, opened from Today.
+  @Published var isPhoneMorePresented = false
   @Published var globalSearchQuery = ""
   @Published var globalSearchResults: [GlobalSearchResult] = []
   @Published var databaseManagementLines: [String] = []
@@ -4271,17 +4273,17 @@ final class AppState: ObservableObject {
 
   /// Saves the items left switched on and reports how many made it.
   @discardableResult
-  func saveVoiceCaptureItems(_ items: [VoiceCaptureItem], now: Date = Date()) async -> Int {
+  func saveVoiceCaptureItems(_ items: [VoiceCaptureItem], tag: String = "voice", now: Date = Date()) async -> Int {
     var saved = 0
     for item in items where item.include {
       switch item.kind {
       case .task:
         let due = item.dueDate.map { item.hasTime ? $0 : Calendar.current.startOfDay(for: $0) }
-        if await createTask(title: item.text, priority: .medium, dueDate: due, tags: ["voice"], subtaskTitles: [], projectID: item.projectId) {
+        if await createTask(title: item.text, priority: .medium, dueDate: due, tags: [tag], subtaskTitles: [], projectID: item.projectId) {
           saved += 1
         }
       case .journal:
-        if await createJournalEntry(title: "", content: item.text, mood: nil, tags: ["voice"]) {
+        if await createJournalEntry(title: "", content: item.text, mood: nil, tags: [tag]) {
           saved += 1
         }
       case .goalCheckIn:
@@ -4298,7 +4300,7 @@ final class AppState: ObservableObject {
       }
     }
     if saved > 0 {
-      showToast(saved == 1 ? "Saved 1 item from voice" : "Saved \(saved) items from voice")
+      showToast(saved == 1 ? "Saved 1 item from \(tag)" : "Saved \(saved) items from \(tag)")
     }
     return saved
   }
