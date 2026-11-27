@@ -55,34 +55,21 @@ final class ICloudSyncTests: XCTestCase {
     XCTAssertEqual(pending.first?.operation, .delete)
   }
 
-  func testSyncAwareProjectGoalAndAIRepositoriesEnqueueOnMutations() async throws {
-    let (repositories, aiRepositories, _) = try await makeRepositoryBundle()
+  func testSyncAwareProjectAndGoalRepositoriesEnqueueOnMutations() async throws {
+    let (repositories, _, _) = try await makeRepositoryBundle()
     let now = Date()
     let project = makeProject(now: now)
     let goal = makeGoal(now: now)
-    let insight = makeInsight(now: now)
-    let recap = makeRecap(now: now)
-    let summary = makeSummary(now: now)
 
     try repositories.projects.save(project)
     try repositories.goals.save(goal)
-    try aiRepositories.insights.save(insight)
-    try aiRepositories.recaps.save(recap)
-    try aiRepositories.summaries.save(summary)
 
     var pending = try repositories.pendingSyncChanges.fetchPending(limit: 20)
-    XCTAssertEqual(
-      Set(pending.map(\.entityType)),
-      Set([SyncEntityType.project, SyncEntityType.goal]),
-      "retired insights, recaps and summaries stay on the device"
-    )
+    XCTAssertEqual(Set(pending.map(\.entityType)), Set([SyncEntityType.project, SyncEntityType.goal]))
 
     try repositories.pendingSyncChanges.markCompleted(ids: pending.map(\.id))
     try repositories.projects.delete(id: project.id)
     try repositories.goals.delete(id: goal.id)
-    try aiRepositories.insights.delete(id: insight.id)
-    try aiRepositories.recaps.delete(id: recap.id)
-    try aiRepositories.summaries.delete(id: summary.id)
 
     pending = try repositories.pendingSyncChanges.fetchPending(limit: 20)
     XCTAssertEqual(pending.count, 2)
@@ -332,9 +319,6 @@ final class ICloudSyncTests: XCTestCase {
       )
     )
     try repositories.goals.save(makeGoal(now: now))
-    try aiRepositories.insights.save(makeInsight(now: now))
-    try aiRepositories.recaps.save(makeRecap(now: now))
-    try aiRepositories.summaries.save(makeSummary(now: now))
     try repositories.pendingSyncChanges.markCompleted(
       ids: try repositories.pendingSyncChanges.fetchPending(limit: 20).map(\.id)
     )
@@ -351,8 +335,7 @@ final class ICloudSyncTests: XCTestCase {
         SyncEntityType.project,
         SyncEntityType.journalEntry,
         SyncEntityType.goal,
-      ]),
-      "retired insights, recaps and summaries are never exported"
+      ])
     )
 
     try exporter.enqueueIfNeeded()
@@ -444,70 +427,6 @@ final class ICloudSyncTests: XCTestCase {
     )
   }
 
-  private func makeInsight(now: Date) -> AIInsightEntity {
-    AIInsightEntity(
-      id: "insight-1",
-      provider: .openai,
-      type: .recommendation,
-      title: "Insight",
-      description: "Recommendation body",
-      confidence: 0.82,
-      category: .goals,
-      actionable: true,
-      metadataJSON: #"{"metric":"test"}"#,
-      createdAt: now.addingTimeInterval(-200),
-      updatedAt: now,
-      userRating: 4,
-      dismissed: false,
-      markedHelpful: true,
-      userNotes: "Helpful",
-      visualizationDataJSON: #"{"kind":"bar"}"#,
-      actionabilitySuggestions: ["Do one thing", "Then another"],
-      themeID: "theme-1",
-      isRecurring: true,
-      occurrenceNumber: 2
-    )
-  }
-
-  private func makeRecap(now: Date) -> AIRecapEntity {
-    AIRecapEntity(
-      id: "recap-1",
-      provider: .gemini,
-      type: .weekly,
-      title: "Weekly recap",
-      summary: "Summary",
-      highlights: ["A", "B"],
-      challenges: ["C"],
-      recommendations: ["D"],
-      period: AIRecapPeriod(start: now.addingTimeInterval(-604_800), end: now),
-      metadataJSON: #"{"source":"test"}"#,
-      createdAt: now.addingTimeInterval(-100),
-      updatedAt: now,
-      viewed: true,
-      favorited: true,
-      exported: false
-    )
-  }
-
-  private func makeSummary(now: Date) -> SummaryEntity {
-    SummaryEntity(
-      id: "summary-1",
-      title: "Task summary",
-      content: "Summary content",
-      summaryType: .tasks,
-      startDate: now.addingTimeInterval(-604_800),
-      endDate: now,
-      generatedAt: now,
-      wordCount: 2,
-      metadataJSON: #"{"source":"test"}"#,
-      provider: .anthropic,
-      promptTokens: 10,
-      completionTokens: 20,
-      totalTokens: 30,
-      createdAt: now.addingTimeInterval(-50),
-      updatedAt: now
-    )
-  }
 }
 
 private struct FakeICloudSyncContainer: ICloudSyncContainer {

@@ -1119,5 +1119,17 @@ actor DatabaseMigrationRunner {
         "INSERT OR REPLACE INTO app_metadata (key, value) VALUES ('schema_version', '19');",
       ]
     ),
+    DatabaseMigration(
+      identifier: "20261127_022_drop_retired_ai_tables",
+      statements: [
+        "DROP TABLE IF EXISTS ai_insights;",
+        "DROP TABLE IF EXISTS ai_recaps;",
+        "DROP TABLE IF EXISTS summaries;",
+        "DELETE FROM pending_sync_changes WHERE entity_type IN ('AIInsight', 'AIRecap', 'Summary');",
+        "DELETE FROM cloud_sync_record_metadata WHERE entity_type IN ('AIInsight', 'AIRecap', 'Summary');",
+        "DELETE FROM cloud_sync_apply_failures WHERE entity_type IN ('AIInsight', 'AIRecap', 'Summary');",
+        "INSERT OR REPLACE INTO app_metadata (key, value) VALUES ('schema_version', '20');",
+      ]
+    ),
   ]
 }

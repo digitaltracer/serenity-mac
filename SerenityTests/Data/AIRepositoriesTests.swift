@@ -3,100 +3,7 @@ import XCTest
 @testable import SerenityMac
 
 final class AIRepositoriesTests: XCTestCase {
-  func testInsightRepositorySaveFilterAndFeedback() async throws {
-    let repositories = try await makeRepositorySet()
-    let now = Date()
-
-    let insight = AIInsightEntity(
-      id: UUID().uuidString,
-      provider: .openai,
-      type: .productivity,
-      title: "Consistency gap",
-      description: "Task completion drops on weekends.",
-      confidence: 0.88,
-      category: .tasks,
-      actionable: true,
-      metadataJSON: #"{"window":"weekly"}"#,
-      createdAt: now,
-      updatedAt: now,
-      userRating: nil,
-      dismissed: false,
-      markedHelpful: false,
-      userNotes: nil,
-      visualizationDataJSON: nil,
-      actionabilitySuggestions: ["Plan weekend review"],
-      themeID: nil,
-      isRecurring: false,
-      occurrenceNumber: 1
-    )
-
-    try repositories.insights.save(insight)
-
-    let fetched = try repositories.insights.fetchByID(insight.id)
-    XCTAssertEqual(fetched?.title, insight.title)
-    XCTAssertEqual(fetched?.actionabilitySuggestions, insight.actionabilitySuggestions)
-
-    try repositories.insights.updateFeedback(
-      id: insight.id,
-      userRating: 5,
-      dismissed: true,
-      markedHelpful: true,
-      userNotes: "Useful signal"
-    )
-
-    let updated = try repositories.insights.fetchByID(insight.id)
-    XCTAssertEqual(updated?.userRating, 5)
-    XCTAssertTrue(updated?.dismissed ?? false)
-    XCTAssertTrue(updated?.markedHelpful ?? false)
-    XCTAssertEqual(updated?.userNotes, "Useful signal")
-
-    let dismissed = try repositories.insights.fetchFiltered(
-      category: .tasks,
-      type: .productivity,
-      dismissed: true,
-      limit: 10,
-      offset: 0
-    )
-    XCTAssertEqual(dismissed.count, 1)
-    XCTAssertEqual(dismissed.first?.id, insight.id)
-  }
-
-  func testRecapRepositorySaveAndInteractionUpdates() async throws {
-    let repositories = try await makeRepositorySet()
-    let now = Date()
-
-    let recap = AIRecapEntity(
-      id: UUID().uuidString,
-      provider: .anthropic,
-      type: .weekly,
-      title: "Weekly recap",
-      summary: "Strong focus and execution.",
-      highlights: ["Finished milestones"],
-      challenges: ["Context switching"],
-      recommendations: ["Batch similar work"],
-      period: AIRecapPeriod(start: now.addingTimeInterval(-604_800), end: now),
-      metadataJSON: #"{"quality":"high"}"#,
-      createdAt: now,
-      updatedAt: now,
-      viewed: false,
-      favorited: false,
-      exported: false
-    )
-
-    try repositories.recaps.save(recap)
-    try repositories.recaps.updateInteraction(id: recap.id, viewed: true, favorited: true, exported: false)
-
-    let fetched = try repositories.recaps.fetchByID(recap.id)
-    XCTAssertTrue(fetched?.viewed ?? false)
-    XCTAssertTrue(fetched?.favorited ?? false)
-    XCTAssertFalse(fetched?.exported ?? true)
-
-    let favorites = try repositories.recaps.fetchFiltered(type: .weekly, favorited: true, limit: 10, offset: 0)
-    XCTAssertEqual(favorites.count, 1)
-    XCTAssertEqual(favorites.first?.id, recap.id)
-  }
-
-  func testUsageAndSummaryRepositoriesSaveAndQuery() async throws {
+  func testUsageRepositorySavesAndQueries() async throws {
     let repositories = try await makeRepositorySet()
     let now = Date()
 
@@ -121,39 +28,16 @@ final class AIRepositoriesTests: XCTestCase {
     XCTAssertEqual(usageRows.first?.totalTokens, 200)
     XCTAssertEqual(usageRows.first?.model, "gemini-2.0-flash")
     XCTAssertEqual(usageRows.first?.totalCostUSD, 0.000126)
+  }
 
-    let summary = SummaryEntity(
-      id: UUID().uuidString,
-      title: "Sprint summary",
-      content: "Progress improved.",
-      summaryType: .combined,
-      startDate: now.addingTimeInterval(-86_400 * 7),
-      endDate: now,
-      generatedAt: now,
-      wordCount: 42,
-      metadataJSON: #"{"source":"ai"}"#,
-      provider: .openai,
-      promptTokens: 300,
-      completionTokens: 120,
-      totalTokens: 420,
-      createdAt: now,
-      updatedAt: now
-    )
+  func testOldInsightUsageRowsStillReadAsRetired() async throws {
+    let repositories = try await makeRepositorySet()
+    try repositories.usage.save(AIUsageEntity(id: "old", timestamp: Date(), provider: .openai, operation: .retiredInsights, promptTokens: 1, completionTokens: 1, totalTokens: 2))
 
-    try repositories.summaries.save(summary)
-
-    let fetchedSummary = try repositories.summaries.fetchByID(summary.id)
-    XCTAssertEqual(fetchedSummary?.title, summary.title)
-
-    let byType = try repositories.summaries.fetchByType(.combined)
-    XCTAssertEqual(byType.count, 1)
-
-    let byRange = try repositories.summaries.fetchByDateRange(
-      startDate: now.addingTimeInterval(-86_400 * 14),
-      endDate: now.addingTimeInterval(86_400)
-    )
-    XCTAssertEqual(byRange.count, 1)
-    XCTAssertEqual(byRange.first?.id, summary.id)
+    let row = try XCTUnwrap(repositories.usage.fetchAll(limit: 1).first)
+    XCTAssertEqual(row.operation, .retiredInsights)
+    XCTAssertEqual(row.operation.rawValue, "analyze")
+    XCTAssertEqual(row.operation.label, "Insights (retired)")
   }
 
   func testModelRateRepositorySaveQueryAndDelete() async throws {
@@ -489,9 +373,6 @@ final class AIRepositoriesTests: XCTestCase {
 
     let settings = AISettingsEntity(
       activeProvider: .openai,
-      autoAnalyze: true,
-      analysisFrequency: .weekly,
-      dataTypes: AISettingsDataTypes(includeTasks: true, includeJournal: true, includeProjects: false),
       preferredModels: AIPreferredModels(openai: "gpt-5", gemini: nil, anthropic: nil)
     )
 

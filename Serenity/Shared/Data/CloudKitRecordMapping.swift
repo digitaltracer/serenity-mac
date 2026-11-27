@@ -543,12 +543,6 @@ struct WeeklyReviewSyncRecordKind: SyncRecordKind {
   }
 }
 
-// MARK: - AI insights
-
-// MARK: - AI recaps
-
-// MARK: - Summaries
-
 // MARK: - Stand-ups
 
 struct StandupSyncRecordKind: SyncRecordKind {

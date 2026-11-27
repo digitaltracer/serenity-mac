@@ -2354,33 +2354,6 @@ final class AppState: ObservableObject {
     }
   }
 
-  func setAIPreferredModel(provider: AICredentialProvider, model: String?) async {
-    var preferred = aiSettings.preferredModels ?? AIPreferredModels(openai: nil, gemini: nil, anthropic: nil)
-    switch provider {
-    case .openai:
-      preferred.openai = model
-    case .gemini:
-      preferred.gemini = model
-    case .anthropic:
-      preferred.anthropic = model
-    case .nvidia:
-      preferred.nvidia = model
-    case .custom:
-      // Several custom domains share this provider, so the model is set on the credential instead.
-      return
-    }
-
-    var updated = aiSettings
-    updated.preferredModels = preferred
-
-    do {
-      try await aiWorkflowService.saveSettings(updated)
-      await refreshAIWorkflows()
-    } catch {
-      showError(title: "Failed to update preferred model", message: error.localizedDescription)
-    }
-  }
-
   // MARK: - Stand-up
 
   /// The last stand-up is both the window anchor and the source of carry-over,

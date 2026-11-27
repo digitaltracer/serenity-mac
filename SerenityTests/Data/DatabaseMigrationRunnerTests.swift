@@ -10,7 +10,7 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
 
     let summary = try await runner.bootstrapDatabase(at: databaseURL)
 
-    XCTAssertEqual(summary.appliedMigrations.count, 20)
+    XCTAssertEqual(summary.appliedMigrations.count, 21)
     XCTAssertTrue(summary.skippedMigrations.isEmpty)
 
     let dbQueue = try DatabaseQueue(path: databaseURL.path)
@@ -29,10 +29,10 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
     XCTAssertTrue(tables.contains("app_metadata"))
     XCTAssertTrue(tables.contains("secure_settings"))
     XCTAssertTrue(tables.contains("weekly_reviews"))
-    XCTAssertTrue(tables.contains("ai_insights"))
-    XCTAssertTrue(tables.contains("ai_recaps"))
+    XCTAssertFalse(tables.contains("ai_insights"))
+    XCTAssertFalse(tables.contains("ai_recaps"))
     XCTAssertTrue(tables.contains("ai_usage"))
-    XCTAssertTrue(tables.contains("summaries"))
+    XCTAssertFalse(tables.contains("summaries"))
     XCTAssertTrue(tables.contains("ai_provider_credentials"))
     XCTAssertTrue(tables.contains("ai_model_rates"))
     XCTAssertTrue(tables.contains("security_audit_events"))
@@ -45,13 +45,10 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
     XCTAssertTrue(indexes.contains("idx_tasks_project_id"))
     XCTAssertTrue(indexes.contains("idx_journal_date"))
     XCTAssertTrue(indexes.contains("idx_goals_status"))
-    XCTAssertTrue(indexes.contains("idx_ai_insights_created_at"))
-    XCTAssertTrue(indexes.contains("idx_ai_recaps_created_at"))
     XCTAssertTrue(indexes.contains("idx_ai_usage_timestamp"))
     XCTAssertTrue(indexes.contains("idx_ai_usage_model"))
     XCTAssertTrue(indexes.contains("idx_ai_model_rates_provider_model"))
     XCTAssertTrue(indexes.contains("idx_standups_generated"))
-    XCTAssertTrue(indexes.contains("idx_summaries_type"))
     XCTAssertTrue(indexes.contains("idx_ai_credentials_provider"))
     XCTAssertTrue(indexes.contains("idx_security_audit_created_at"))
     XCTAssertTrue(indexes.contains("idx_slack_proposals_status"))
@@ -74,7 +71,7 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
     let secondRun = try await runner.bootstrapDatabase(at: databaseURL)
 
     XCTAssertTrue(secondRun.appliedMigrations.isEmpty)
-    XCTAssertEqual(secondRun.skippedMigrations.count, 20)
+    XCTAssertEqual(secondRun.skippedMigrations.count, 21)
   }
 
   func testNvidiaIsAcceptedByEveryProviderConstrainedTable() async throws {
@@ -214,19 +211,16 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
         "20261112_019_focus_block_links",
         "20261116_020_weekly_reviews",
         "20261127_021_transcription_usage",
+        "20261127_022_drop_retired_ai_tables",
       ]
     )
 
     let dbQueue = try DatabaseQueue(path: databaseURL.path)
 
-    let insight = try await dbQueue.read { db in
-      try Row.fetchOne(db, sql: "SELECT * FROM ai_insights WHERE id = 'insight-1';")
+    let tables = try await dbQueue.read { db in
+      Set(try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type='table';"))
     }
-    let insightRow = try XCTUnwrap(insight)
-    XCTAssertEqual(insightRow["provider"] as String?, "anthropic")
-    XCTAssertEqual(insightRow["title"] as String?, "Kept title")
-    XCTAssertEqual(insightRow["confidence"] as Double?, 0.75)
-    XCTAssertEqual(insightRow["occurrence_number"] as Int?, 3)
+    XCTAssertTrue(tables.isDisjoint(with: ["ai_insights", "ai_recaps", "summaries"]), "retired AI tables are dropped")
 
     let usage = try await dbQueue.read { db in
       try Row.fetchOne(db, sql: "SELECT * FROM ai_usage WHERE id = 'usage-1';")
@@ -248,25 +242,11 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
     }
     XCTAssertEqual(try XCTUnwrap(rate)["output_usd_per_million"] as Double?, 15.0)
 
-    let recapCount = try await dbQueue.read { db in
-      try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM ai_recaps;")
-    }
-    XCTAssertEqual(recapCount, 1)
-
-    let summaryCount = try await dbQueue.read { db in
-      try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM summaries;")
-    }
-    XCTAssertEqual(summaryCount, 1)
-
     let indexes = try await dbQueue.read { db in
       Set(try String.fetchAll(db, sql: "SELECT name FROM sqlite_master WHERE type='index';"))
     }
-    XCTAssertTrue(indexes.contains("idx_ai_insights_created_at"))
-    XCTAssertTrue(indexes.contains("idx_ai_insights_theme_id"))
-    XCTAssertTrue(indexes.contains("idx_ai_recaps_type"))
     XCTAssertTrue(indexes.contains("idx_ai_usage_timestamp"))
     XCTAssertTrue(indexes.contains("idx_ai_usage_model"))
-    XCTAssertTrue(indexes.contains("idx_summaries_date_range"))
     XCTAssertTrue(indexes.contains("idx_ai_credentials_priority"))
     XCTAssertTrue(indexes.contains("idx_ai_model_rates_provider_model"))
 
@@ -286,20 +266,8 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
 
   private static let nvidiaRowInserts = [
     """
-    INSERT INTO ai_insights (id, provider, type, title, description, category, created_at, updated_at)
-    VALUES ('nim-insight', 'nvidia', 'productivity', 'T', 'D', 'tasks', '2026-09-01', '2026-09-01');
-    """,
-    """
-    INSERT INTO ai_recaps (id, provider, type, title, summary, period, created_at, updated_at)
-    VALUES ('nim-recap', 'nvidia', 'weekly', 'T', 'S', '2026-W36', '2026-09-01', '2026-09-01');
-    """,
-    """
     INSERT INTO ai_usage (id, timestamp, provider, operation)
     VALUES ('nim-usage', '2026-09-01', 'nvidia', 'quickadd');
-    """,
-    """
-    INSERT INTO summaries (id, title, content, summary_type, start_date, end_date, generated_at, provider, created_at, updated_at)
-    VALUES ('nim-summary', 'T', 'C', 'tasks', '2026-09-01', '2026-09-01', '2026-09-01', 'nvidia', '2026-09-01', '2026-09-01');
     """,
     """
     INSERT INTO ai_provider_credentials (id, provider, name, api_key_encrypted, created_at, updated_at)
@@ -312,21 +280,9 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
   ]
 
   private static let unknownProviderRowInserts: [(String, String)] = [
-    ("ai_insights", """
-      INSERT INTO ai_insights (id, provider, type, title, description, category, created_at, updated_at)
-      VALUES ('bogus-insight', 'mystery', 'productivity', 'T', 'D', 'tasks', '2026-09-01', '2026-09-01');
-      """),
-    ("ai_recaps", """
-      INSERT INTO ai_recaps (id, provider, type, title, summary, period, created_at, updated_at)
-      VALUES ('bogus-recap', 'mystery', 'weekly', 'T', 'S', '2026-W36', '2026-09-01', '2026-09-01');
-      """),
     ("ai_usage", """
       INSERT INTO ai_usage (id, timestamp, provider, operation)
       VALUES ('bogus-usage', '2026-09-01', 'mystery', 'quickadd');
-      """),
-    ("summaries", """
-      INSERT INTO summaries (id, title, content, summary_type, start_date, end_date, generated_at, provider, created_at, updated_at)
-      VALUES ('bogus-summary', 'T', 'C', 'tasks', '2026-09-01', '2026-09-01', '2026-09-01', 'mystery', '2026-09-01', '2026-09-01');
       """),
     ("ai_provider_credentials", """
       INSERT INTO ai_provider_credentials (id, provider, name, api_key_encrypted, created_at, updated_at)
