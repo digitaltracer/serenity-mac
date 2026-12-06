@@ -152,7 +152,7 @@ struct NudgeSettingsView: View {
     VStack(alignment: .leading, spacing: 0) {
       row(
         "Keep running at login",
-        detail: "Starts with your Mac and stays in the menu bar with no window, so Work nudges are prepared. Closing the window keeps Serenity running only while this is on.",
+        detail: "Starts with your Mac and stays in the menu bar with no window, so Work nudges are prepared. With this on, closing the window leaves it in the menu bar only.",
         isOn: Binding(get: { loginItem.isOn }, set: { loginItem.set($0) })
       )
       if loginItem.state == .needsApproval || loginItem.lastError != nil {

@@ -106,10 +106,11 @@ final class SerenityMacAppDelegate: NSObject, NSApplicationDelegate {
     }
   }
 
-  /// Closing the window keeps Serenity in the menu bar only while "Keep running at login" is on.
+  /// Serenity keeps running when its window closes; with "Keep running at login" on it also leaves the Dock.
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-    guard LoginItem.shared.isOn else { return true }
-    NSApp.setActivationPolicy(.accessory)
+    if LoginItem.shared.isOn {
+      NSApp.setActivationPolicy(.accessory)
+    }
     return false
   }
 
