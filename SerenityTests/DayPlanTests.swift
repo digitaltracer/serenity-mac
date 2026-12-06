@@ -219,10 +219,59 @@ final class DayPlanTests: XCTestCase {
     XCTAssertTrue(NudgePlan.followUps(on: date(7), context(now: date(7, 6), preferences: preferences, tasks: tasks, blocks: [focusing])).isEmpty)
   }
 
+  // MARK: Stand-up ready
+
+  private func finished(_ id: String, at time: Date, tags: [String] = []) -> TaskEntity {
+    var done = task(id, due: time, done: true, tags: tags)
+    done.completedAt = time
+    return done
+  }
+
+  private var standupOn: NudgePreferences {
+    var preferences = NudgePreferences()
+    preferences.standupReady = true
+    return preferences
+  }
+
+  func testStandupPrefersAMeetingNamedLikeOne() {
+    let tasks = [meeting("Design sync", date(8, 9), date(8, 9, 30)), meeting("Daily Stand-up", date(8, 10), date(8, 10, 15))]
+    XCTAssertEqual(NudgePlan.standupMeeting(on: date(8), context(now: date(8, 6), preferences: standupOn, tasks: tasks))?.title, "Daily Stand-up")
+    XCTAssertEqual(NudgePlan.standupMeeting(on: date(8), context(now: date(8, 6), preferences: standupOn, tasks: [tasks[0]]))?.title, "Design sync")
+  }
+
+  func testStandupReadyFiresFifteenMinutesBeforeWithWhatItWasDraftedFrom() throws {
+    let tasks = [
+      meeting("Stand-up", date(8, 10), date(8, 10, 15)),
+      finished("Ship the importer", at: date(7, 15)),
+      finished("Fix lead dedupe", at: date(7, 16), tags: ["github", "pull-request"]),
+    ]
+    let nudge = try XCTUnwrap(NudgePlan.standupReady(on: date(8), context(now: date(8, 6), preferences: standupOn, tasks: tasks)))
+    XCTAssertEqual(nudge.title, "Stand-up is ready")
+    XCTAssertEqual(nudge.fireDate, date(8, 9, 45))
+    XCTAssertEqual(nudge.category, NudgePlan.Category.standup)
+    XCTAssertEqual(
+      nudge.body?.replacingOccurrences(of: "\u{202F}", with: " "),
+      "Drafted from 1 finished task and 1 pull request. Stand-up starts at 10:00 AM."
+    )
+  }
+
+  func testNoStandupNudgeWithoutAMeetingOrAnythingToSay() {
+    XCTAssertNil(NudgePlan.standupReady(on: date(8), context(now: date(8, 6), preferences: standupOn, tasks: [finished("x", at: date(7, 15))])))
+    XCTAssertNil(NudgePlan.standupReady(on: date(8), context(now: date(8, 6), preferences: standupOn, tasks: [meeting("Stand-up", date(8, 10), date(8, 10, 15))])))
+    XCTAssertFalse(NudgePreferences().standupReady)
+  }
+
+  func testStandupLaterComesBackOnce() {
+    let later = [NudgePlan.laterKey(standupDay: "2026-12-08"): date(8, 9, 55)]
+    let ctx = NudgePlan.Context(now: date(8, 9, 46), preferences: standupOn, tasks: [], routines: [], routineChecks: [], journalEntries: [], focusBlocks: [], lastShutdownDay: nil, laterReminders: later, calendar: calendar)
+    XCTAssertEqual(NudgePlan.laterOccurrences(ctx).map(\.fireDate), [date(8, 9, 55)])
+  }
+
   func testPlanAndFocusButtons() {
     let categories = Dictionary(uniqueKeysWithValues: NudgeResponder.categories.map { ($0.identifier, $0.actions.map(\.title)) })
     XCTAssertEqual(categories[NudgePlan.Category.plan], ["Book"])
     XCTAssertEqual(categories[NudgePlan.Category.focus], ["Start", "Not now"])
     XCTAssertEqual(categories[NudgePlan.Category.followUp], ["Say it", "Nothing"])
+    XCTAssertEqual(categories[NudgePlan.Category.standup], ["Open", "Later"])
   }
 }

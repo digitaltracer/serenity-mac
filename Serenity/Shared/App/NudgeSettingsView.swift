@@ -6,6 +6,7 @@ struct NudgeSettingsView: View {
   @Environment(\.serenityCompactLayout) private var compactLayout
   #if os(macOS)
   @ObservedObject private var loginItem = LoginItem.shared
+  @State private var offeringLoginItem = false
   #endif
 
   #if os(macOS)
@@ -87,6 +88,18 @@ struct NudgeSettingsView: View {
           detail: "After a meeting with other people ends, asks what came out of it.",
           isOn: binding(\.meetingFollowUps)
         )
+        divider
+        row(
+          "Stand-up ready",
+          detail: "15 minutes before your first meeting, with the stand-up drafted.",
+          isOn: Binding(
+            get: { appState.nudgePreferences.standupReady },
+            set: { on in
+              binding(\.standupReady).wrappedValue = on
+              offerLoginItemIfNeeded(on)
+            }
+          )
+        )
       }
 
       group("When to stay quiet", note: nil) {
@@ -119,6 +132,18 @@ struct NudgeSettingsView: View {
     .task { await appState.requestNudgePermissionIfNeeded() }
     #if os(macOS)
     .onAppear { loginItem.refresh() }
+    .alert("Keep Serenity running at login?", isPresented: $offeringLoginItem) {
+      Button("Turn on") { loginItem.set(true) }
+      Button("Not now", role: .cancel) {}
+    } message: {
+      Text("This Mac prepares it. With Serenity running at login, it's ready even when no window is open.")
+    }
+    #endif
+  }
+
+  private func offerLoginItemIfNeeded(_ turnedOn: Bool) {
+    #if os(macOS)
+    if turnedOn && !loginItem.isOn { offeringLoginItem = true }
     #endif
   }
 

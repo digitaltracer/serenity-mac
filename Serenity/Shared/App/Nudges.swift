@@ -38,6 +38,7 @@ struct NudgePreferences: Codable, Equatable {
   var journal = Timed(enabled: false, time: ClockTime(hour: 21, minute: 30))
   var planDay = Timed(enabled: false, time: ClockTime(hour: 8, minute: 30))
   var meetingFollowUps = false
+  var standupReady = false
   var quietStart = ClockTime(hour: 22, minute: 0)
   var quietEnd = ClockTime(hour: 7, minute: 0)
   var quieterWeekends = true
@@ -54,6 +55,7 @@ struct NudgePreferences: Codable, Equatable {
     journal = try container.decodeIfPresent(Timed.self, forKey: .journal) ?? defaults.journal
     planDay = try container.decodeIfPresent(Timed.self, forKey: .planDay) ?? defaults.planDay
     meetingFollowUps = try container.decodeIfPresent(Bool.self, forKey: .meetingFollowUps) ?? defaults.meetingFollowUps
+    standupReady = try container.decodeIfPresent(Bool.self, forKey: .standupReady) ?? defaults.standupReady
     quietStart = try container.decodeIfPresent(ClockTime.self, forKey: .quietStart) ?? defaults.quietStart
     quietEnd = try container.decodeIfPresent(ClockTime.self, forKey: .quietEnd) ?? defaults.quietEnd
     quieterWeekends = try container.decodeIfPresent(Bool.self, forKey: .quieterWeekends) ?? defaults.quieterWeekends
@@ -74,7 +76,7 @@ struct NudgePreferences: Codable, Equatable {
   }
 
   var anyEnabled: Bool {
-    morningBrief.enabled || routinesAtRisk || eveningShutdown.enabled || journal.enabled || planDay.enabled || meetingFollowUps
+    morningBrief.enabled || routinesAtRisk || eveningShutdown.enabled || journal.enabled || planDay.enabled || meetingFollowUps || standupReady
   }
 }
 
@@ -94,6 +96,7 @@ enum NudgePlan {
     case plan
     case focus
     case followUp = "follow-up"
+    case standup
     case undoMove = "undo-move"
     case undoBook = "undo-book"
   }
@@ -107,6 +110,7 @@ enum NudgePlan {
     static let plan = "serenity.plan"
     static let focus = "serenity.focus"
     static let followUp = "serenity.follow-up"
+    static let standup = "serenity.standup"
   }
 
   enum Action {
@@ -124,6 +128,7 @@ enum NudgePlan {
     static let notNow = "not-now"
     static let sayIt = "say-it"
     static let nothing = "nothing"
+    static let open = "open"
   }
 
   enum Info {
@@ -144,6 +149,7 @@ enum NudgePlan {
     var focusBlocks: [FocusBlockEntity]
     var lastShutdownDay: String?
     var planDismissedDay: String? = nil
+    var standupRecall: StandupRecall? = nil
     /// "routine:<id>:<day>" or "task:<id>" → when to remind again.
     var laterReminders: [String: Date] = [:]
     var calendar: Calendar = .current
@@ -177,6 +183,9 @@ enum NudgePlan {
       }
       if context.preferences.meetingFollowUps, !weekendQuiet {
         result += followUps(on: day, context)
+      }
+      if context.preferences.standupReady, !weekendQuiet, let standup = standupReady(on: day, context) {
+        result.append(standup)
       }
     }
 
@@ -502,10 +511,57 @@ enum NudgePlan {
     }
   }
 
+  // MARK: Stand-up ready
+
+  static let standupLeadMinutes: Double = 15
+  private static let standupWords = ["stand-up", "standup", "stand up", "daily scrum", "daily sync"]
+
+  /// A meeting named like a stand-up, or else the day's first timed meeting.
+  static func standupMeeting(on day: Date, _ context: Context) -> TaskEntity? {
+    let meetings = meetings(on: day, context).sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+    return meetings.first { task in
+      let title = task.title.lowercased()
+      return standupWords.contains { title.contains($0) }
+    } ?? meetings.first
+  }
+
+  static func standupReady(on day: Date, _ context: Context) -> NotifiableOccurrence? {
+    guard let meeting = standupMeeting(on: day, context), let start = meeting.dueDate else { return nil }
+    let fire = start.addingTimeInterval(-standupLeadMinutes * 60)
+    let board = StandupPlanner.build(tasks: context.tasks, recall: context.standupRecall, now: fire, calendar: context.calendar)
+    guard board.hasAnythingToSay else { return nil }
+
+    let since = board.cards(in: .since).compactMap { card in context.tasks.first { $0.id == card.taskID } }
+    let fromGitHub = since.filter { $0.tags.contains("github") }.count
+    let fromSlack = since.filter { $0.tags.contains("slack") }.count
+    let finished = since.count - fromGitHub - fromSlack
+    var parts: [String] = []
+    if finished > 0 { parts.append(finished == 1 ? "1 finished task" : "\(finished) finished tasks") }
+    if fromGitHub > 0 { parts.append(fromGitHub == 1 ? "1 pull request" : "\(fromGitHub) pull requests") }
+    if fromSlack > 0 { parts.append("Slack") }
+    let source: String
+    switch parts.count {
+    case 0: source = "Drafted from what's on today."
+    case 1: source = "Drafted from \(parts[0])."
+    default: source = "Drafted from \(parts.dropLast().joined(separator: ", ")) and \(parts.last!)."
+    }
+    let starts = start.formatted(dateStyle(context).hour().minute())
+    let key = RoutineDay.key(for: day, calendar: context.calendar)
+    return NotifiableOccurrence(
+      id: "\(prefix)standup:\(key)",
+      fireDate: fire,
+      title: "Stand-up is ready",
+      body: "\(source) \(meeting.title) starts at \(starts).",
+      category: Category.standup,
+      userInfo: [Info.kind: Kind.standup.rawValue, Info.day: key]
+    )
+  }
+
   // MARK: Later and snooze
 
   static func laterKey(routineID: String, day: String) -> String { "routine:\(routineID):\(day)" }
   static func laterKey(taskID: String) -> String { "task:\(taskID)" }
+  static func laterKey(standupDay day: String) -> String { "standup:\(day)" }
 
   /// Kept apart from the nudges so a task's snooze still fires on a device with nudges off.
   static func laterOccurrences(_ context: Context) -> [NotifiableOccurrence] {
@@ -513,6 +569,16 @@ enum NudgePlan {
       guard fire > context.now else { return nil }
       let parts = key.split(separator: ":", maxSplits: 1).map(String.init)
       guard parts.count == 2 else { return nil }
+      if parts[0] == "standup" {
+        return NotifiableOccurrence(
+          id: "\(prefix)standup-later:\(parts[1])",
+          fireDate: fire,
+          title: "Stand-up is ready",
+          body: "Back as you asked.",
+          category: Category.standup,
+          userInfo: [Info.kind: Kind.standup.rawValue, Info.day: parts[1]]
+        )
+      }
       if parts[0] == "task" {
         guard let task = context.tasks.first(where: { $0.id == parts[1] }), !task.completed else { return nil }
         return NotifiableOccurrence(

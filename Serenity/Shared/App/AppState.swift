@@ -276,6 +276,7 @@ final class AppState: ObservableObject {
   private var slackRepositories: GRDBSlackRepositorySet?
   private var slackPollTask: Task<Void, Never>?
   private var calendarRefreshTask: Task<Void, Never>?
+  private var standupPrepTask: Task<Void, Never>?
   private var slackSyncInFlight: Task<IntegrationSyncOutcome?, Never>?
   private let aiWorkflowService: AIWorkflowService
   private let notificationCenter: NotificationCenterAdapter = SystemNotificationCenter()
@@ -1150,6 +1151,7 @@ final class AppState: ObservableObject {
       googleIntegrationState.lastError = error.localizedDescription
     }
     restartCalendarRefresh()
+    restartStandupPrep()
 
     slackConfigured = slackIntegrationService.isConfigured
 
@@ -1490,6 +1492,34 @@ final class AppState: ObservableObject {
           await self?.refreshCoreWorkflowData()
         }
         try? await Task.sleep(nanoseconds: 15 * 60 * 1_000_000_000)
+      }
+    }
+    #endif
+  }
+
+  /// About 20 minutes before the stand-up, the Mac pulls GitHub, Slack and the calendar so the draft is current.
+  func restartStandupPrep() {
+    standupPrepTask?.cancel()
+    standupPrepTask = nil
+    #if os(macOS)
+    guard !Self.isRunningUnderXCTest else { return }
+    standupPrepTask = Task { [weak self] in
+      var preparedDay: String?
+      while !Task.isCancelled {
+        if let self, self.nudgePreferences.standupReady {
+          let now = Date()
+          let today = Calendar.current.startOfDay(for: now)
+          let key = RoutineDay.key(for: today)
+          if preparedDay != key,
+             let start = NudgePlan.standupMeeting(on: today, self.nudgeContext(now: now))?.dueDate,
+             start > now, start.timeIntervalSince(now) <= 25 * 60 {
+            preparedDay = key
+            await self.syncIntegrationsNow()
+            if self.slackIntegrationState.connected { _ = await self.syncSlackNow() }
+            await self.refreshCoreWorkflowData()
+          }
+        }
+        try? await Task.sleep(nanoseconds: 5 * 60 * 1_000_000_000)
       }
     }
     #endif

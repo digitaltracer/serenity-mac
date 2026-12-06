@@ -28,6 +28,7 @@ extension AppState {
       focusBlocks: focusBlocks,
       lastShutdownDay: lastShutdownDay,
       planDismissedDay: dayPlanDismissedDay,
+      standupRecall: standups.max { $0.generatedAt < $1.generatedAt }?.recall,
       laterReminders: nudgeLaterReminders
     )
   }
@@ -83,6 +84,9 @@ extension AppState {
       openJournalComposer()
     case UNNotificationDismissActionIdentifier, NudgePlan.Action.notTonight, NudgePlan.Action.notNow, NudgePlan.Action.nothing:
       return
+    case NudgePlan.Action.open:
+      await prepareForBackgroundWork()
+      openStandupFromNudge()
     case NudgePlan.Action.sayIt:
       await prepareForBackgroundWork()
       startMeetingFollowUp(taskID: info[NudgePlan.Info.target] ?? "")
@@ -118,8 +122,19 @@ extension AppState {
     case .followUp:
       startMeetingFollowUp(taskID: info[NudgePlan.Info.target] ?? "")
       return
+    case .standup:
+      openStandupFromNudge()
+      return
     default:
       setSection(.home)
+    }
+    activateForNudge()
+  }
+
+  private func openStandupFromNudge() {
+    setSection(.standup)
+    if standupBoard == nil {
+      Task { await buildStandupBoard() }
     }
     activateForNudge()
   }
@@ -172,6 +187,11 @@ extension AppState {
       await markRoutineFromNudge(routineID: target, day: info[NudgePlan.Info.day], status: .done, now: now)
     case (.routine, NudgePlan.Action.skip):
       await markRoutineFromNudge(routineID: target, day: info[NudgePlan.Info.day], status: .skipped, now: now)
+    case (.standup, NudgePlan.Action.later):
+      var reminders = nudgeLaterReminders
+      reminders[NudgePlan.laterKey(standupDay: info[NudgePlan.Info.day] ?? "")] = now.addingTimeInterval(10 * 60)
+      saveNudgeLaterReminders(reminders)
+      syncTaskNotifications()
     case (.routine, NudgePlan.Action.later):
       var reminders = nudgeLaterReminders
       reminders[NudgePlan.laterKey(routineID: target, day: info[NudgePlan.Info.day] ?? "")] = now.addingTimeInterval(NudgePlan.laterInterval)

@@ -4,7 +4,7 @@
 
 **Design canvas:** https://claude.ai/artifact/5ssFWCWL8FRvBdB2G7U2xG
 
-Status: ideas agreed on 2026-12-06. Phase 1 built on 2026-12-06 (items 1–5 and Settings › Nudges); items 6 and 7 built the same day. This file is the place to plan them further.
+Status: ideas agreed on 2026-12-06. Phase 1 built on 2026-12-06 (items 1–5 and Settings › Nudges); items 6, 7 and 8 built the same day. This file is the place to plan them further.
 
 ---
 
@@ -69,10 +69,10 @@ Open question: suggestions that must appear on both devices need somewhere to li
 - **Builds on:** calendar events, voice capture and AI sorting of a transcript into items.
 - **Decided:** each task gets a `meeting-<event id>` tag and the note "From <meeting>". Only events with at least one other attendee and a known end; events imported before attendee counts were kept are skipped. Off by default; quiet on quieter weekends.
 
-### 8. Stand-up ready before you need it
+### 8. Stand-up ready before you need it ✓ built
 - **What:** 15 minutes before your first meeting (or a set stand-up time), a notification: "Stand-up is ready." It opens the drafted stand-up from yesterday's finished tasks, GitHub and Slack.
 - **Builds on:** the stand-up builder (already reads tasks, GitHub, Slack and marks inferred items).
-- **Questions:** which meeting counts as the stand-up (a title match, or a set time).
+- **Decided:** a meeting titled like a stand-up (stand-up, standup, daily scrum, daily sync), else the day's first timed meeting; 15 minutes before; skipped when the board has nothing to say. Open / Later (10 min). About 20 minutes before, the Mac pulls GitHub, Slack and the calendar. "Keep running at login" (Settings › Nudges, off by default) lets that happen with no window; turning on Stand-up ready offers to switch it on.
 
 ### 9. Suggested tasks from Slack and GitHub
 - **What:** one "Suggested" list on Today for things aimed at you: Slack asks (already proposed by the Slack sync into its review inbox) plus GitHub review requests and PRs assigned to you. Accept makes a task with a sensible due date; Dismiss teaches nothing for now.
