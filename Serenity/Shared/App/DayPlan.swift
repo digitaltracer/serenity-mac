@@ -44,6 +44,40 @@ enum CalendarEventInfo {
   }
 }
 
+/// A meeting with other people, for asking what came out of it once it ends.
+struct MeetingFollowUp: Equatable {
+  let taskId: String
+  let title: String
+  let start: Date
+  let end: Date
+  let people: Int
+
+  init?(_ task: TaskEntity, calendar: Calendar = .current) {
+    guard WeeklyRecap.isCalendarEvent(task), !task.completed, let start = task.dueDate,
+          NudgePlan.isTimed(start, calendar: calendar),
+          let people = CalendarEventInfo.otherAttendees(of: task), people > 0,
+          let end = CalendarEventInfo.storedEnd(of: task), end > start
+    else { return nil }
+    self.taskId = task.id
+    self.title = task.title
+    self.start = start
+    self.end = end
+    self.people = people
+  }
+
+  /// Links each follow-up task to its meeting without a schema change.
+  var tag: String {
+    let eventID = taskId.hasPrefix("google-event-") ? String(taskId.dropFirst("google-event-".count)) : taskId
+    return "meeting-\(eventID)"
+  }
+
+  var note: String { "From \(title)" }
+
+  var detail: String {
+    "\(DayPlanText.range(start, end)) · \(people + 1) people"
+  }
+}
+
 struct FocusProposal: Identifiable, Equatable {
   enum Reason: String {
     case topThree = "top three"

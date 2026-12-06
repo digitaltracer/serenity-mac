@@ -154,6 +154,7 @@ final class PhoneCaptureModel: ObservableObject {
   }
 
   func close() {
+    appState?.meetingFollowUp = nil
     if recorder.isRecording { recorder.cancel() }
     live.stop()
     phase = .hidden
@@ -276,6 +277,7 @@ final class LiveTranscriber: ObservableObject {
 }
 
 struct PhoneCaptureOverlay: View {
+  @EnvironmentObject private var appState: AppState
   @ObservedObject var model: PhoneCaptureModel
   @ObservedObject private var recorder: VoiceRecorder
   @ObservedObject private var live: LiveTranscriber
@@ -390,6 +392,9 @@ struct PhoneCaptureOverlay: View {
   }
 
   private var title: String {
+    if let meeting = appState.meetingFollowUp, model.phase == .listening {
+      return "Anything from \(meeting.title)?"
+    }
     switch model.phase {
     case .listening:
       return "Listening"
@@ -404,6 +409,9 @@ struct PhoneCaptureOverlay: View {
   }
 
   private var reviewSubtitle: String {
+    if let meeting = appState.meetingFollowUp {
+      return "Each task notes it came from \(meeting.title). Nothing is saved yet."
+    }
     if model.source == .typed {
       return "From what you typed. Nothing is saved yet."
     }

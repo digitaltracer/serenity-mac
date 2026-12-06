@@ -4,7 +4,7 @@
 
 **Design canvas:** https://claude.ai/artifact/5ssFWCWL8FRvBdB2G7U2xG
 
-Status: ideas agreed on 2026-12-06. Phase 1 built on 2026-12-06 (items 1–5 and Settings › Nudges); item 6 built the same day. This file is the place to plan them further.
+Status: ideas agreed on 2026-12-06. Phase 1 built on 2026-12-06 (items 1–5 and Settings › Nudges); items 6 and 7 built the same day. This file is the place to plan them further.
 
 ---
 
@@ -63,11 +63,11 @@ Open question: suggestions that must appear on both devices need somewhere to li
 - **Builds on:** Today's plan (timed tasks, events, focus blocks laid out together), focus blocks, top three, goals linked to focus.
 - **Decided:** blocks of 45–90 minutes kept 15 minutes clear of anything else, between 9:00 and 18:00, at most three, longest stretches first. Booked blocks stay in Serenity (Google write waits on a decision). Event end times and attendee counts are now kept as tags on each event, moved events refresh, and the Mac re-reads the calendar every 15 minutes. The 8:30 nudge carries Book; a booked block taps you at its start with Start / Not now.
 
-### 7. Meeting follow-ups
+### 7. Meeting follow-ups ✓ built
 - **What:** when a calendar event ends: "Anything from Design sync?" Hold to talk (or type); the items become tasks linked to the meeting.
 - **When:** only for meetings with other attendees; not for all-day events or blocks you made yourself. Muted during a running focus session.
 - **Builds on:** calendar events, voice capture and AI sorting of a transcript into items.
-- **Questions:** how to link a task to an event (tag or note) without a schema change.
+- **Decided:** each task gets a `meeting-<event id>` tag and the note "From <meeting>". Only events with at least one other attendee and a known end; events imported before attendee counts were kept are skipped. Off by default; quiet on quieter weekends.
 
 ### 8. Stand-up ready before you need it
 - **What:** 15 minutes before your first meeting (or a set stand-up time), a notification: "Stand-up is ready." It opens the drafted stand-up from yesterday's finished tasks, GitHub and Slack.

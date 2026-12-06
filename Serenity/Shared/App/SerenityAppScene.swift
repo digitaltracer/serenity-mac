@@ -16971,6 +16971,12 @@ struct VoiceCaptureView: View {
     VStack(alignment: .leading, spacing: 16) {
       header
 
+      if let meeting = appState.meetingFollowUp {
+        Text("\(meeting.detail) · ended \(meeting.end.formatted(date: .omitted, time: .shortened))")
+          .font(SerenityType.caption)
+          .foregroundStyle(SerenityPalette.textSecondary)
+      }
+
       switch phase {
       case .idle, .recording:
         recordingBody
@@ -17011,6 +17017,7 @@ struct VoiceCaptureView: View {
     }
     .onDisappear {
       if recorder.isRecording { recorder.cancel() }
+      appState.meetingFollowUp = nil
     }
     .onReceive(NotificationCenter.default.publisher(for: .voiceCaptureFinishRequested)) { _ in
       if phase == .recording { finish() }
@@ -17054,6 +17061,9 @@ struct VoiceCaptureView: View {
   }
 
   private var title: String {
+    if let meeting = appState.meetingFollowUp, phase == .idle || phase == .recording {
+      return "Anything from \(meeting.title)?"
+    }
     switch phase {
     case .idle:
       return "Voice capture"
@@ -17082,7 +17092,9 @@ struct VoiceCaptureView: View {
       .animation(.linear(duration: 0.08), value: recorder.levels)
       .accessibilityHidden(true)
 
-      Text("Say several things at once: a task with a day, how far you ran, how you feel. Serenity sorts them before anything is saved.")
+      Text(appState.meetingFollowUp == nil
+        ? "Say several things at once: a task with a day, how far you ran, how you feel. Serenity sorts them before anything is saved."
+        : "Say what came out of it: what you owe, what to check, what to book. Nothing is saved until you add it.")
         .font(SerenityType.body)
         .foregroundStyle(SerenityPalette.textSecondary)
         .fixedSize(horizontal: false, vertical: true)
@@ -17151,6 +17163,12 @@ struct VoiceCaptureView: View {
           .fixedSize(horizontal: false, vertical: true)
       }
 
+      if let meeting = appState.meetingFollowUp {
+        Text("Each task notes it came from \(meeting.title).")
+          .font(SerenityType.caption)
+          .foregroundStyle(SerenityPalette.textSecondary)
+      }
+
       HStack(spacing: 8) {
         Button("Record again") {
           Task { await begin() }
@@ -17158,7 +17176,7 @@ struct VoiceCaptureView: View {
         .buttonStyle(SerenitySecondaryButtonStyle())
         .hoverCursor(.pointingHand)
         Spacer()
-        Button("Discard") { onClose() }
+        Button(appState.meetingFollowUp == nil ? "Discard" : "Nothing came up") { onClose() }
           .buttonStyle(SerenitySecondaryButtonStyle())
           .hoverCursor(.pointingHand)
         Button(saveTitle) {
@@ -17180,6 +17198,9 @@ struct VoiceCaptureView: View {
 
   private var saveTitle: String {
     let count = items.filter(\.include).count
+    if appState.meetingFollowUp != nil {
+      return count == 1 ? "Add 1 task" : "Add \(count) tasks"
+    }
     return count == 1 ? "Save 1" : "Save \(count)"
   }
 

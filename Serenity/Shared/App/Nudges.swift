@@ -37,6 +37,7 @@ struct NudgePreferences: Codable, Equatable {
   var eveningShutdown = Timed(enabled: true, time: ClockTime(hour: 18, minute: 0))
   var journal = Timed(enabled: false, time: ClockTime(hour: 21, minute: 30))
   var planDay = Timed(enabled: false, time: ClockTime(hour: 8, minute: 30))
+  var meetingFollowUps = false
   var quietStart = ClockTime(hour: 22, minute: 0)
   var quietEnd = ClockTime(hour: 7, minute: 0)
   var quieterWeekends = true
@@ -52,6 +53,7 @@ struct NudgePreferences: Codable, Equatable {
     eveningShutdown = try container.decodeIfPresent(Timed.self, forKey: .eveningShutdown) ?? defaults.eveningShutdown
     journal = try container.decodeIfPresent(Timed.self, forKey: .journal) ?? defaults.journal
     planDay = try container.decodeIfPresent(Timed.self, forKey: .planDay) ?? defaults.planDay
+    meetingFollowUps = try container.decodeIfPresent(Bool.self, forKey: .meetingFollowUps) ?? defaults.meetingFollowUps
     quietStart = try container.decodeIfPresent(ClockTime.self, forKey: .quietStart) ?? defaults.quietStart
     quietEnd = try container.decodeIfPresent(ClockTime.self, forKey: .quietEnd) ?? defaults.quietEnd
     quieterWeekends = try container.decodeIfPresent(Bool.self, forKey: .quieterWeekends) ?? defaults.quieterWeekends
@@ -72,7 +74,7 @@ struct NudgePreferences: Codable, Equatable {
   }
 
   var anyEnabled: Bool {
-    morningBrief.enabled || routinesAtRisk || eveningShutdown.enabled || journal.enabled || planDay.enabled
+    morningBrief.enabled || routinesAtRisk || eveningShutdown.enabled || journal.enabled || planDay.enabled || meetingFollowUps
   }
 }
 
@@ -91,6 +93,7 @@ enum NudgePlan {
     case merged
     case plan
     case focus
+    case followUp = "follow-up"
     case undoMove = "undo-move"
     case undoBook = "undo-book"
   }
@@ -103,6 +106,7 @@ enum NudgePlan {
     static let undo = "serenity.undo"
     static let plan = "serenity.plan"
     static let focus = "serenity.focus"
+    static let followUp = "serenity.follow-up"
   }
 
   enum Action {
@@ -118,6 +122,8 @@ enum NudgePlan {
     static let book = "book"
     static let start = "start"
     static let notNow = "not-now"
+    static let sayIt = "say-it"
+    static let nothing = "nothing"
   }
 
   enum Info {
@@ -168,6 +174,9 @@ enum NudgePlan {
       if context.preferences.planDay.enabled, !weekendQuiet {
         if let plan = planDay(on: day, context) { result.append(plan) }
         result += focusStarts(on: day, context)
+      }
+      if context.preferences.meetingFollowUps, !weekendQuiet {
+        result += followUps(on: day, context)
       }
     }
 
@@ -468,6 +477,27 @@ enum NudgePlan {
         body: "\(timeRange(DateInterval(start: block.start, end: block.end), context)). Start now?",
         category: Category.focus,
         userInfo: [Info.kind: Kind.focus.rawValue, Info.target: block.id]
+      )
+    }
+  }
+
+  // MARK: Meeting follow-ups
+
+  /// Meetings with other people, asked about as they end, unless a focus session is still running then.
+  static func followUps(on day: Date, _ context: Context) -> [NotifiableOccurrence] {
+    let running = context.focusBlocks.filter { $0.status == .running || $0.status == .paused }
+    return context.tasks.compactMap { task -> NotifiableOccurrence? in
+      guard let meeting = MeetingFollowUp(task, calendar: context.calendar),
+            context.calendar.isDate(meeting.start, inSameDayAs: day),
+            !running.contains(where: { $0.start <= meeting.end && $0.end >= meeting.end })
+      else { return nil }
+      return NotifiableOccurrence(
+        id: "\(prefix)follow-up:\(task.id)",
+        fireDate: meeting.end,
+        title: "\(meeting.title) just ended",
+        body: "Anything to follow up on? Say it and Serenity turns it into tasks.",
+        category: Category.followUp,
+        userInfo: [Info.kind: Kind.followUp.rawValue, Info.target: task.id]
       )
     }
   }

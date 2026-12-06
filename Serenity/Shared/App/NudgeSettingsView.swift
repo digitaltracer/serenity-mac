@@ -74,6 +74,12 @@ struct NudgeSettingsView: View {
           isOn: binding(\.planDay.enabled),
           time: binding(\.planDay.time)
         )
+        divider
+        row(
+          "Meeting follow-ups",
+          detail: "After a meeting with other people ends, asks what came out of it.",
+          isOn: binding(\.meetingFollowUps)
+        )
       }
 
       group("When to stay quiet", note: nil) {

@@ -203,6 +203,8 @@ final class AppState: ObservableObject {
   @Published var journalComposeRequested = false
   /// The day "Plan my day" was asked for on this device, which shows proposals even with the nudge off.
   @Published var dayPlanRequestedDay: String?
+  /// The meeting the open voice capture is following up on.
+  @Published var meetingFollowUp: MeetingFollowUp?
   @Published var dayPlanDismissedDay: String? = UserDefaults.standard.string(forKey: AppState.dayPlanDismissedKey)
   @Published var isGlobalSearchPresented = false
   @Published var isHelpCenterPresented = false
@@ -4396,11 +4398,14 @@ final class AppState: ObservableObject {
   @discardableResult
   func saveVoiceCaptureItems(_ items: [VoiceCaptureItem], tag: String = "voice", now: Date = Date()) async -> Int {
     var saved = 0
+    let meeting = meetingFollowUp
+    meetingFollowUp = nil
     for item in items where item.include {
       switch item.kind {
       case .task:
         let due = item.dueDate.map { item.hasTime ? $0 : Calendar.current.startOfDay(for: $0) }
-        if await createTask(title: item.text, priority: .medium, dueDate: due, tags: [tag], subtaskTitles: [], projectID: item.projectId) {
+        let tags = [tag] + (meeting.map { [$0.tag] } ?? [])
+        if await createTask(title: item.text, priority: .medium, dueDate: due, tags: tags, subtaskTitles: [], description: meeting?.note ?? "", projectID: item.projectId) {
           saved += 1
         }
       case .journal:

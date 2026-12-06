@@ -186,9 +186,43 @@ final class DayPlanTests: XCTestCase {
     XCTAssertEqual(starts.first?.userInfo[NudgePlan.Info.target], "Fix")
   }
 
+  // MARK: Meeting follow-ups
+
+  func testFollowUpOnlyForTimedMeetingsWithOtherPeople() {
+    XCTAssertNotNil(MeetingFollowUp(meeting("Design sync", date(7, 13), date(7, 14), people: 4), calendar: calendar))
+    XCTAssertNil(MeetingFollowUp(meeting("Block", date(7, 13), date(7, 14), people: 0), calendar: calendar), "your own block")
+    XCTAssertNil(MeetingFollowUp(task("Old import", due: date(7, 13), tags: [TodayBriefing.calendarTag]), calendar: calendar), "no attendee count known")
+    XCTAssertNil(MeetingFollowUp(meeting("All day", date(7), date(8), people: 3), calendar: calendar))
+    XCTAssertNil(MeetingFollowUp(task("A task", due: date(7, 13)), calendar: calendar))
+  }
+
+  func testFollowUpTagAndDetail() throws {
+    let followUp = try XCTUnwrap(MeetingFollowUp(meeting("Design sync", date(7, 13), date(7, 14), people: 4), calendar: calendar))
+    XCTAssertEqual(followUp.tag, "meeting-Design sync")
+    XCTAssertEqual(followUp.note, "From Design sync")
+    XCTAssertTrue(followUp.detail.hasSuffix("· 5 people"))
+  }
+
+  func testFollowUpNudgeFiresAsTheMeetingEndsAndStaysQuietDuringFocus() {
+    var preferences = NudgePreferences()
+    XCTAssertFalse(preferences.meetingFollowUps)
+    preferences.meetingFollowUps = true
+    let tasks = [meeting("Design sync", date(7, 13), date(7, 14), people: 4), meeting("Solo", date(7, 15), date(7, 16), people: 0)]
+
+    let nudges = NudgePlan.followUps(on: date(7), context(now: date(7, 6), preferences: preferences, tasks: tasks))
+    XCTAssertEqual(nudges.map(\.title), ["Design sync just ended"])
+    XCTAssertEqual(nudges.first?.fireDate, date(7, 14))
+    XCTAssertEqual(nudges.first?.category, NudgePlan.Category.followUp)
+    XCTAssertEqual(nudges.first?.userInfo[NudgePlan.Info.target], "Design sync")
+
+    let focusing = block("f", date(7, 13, 30), date(7, 14, 30), status: .running)
+    XCTAssertTrue(NudgePlan.followUps(on: date(7), context(now: date(7, 6), preferences: preferences, tasks: tasks, blocks: [focusing])).isEmpty)
+  }
+
   func testPlanAndFocusButtons() {
     let categories = Dictionary(uniqueKeysWithValues: NudgeResponder.categories.map { ($0.identifier, $0.actions.map(\.title)) })
     XCTAssertEqual(categories[NudgePlan.Category.plan], ["Book"])
     XCTAssertEqual(categories[NudgePlan.Category.focus], ["Start", "Not now"])
+    XCTAssertEqual(categories[NudgePlan.Category.followUp], ["Say it", "Nothing"])
   }
 }

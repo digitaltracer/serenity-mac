@@ -81,8 +81,11 @@ extension AppState {
       openNudge(kind: kind, info: info)
     case NudgePlan.Action.write:
       openJournalComposer()
-    case UNNotificationDismissActionIdentifier, NudgePlan.Action.notTonight, NudgePlan.Action.notNow:
+    case UNNotificationDismissActionIdentifier, NudgePlan.Action.notTonight, NudgePlan.Action.notNow, NudgePlan.Action.nothing:
       return
+    case NudgePlan.Action.sayIt:
+      await prepareForBackgroundWork()
+      startMeetingFollowUp(taskID: info[NudgePlan.Info.target] ?? "")
     case NudgePlan.Action.start:
       await prepareForBackgroundWork()
       setSection(.home)
@@ -112,9 +115,25 @@ extension AppState {
     case .routine:
       focusedRoutineID = info[NudgePlan.Info.target]
       setSection(.routines)
+    case .followUp:
+      startMeetingFollowUp(taskID: info[NudgePlan.Info.target] ?? "")
+      return
     default:
       setSection(.home)
     }
+    activateForNudge()
+  }
+
+  /// Opens voice capture for one meeting; what is saved is tagged with it.
+  func startMeetingFollowUp(taskID: String) {
+    setSection(.home)
+    guard let task = tasks.first(where: { $0.id == taskID }), let meeting = MeetingFollowUp(task) else { return }
+    meetingFollowUp = meeting
+    #if os(iOS)
+    phoneDeepLink = URL(string: "serenity://capture?voice=1")
+    #else
+    isVoiceCapturePresented = true
+    #endif
     activateForNudge()
   }
 
