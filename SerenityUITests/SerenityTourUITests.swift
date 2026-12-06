@@ -43,6 +43,42 @@ final class SerenityTourUITests: XCTestCase {
     sleep(1)
   }
 
+  /// Opens Settings › AI Provider, which refreshes week-old model lists, then refreshes one key by hand.
+  func testModelRefresh() throws {
+    guard ProcessInfo.processInfo.environment["SERENITY_TOUR"] != nil else {
+      throw XCTSkip("set TEST_RUNNER_SERENITY_TOUR=1")
+    }
+    app = XCUIApplication()
+    app.launch()
+    XCTAssertTrue(app.buttons["Today"].firstMatch.waitForExistence(timeout: 40))
+    sleep(2)
+    let aiTab = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'AI Provider'")).firstMatch
+    if !aiTab.exists {
+      guard tap(app.buttons["More: routines, stand-up, weekly review, settings"].firstMatch, "More"),
+            tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Settings'")).firstMatch, "Settings", timeout: 5)
+      else { return }
+    }
+    guard tap(aiTab, "AI Provider", timeout: 5) else { return }
+    for i in 0..<5 {
+      sleep(2)
+      shot("ai-provider-\(i)")
+    }
+    let refresh = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Refresh models for'")).firstMatch
+    var tries = 0
+    while !refresh.isHittable && tries < 6 {
+      app.swipeUp()
+      tries += 1
+    }
+    shot("ai-provider-keys")
+    print("SERENITY_REFRESH_BUTTONS: \(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Refresh models for'")).count)")
+    if tap(refresh, "refresh button") {
+      usleep(400_000)
+      shot("refreshing")
+      sleep(3)
+      shot("refreshed")
+    }
+  }
+
   func testTour() throws {
     guard ProcessInfo.processInfo.environment["SERENITY_TOUR"] != nil else {
       throw XCTSkip("set TEST_RUNNER_SERENITY_TOUR=1")

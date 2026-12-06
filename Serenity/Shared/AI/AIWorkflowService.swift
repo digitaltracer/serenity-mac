@@ -85,15 +85,110 @@ struct AIProviderModelCatalog {
   }
 
   static func verifiedModels(inMetadata metadataJSON: String) -> [String] {
-    guard
-      let data = metadataJSON.data(using: .utf8),
-      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-      let models = object["availableModels"] as? [String]
-    else {
-      return []
-    }
-    return models.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    AICredentialModelList(metadataJSON: metadataJSON).models
   }
+}
+
+/// The models a key was last seen to offer, kept in the credential's metadata with when they
+/// were fetched, so a refresh can say what is new and devices can keep the fresher list.
+struct AICredentialModelList: Equatable {
+  static let modelsKey = "availableModels"
+  static let fetchedAtKey = "modelsFetchedAt"
+  static let newModelsKey = "newModels"
+  static let newModelsAtKey = "newModelsAt"
+  /// How long models added by a refresh keep their "New" tag.
+  static let newTagLifetime: TimeInterval = 30 * 86_400
+
+  var models: [String]
+  var fetchedAt: Date?
+  var newModels: [String]
+  var newModelsAt: Date?
+
+  init(models: [String] = [], fetchedAt: Date? = nil, newModels: [String] = [], newModelsAt: Date? = nil) {
+    self.models = models
+    self.fetchedAt = fetchedAt
+    self.newModels = newModels
+    self.newModelsAt = newModelsAt
+  }
+
+  init(metadataJSON: String) {
+    let object = Self.object(metadataJSON)
+    models = (object[Self.modelsKey] as? [String])?
+      .filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? []
+    fetchedAt = (object[Self.fetchedAtKey] as? Double).map(Date.init(timeIntervalSince1970:))
+    newModels = object[Self.newModelsKey] as? [String] ?? []
+    newModelsAt = (object[Self.newModelsAtKey] as? Double).map(Date.init(timeIntervalSince1970:))
+  }
+
+  /// The list a refresh just fetched. Models it adds to a list the key already had are tagged new;
+  /// when nothing was added, the earlier tags stay.
+  init(refreshed fetched: [String], previous: AICredentialModelList, now: Date) {
+    let seconds = Date(timeIntervalSince1970: now.timeIntervalSince1970.rounded(.down))
+    let known = Set(previous.models.map { $0.lowercased() })
+    let added = previous.models.isEmpty ? [] : fetched.filter { !known.contains($0.lowercased()) }
+    models = fetched
+    fetchedAt = seconds
+    if added.isEmpty {
+      let present = Set(fetched.map { $0.lowercased() })
+      newModels = previous.newModels.filter { present.contains($0.lowercased()) }
+      newModelsAt = newModels.isEmpty ? nil : previous.newModelsAt
+    } else {
+      newModels = added
+      newModelsAt = seconds
+    }
+  }
+
+  var added: [String] { newModelsAt == fetchedAt ? newModels : [] }
+
+  func isNew(_ model: String, now: Date = Date()) -> Bool {
+    guard let newModelsAt, now.timeIntervalSince(newModelsAt) < Self.newTagLifetime else { return false }
+    return newModels.contains { $0.caseInsensitiveCompare(model) == .orderedSame }
+  }
+
+  func offers(_ model: String) -> Bool {
+    models.contains { $0.caseInsensitiveCompare(model) == .orderedSame }
+  }
+
+  func isStale(now: Date, maxAge: TimeInterval) -> Bool {
+    guard let fetchedAt else { return true }
+    return now.timeIntervalSince(fetchedAt) >= maxAge
+  }
+
+  func isFresher(than other: AICredentialModelList) -> Bool {
+    (fetchedAt ?? .distantPast) > (other.fetchedAt ?? .distantPast)
+  }
+
+  /// The metadata with this list in place of whatever list it held; other keys are kept.
+  func writing(into metadataJSON: String) -> String {
+    var object = Self.object(metadataJSON)
+    for key in [Self.modelsKey, Self.fetchedAtKey, Self.newModelsKey, Self.newModelsAtKey] {
+      object.removeValue(forKey: key)
+    }
+    if !models.isEmpty { object[Self.modelsKey] = models }
+    if let fetchedAt { object[Self.fetchedAtKey] = fetchedAt.timeIntervalSince1970 }
+    if !newModels.isEmpty { object[Self.newModelsKey] = newModels }
+    if let newModelsAt { object[Self.newModelsAtKey] = newModelsAt.timeIntervalSince1970 }
+    guard !object.isEmpty,
+          let data = try? JSONSerialization.data(withJSONObject: object, options: .sortedKeys),
+          let json = String(data: data, encoding: .utf8) else { return "{}" }
+    return json
+  }
+
+  static func object(_ json: String) -> [String: Any] {
+    guard let data = json.data(using: .utf8),
+          let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
+    return object
+  }
+}
+
+/// What refreshing a key's model list found.
+struct AICredentialModelRefresh: Equatable {
+  let models: [String]
+  let added: [String]
+  /// The key's chosen model, when the provider no longer lists it.
+  let retiredSelection: String?
+  /// The key had no stored list before, so nothing can be called new.
+  let isFirstList: Bool
 }
 
 struct AICredentialSelectionResult {
@@ -122,18 +217,23 @@ actor AIWorkflowService {
 
   private let sqliteBackendAdapter: SQLiteBackendAdapter
   private let secretStore: KeychainSecretStore
+  typealias ModelListFetcher = (AIProviderEndpoint, String) async throws -> [String]
+
   private let quickCaptureGenerator: QuickCaptureGenerationHandler
+  private let modelFetcher: ModelListFetcher
   private var repositories: GRDBAIRepositorySet?
   private var pendingSyncStore: PendingSyncChangeStore?
 
   init(
     sqliteBackendAdapter: SQLiteBackendAdapter,
     secretStore: KeychainSecretStore = KeychainSecretStore(service: "com.digitaltracer.serenity.ai"),
-    quickCaptureGenerator: @escaping QuickCaptureGenerationHandler = AIProviderAPIClient.generateQuickCaptureJSON
+    quickCaptureGenerator: @escaping QuickCaptureGenerationHandler = AIProviderAPIClient.generateQuickCaptureJSON,
+    modelFetcher: @escaping ModelListFetcher = { try await AIProviderAPIClient.fetchModels(endpoint: $0, apiKey: $1) }
   ) {
     self.sqliteBackendAdapter = sqliteBackendAdapter
     self.secretStore = secretStore
     self.quickCaptureGenerator = quickCaptureGenerator
+    self.modelFetcher = modelFetcher
   }
 
   func modelCatalog() -> [AICredentialProvider: [String]] {
@@ -145,9 +245,37 @@ actor AIWorkflowService {
     apiKey: String,
     baseURL: String? = nil
   ) async throws -> [String] {
-    try await AIProviderAPIClient.fetchModels(
-      endpoint: AIProviderEndpoint(provider: provider, baseURL: baseURL),
-      apiKey: apiKey
+    try await modelFetcher(AIProviderEndpoint(provider: provider, baseURL: baseURL), apiKey)
+  }
+
+  /// Asks the provider again which models the saved key offers and stores the answer. The chosen
+  /// model is left as it is, even when the provider no longer lists it.
+  func refreshCredentialModels(id: String, now: Date = Date()) async throws -> AICredentialModelRefresh {
+    let repositories = try await requireRepositories()
+    guard var credential = try repositories.credentials.fetchByID(id) else {
+      throw AIWorkflowError.credentialNotFound(id)
+    }
+    guard let apiKey = try secretStore.secret(for: keychainKeyForCredential(id)),
+          !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      throw AIProviderAPIError.invalidKey
+    }
+    let fetched = try await modelFetcher(endpoint(for: credential), apiKey)
+    guard !fetched.isEmpty else { throw AIProviderAPIError.invalidResponse }
+
+    // Another write may have landed while the request was out.
+    credential = try repositories.credentials.fetchByID(id) ?? credential
+    let previous = AICredentialModelList(metadataJSON: credential.metadataJSON)
+    let list = AICredentialModelList(refreshed: fetched, previous: previous, now: now)
+    credential.metadataJSON = list.writing(into: credential.metadataJSON)
+    credential.updatedAt = now
+    try repositories.credentials.save(credential)
+
+    let selection = credential.modelPreference?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    return AICredentialModelRefresh(
+      models: fetched,
+      added: list.added,
+      retiredSelection: selection.isEmpty || list.offers(selection) ? nil : selection,
+      isFirstList: previous.models.isEmpty
     )
   }
 
@@ -831,7 +959,7 @@ actor AIWorkflowService {
       modelPreference: modelPreference,
       enabled: true,
       priority: currentCount,
-      metadataJSON: encodeCredentialMetadata(availableModels: availableModels, baseURL: baseURL),
+      metadataJSON: encodeCredentialMetadata(availableModels: availableModels, baseURL: baseURL, now: now),
       lastUsedAt: nil,
       totalRequests: 0,
       totalTokens: 0,
@@ -876,33 +1004,36 @@ actor AIWorkflowService {
       row.updatedAt = now
       try repositories.credentials.save(row)
     }
+    for (id, metadataJSON) in plan.adoptedModelLists {
+      guard var row = try repositories.credentials.fetchByID(id) else { continue }
+      row.metadataJSON = metadataJSON
+      row.updatedAt = now
+      try repositories.credentials.save(row)
+    }
     for id in plan.removals {
       try repositories.credentials.delete(id: id)
     }
     for id in plan.cardsToWrite {
-      guard let row = local.first(where: { $0.id == id }),
+      guard let row = try repositories.credentials.fetchByID(id),
             let secret = try secretStore.secret(for: keychainKeyForCredential(id)) else { continue }
       try secretStore.setSecret(secret, for: keychainKeyForCredential(id), label: AICredentialCard(row).encoded())
+    }
+    for (id, card) in plan.modelListPushes {
+      guard let secret = try secretStore.secret(for: keychainKeyForCredential(id)) else { continue }
+      try secretStore.setSecret(secret, for: keychainKeyForCredential(id), label: card.encoded())
     }
     return plan
   }
 
-  private func encodeCredentialMetadata(availableModels: [String]?, baseURL: String?) -> String {
-    var payload: [String: Any] = [:]
-    if let availableModels, !availableModels.isEmpty {
-      payload["availableModels"] = availableModels
-    }
+  private func encodeCredentialMetadata(availableModels: [String]?, baseURL: String?, now: Date) -> String {
+    var object: [String: Any] = [:]
     if let baseURL = baseURL?.trimmingCharacters(in: .whitespacesAndNewlines), !baseURL.isEmpty {
-      payload["baseURL"] = baseURL
+      object["baseURL"] = baseURL
     }
-    guard
-      !payload.isEmpty,
-      let data = try? JSONSerialization.data(withJSONObject: payload),
-      let json = String(data: data, encoding: .utf8)
-    else {
-      return "{}"
-    }
-    return json
+    let base = (try? JSONSerialization.data(withJSONObject: object, options: .sortedKeys))
+      .flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+    guard let availableModels, !availableModels.isEmpty else { return base }
+    return AICredentialModelList(refreshed: availableModels, previous: AICredentialModelList(), now: now).writing(into: base)
   }
 
   private func endpoint(for credential: AICredentialEntity) -> AIProviderEndpoint {

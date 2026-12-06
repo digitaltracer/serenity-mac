@@ -40,15 +40,76 @@ final class AICredentialSyncTests: XCTestCase {
     super.tearDown()
   }
 
-  private func device(_ keychain: SharedICloudKeychain) throws -> AIWorkflowService {
+  private func device(
+    _ keychain: SharedICloudKeychain,
+    models: @escaping AIWorkflowService.ModelListFetcher = { _, _ in [] }
+  ) throws -> AIWorkflowService {
     let baseURL = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
       .appendingPathComponent("serenity-ai-sync-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: baseURL, withIntermediateDirectories: true)
     cleanups.append { try? FileManager.default.removeItem(at: baseURL) }
     return AIWorkflowService(
       sqliteBackendAdapter: SQLiteBackendAdapter(databaseURL: baseURL.appendingPathComponent("serenity.sqlite")),
-      secretStore: KeychainSecretStore(service: "com.digitaltracer.serenity.ai", backend: keychain)
+      secretStore: KeychainSecretStore(service: "com.digitaltracer.serenity.ai", backend: keychain),
+      modelFetcher: models
     )
+  }
+
+  private func models(_ service: AIWorkflowService) async throws -> [String] {
+    try await AICredentialModelList(metadataJSON: service.fetchSnapshot(limit: 10).credentials[0].metadataJSON).models
+  }
+
+  func testAModelListRefreshedOnThePhoneReachesTheMacAndSticks() async throws {
+    let keychain = SharedICloudKeychain()
+    let mac = try device(keychain)
+    let phone = try device(keychain, models: { _, _ in ["gpt-5.5", "gpt-5.6"] })
+
+    let added = try await mac.addCredential(
+      provider: .openai, name: "Work", apiKey: "sk-test", modelPreference: "gpt-5.5", availableModels: ["gpt-5.5"]
+    )
+    try await phone.syncCredentialsWithKeychain()
+    _ = try await phone.refreshCredentialModels(id: added.id, now: Date().addingTimeInterval(60))
+
+    let pushed = try await phone.syncCredentialsWithKeychain()
+    XCTAssertEqual(Array(pushed.modelListPushes.keys), [added.id])
+    XCTAssertTrue(pushed.refreshes.isEmpty, "The owner's older list must not overwrite the phone's")
+    let phoneModels = try await models(phone)
+    XCTAssertEqual(phoneModels, ["gpt-5.5", "gpt-5.6"])
+
+    let adopted = try await mac.syncCredentialsWithKeychain()
+    XCTAssertEqual(Array(adopted.adoptedModelLists.keys), [added.id])
+    XCTAssertTrue(adopted.cardsToWrite.isEmpty, "The Mac takes the list instead of writing its old one back")
+    let macModels = try await models(mac)
+    XCTAssertEqual(macModels, ["gpt-5.5", "gpt-5.6"])
+    let macCredential = try await mac.fetchSnapshot(limit: 10).credentials[0]
+    XCTAssertEqual(macCredential.modelPreference, "gpt-5.5")
+
+    let macSettled = try await mac.syncCredentialsWithKeychain()
+    XCTAssertTrue(macSettled.isEmpty)
+    let phoneSettled = try await phone.syncCredentialsWithKeychain()
+    XCTAssertTrue(phoneSettled.isEmpty)
+  }
+
+  func testAModelListRefreshedOnTheOwnerReachesThePhone() async throws {
+    let keychain = SharedICloudKeychain()
+    let mac = try device(keychain, models: { _, _ in ["claude-opus-5-5", "claude-sonnet-5"] })
+    let phone = try device(keychain)
+
+    let added = try await mac.addCredential(
+      provider: .anthropic, name: "Claude", apiKey: "sk-ant-test", modelPreference: nil, availableModels: ["claude-sonnet-5"]
+    )
+    try await phone.syncCredentialsWithKeychain()
+    _ = try await mac.refreshCredentialModels(id: added.id, now: Date().addingTimeInterval(60))
+    let written = try await mac.syncCredentialsWithKeychain()
+    XCTAssertEqual(written.cardsToWrite, [added.id])
+
+    let mirrored = try await phone.syncCredentialsWithKeychain()
+    XCTAssertEqual(Array(mirrored.refreshes.keys), [added.id])
+    XCTAssertTrue(mirrored.modelListPushes.isEmpty)
+    let phoneModels = try await models(phone)
+    XCTAssertEqual(phoneModels, ["claude-opus-5-5", "claude-sonnet-5"])
+    let phoneSettled = try await phone.syncCredentialsWithKeychain()
+    XCTAssertTrue(phoneSettled.isEmpty)
   }
 
   func testAKeyAddedOnTheMacArrivesOnThePhoneAndLeavesWhenDeleted() async throws {

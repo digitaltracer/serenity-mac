@@ -84,6 +84,17 @@ struct AICredentialCard: Codable, Equatable {
     return Self.json(object)
   }
 
+  /// Field-wise equality, so metadata written with a different key order still matches.
+  static func == (lhs: AICredentialCard, rhs: AICredentialCard) -> Bool {
+    lhs.provider == rhs.provider && lhs.name == rhs.name && lhs.modelPreference == rhs.modelPreference
+      && lhs.priority == rhs.priority && lhs.createdAt == rhs.createdAt
+      && sameMetadata(lhs.metadataJSON, rhs.metadataJSON)
+  }
+
+  static func sameMetadata(_ lhs: String, _ rhs: String) -> Bool {
+    lhs == rhs || NSDictionary(dictionary: metadata(lhs)).isEqual(to: metadata(rhs))
+  }
+
   static func removingMarker(_ json: String) -> String {
     var object = metadata(json)
     guard object.removeValue(forKey: importedMarker) != nil else { return json }
@@ -101,8 +112,15 @@ struct AICredentialSyncPlan: Equatable {
   var cardsToWrite: [String] = []
   /// Imported rows whose owner renamed them or changed the model.
   var refreshes: [String: AICredentialCard] = [:]
+  /// Rows made here whose card carries a model list another device fetched more recently.
+  var adoptedModelLists: [String: String] = [:]
+  /// Cards for imported rows whose own model list is the fresher one; the rest stays the owner's.
+  var modelListPushes: [String: AICredentialCard] = [:]
 
-  var isEmpty: Bool { imports.isEmpty && removals.isEmpty && cardsToWrite.isEmpty && refreshes.isEmpty }
+  var isEmpty: Bool {
+    imports.isEmpty && removals.isEmpty && cardsToWrite.isEmpty && refreshes.isEmpty
+      && adoptedModelLists.isEmpty && modelListPushes.isEmpty
+  }
 
   static let accountPrefix = "ai.credentials."
   static let accountSuffix = ".apiKey"
@@ -118,7 +136,8 @@ struct AICredentialSyncPlan: Equatable {
   }
 
   /// The device that made a credential owns its card; the others mirror name, model and metadata
-  /// but keep their own on/off switch and order.
+  /// but keep their own on/off switch and order. The model list is the exception: whichever device
+  /// fetched it last wins, in both directions.
   static func make(local: [AICredentialEntity], accounts: [SecretAccount]) -> AICredentialSyncPlan {
     var plan = AICredentialSyncPlan()
     var cards: [String: AICredentialCard?] = [:]
@@ -134,9 +153,16 @@ struct AICredentialSyncPlan: Equatable {
       guard let card else { continue }
       if let row = localByID[id] {
         guard AICredentialCard.isImported(row) else { continue }
-        if card.name != row.name || card.modelPreference != row.modelPreference
-          || card.metadataJSON != AICredentialCard.removingMarker(row.metadataJSON) || card.provider != row.provider.rawValue {
-          plan.refreshes[id] = card
+        let rowMetadata = AICredentialCard.removingMarker(row.metadataJSON)
+        let rowList = AICredentialModelList(metadataJSON: rowMetadata)
+        var mirrored = card
+        if rowList.isFresher(than: AICredentialModelList(metadataJSON: card.metadataJSON)) {
+          mirrored.metadataJSON = rowList.writing(into: card.metadataJSON)
+          plan.modelListPushes[id] = mirrored
+        }
+        if mirrored.name != row.name || mirrored.modelPreference != row.modelPreference
+          || !AICredentialCard.sameMetadata(mirrored.metadataJSON, rowMetadata) || mirrored.provider != row.provider.rawValue {
+          plan.refreshes[id] = mirrored
         }
       } else if AICredentialProvider(rawValue: card.provider) != nil {
         plan.imports[id] = card
@@ -147,8 +173,18 @@ struct AICredentialSyncPlan: Equatable {
       let hasItem = cards.keys.contains(row.id)
       if AICredentialCard.isImported(row) {
         if !hasItem { plan.removals.append(row.id) }
-      } else if hasItem, (cards[row.id] ?? nil) != AICredentialCard(row) {
-        plan.cardsToWrite.append(row.id)
+      } else if hasItem {
+        var row = row
+        if let card = cards[row.id] ?? nil {
+          let cardList = AICredentialModelList(metadataJSON: card.metadataJSON)
+          if cardList.isFresher(than: AICredentialModelList(metadataJSON: row.metadataJSON)) {
+            row.metadataJSON = cardList.writing(into: row.metadataJSON)
+            plan.adoptedModelLists[row.id] = row.metadataJSON
+          }
+        }
+        if (cards[row.id] ?? nil) != AICredentialCard(row) {
+          plan.cardsToWrite.append(row.id)
+        }
       }
     }
     plan.removals.sort()

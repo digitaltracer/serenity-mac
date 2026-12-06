@@ -421,8 +421,93 @@ final class AIWorkflowServiceTests: XCTestCase {
     XCTAssertEqual(models, ["gpt-5.5", "gpt-5.6-sol"])
   }
 
+  func testRefreshingModelsAddsNewOnesTagsThemAndKeepsTheChoice() async throws {
+    let offered = ModelListBox(["gpt-5.5", "gpt-5.6", "gpt-5.6-mini"])
+    let (service, _, _) = try makeService(modelFetcher: { _, key in
+      XCTAssertEqual(key, "sk-test")
+      return offered.models
+    })
+    let added = Date(timeIntervalSince1970: 1_800_000_000)
+    let credential = try await service.addCredential(
+      provider: .openai, name: "Work", apiKey: "sk-test", modelPreference: "gpt-5.5", availableModels: ["gpt-5.5"]
+    )
+    XCTAssertNotNil(AICredentialModelList(metadataJSON: credential.metadataJSON).fetchedAt, "Saving with a list stamps it")
+
+    let refresh = try await service.refreshCredentialModels(id: credential.id, now: added)
+    XCTAssertEqual(refresh.added, ["gpt-5.6", "gpt-5.6-mini"])
+    XCTAssertNil(refresh.retiredSelection)
+    XCTAssertFalse(refresh.isFirstList)
+
+    let saved = try await service.fetchSnapshot(limit: 10).credentials[0]
+    XCTAssertEqual(saved.modelPreference, "gpt-5.5")
+    let list = AICredentialModelList(metadataJSON: saved.metadataJSON)
+    XCTAssertEqual(list.models, ["gpt-5.5", "gpt-5.6", "gpt-5.6-mini"])
+    XCTAssertTrue(list.isNew("gpt-5.6", now: added.addingTimeInterval(86_400)))
+    XCTAssertFalse(list.isNew("gpt-5.5", now: added))
+    XCTAssertFalse(list.isNew("gpt-5.6", now: added.addingTimeInterval(31 * 86_400)), "The tag fades after a month")
+
+    let again = try await service.refreshCredentialModels(id: credential.id, now: added.addingTimeInterval(3_600))
+    XCTAssertTrue(again.added.isEmpty)
+    let relisted = try await service.fetchSnapshot(limit: 10).credentials[0]
+    XCTAssertTrue(AICredentialModelList(metadataJSON: relisted.metadataJSON).isNew("gpt-5.6", now: added.addingTimeInterval(7_200)),
+                  "A refresh that finds nothing keeps the earlier tags")
+  }
+
+  func testRefreshingFlagsAChosenModelTheProviderRetired() async throws {
+    let (service, _, _) = try makeService(modelFetcher: { _, _ in ["gpt-5.6"] })
+    let credential = try await service.addCredential(
+      provider: .openai, name: "Work", apiKey: "sk-test", modelPreference: "gpt-5.4", availableModels: ["gpt-5.4"]
+    )
+    let refresh = try await service.refreshCredentialModels(id: credential.id)
+    XCTAssertEqual(refresh.retiredSelection, "gpt-5.4")
+    let saved = try await service.fetchSnapshot(limit: 10).credentials[0]
+    XCTAssertEqual(saved.modelPreference, "gpt-5.4", "The choice is flagged, never swapped silently")
+  }
+
+  func testARejectedKeyLeavesTheStoredListAlone() async throws {
+    let (service, _, _) = try makeService(modelFetcher: { _, _ in throw AIProviderAPIError.invalidKey })
+    let credential = try await service.addCredential(
+      provider: .custom, name: "Proxy", apiKey: "sk-test", modelPreference: nil,
+      availableModels: ["gpt-5.5"], baseURL: "https://example.com/llm"
+    )
+    do {
+      _ = try await service.refreshCredentialModels(id: credential.id)
+      XCTFail("expected the refresh to fail")
+    } catch {
+      XCTAssertEqual(error as? AIProviderAPIError, .invalidKey)
+    }
+    let saved = try await service.fetchSnapshot(limit: 10).credentials[0]
+    XCTAssertEqual(saved.metadataJSON, credential.metadataJSON)
+  }
+
+  func testRefreshingAKeyWithNoListLoadsOneWithoutTaggingEverythingNew() async throws {
+    let (service, _, _) = try makeService(modelFetcher: { endpoint, _ in
+      XCTAssertEqual(endpoint.provider, .anthropic)
+      return ["claude-opus-5-5", "claude-sonnet-5"]
+    })
+    let credential = try await service.addCredential(
+      provider: .anthropic, name: "Claude", apiKey: "sk-test", modelPreference: nil
+    )
+    let refresh = try await service.refreshCredentialModels(id: credential.id)
+    XCTAssertTrue(refresh.isFirstList)
+    XCTAssertTrue(refresh.added.isEmpty)
+    let saved = try await service.fetchSnapshot(limit: 10).credentials[0]
+    XCTAssertEqual(AICredentialModelList(metadataJSON: saved.metadataJSON).models, ["claude-opus-5-5", "claude-sonnet-5"])
+  }
+
+  func testRefreshMessagesSayWhatChanged() {
+    let new = AICredentialModelRefresh(models: ["a", "b", "c", "d", "e"], added: ["b", "c", "d", "e"], retiredSelection: nil, isFirstList: false)
+    XCTAssertEqual(AppState.modelRefreshMessage(new, name: "Work", quiet: true), "4 new models for Work: b, c, d and 1 more")
+    let same = AICredentialModelRefresh(models: ["a"], added: [], retiredSelection: nil, isFirstList: false)
+    XCTAssertNil(AppState.modelRefreshMessage(same, name: "Work", quiet: true))
+    XCTAssertEqual(AppState.modelRefreshMessage(same, name: "Work", quiet: false), "Work is up to date · 1 model")
+    let gone = AICredentialModelRefresh(models: ["a"], added: [], retiredSelection: "z", isFirstList: false)
+    XCTAssertEqual(AppState.modelRefreshMessage(gone, name: "Work", quiet: true), "z is no longer offered for Work. Pick another model.")
+  }
+
   private func makeService(
-    quickCaptureGenerator: @escaping AIWorkflowService.QuickCaptureGenerationHandler = AIProviderAPIClient.generateQuickCaptureJSON
+    quickCaptureGenerator: @escaping AIWorkflowService.QuickCaptureGenerationHandler = AIProviderAPIClient.generateQuickCaptureJSON,
+    modelFetcher: @escaping AIWorkflowService.ModelListFetcher = { _, _ in [] }
   ) throws -> (AIWorkflowService, InMemorySecretStorageBackend, String) {
     let baseURL = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
       .appendingPathComponent("serenity-ai-tests-\(UUID().uuidString)", isDirectory: true)
@@ -436,11 +521,17 @@ final class AIWorkflowServiceTests: XCTestCase {
     let service = AIWorkflowService(
       sqliteBackendAdapter: sqliteAdapter,
       secretStore: secretStore,
-      quickCaptureGenerator: quickCaptureGenerator
+      quickCaptureGenerator: quickCaptureGenerator,
+      modelFetcher: modelFetcher
     )
 
     return (service, backend, secretServiceName)
   }
+}
+
+private final class ModelListBox: @unchecked Sendable {
+  var models: [String]
+  init(_ models: [String]) { self.models = models }
 }
 
 private final class ModelBox {

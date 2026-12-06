@@ -9712,6 +9712,11 @@ private struct SettingsSectionView: View {
   }
 
   private var aiProviderPanel: some View {
+    aiProviderPanelContent
+      .task { await appState.refreshStaleAICredentialModels() }
+  }
+
+  private var aiProviderPanelContent: some View {
     settingsPanel(
       title: "AI Provider",
       subtitle: credentialStatusText,
@@ -10010,6 +10015,38 @@ private struct SettingsSectionView: View {
   }
 
   private func credentialRow(_ credential: AICredentialEntity) -> some View {
+    // One line where it fits; on a phone the model picker drops to a second line.
+    ViewThatFits(in: .horizontal) {
+      HStack(alignment: .center, spacing: 14) {
+        credentialIdentity(credential)
+        Spacer(minLength: 12)
+        credentialModelPicker(credential)
+          .frame(width: 220)
+        modelRefreshButton(credential)
+        credentialControls(credential)
+      }
+      VStack(alignment: .leading, spacing: 12) {
+        HStack(alignment: .center, spacing: 12) {
+          credentialIdentity(credential)
+          Spacer(minLength: 8)
+          credentialControls(credential)
+        }
+        HStack(spacing: 8) {
+          credentialModelPicker(credential)
+            .frame(maxWidth: .infinity)
+          modelRefreshButton(credential)
+        }
+      }
+    }
+    .padding(14)
+    .background(SerenityPalette.innerCardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: 12, style: .continuous)
+        .stroke(SerenityPalette.thinBorder, lineWidth: 1)
+    )
+  }
+
+  private func credentialIdentity(_ credential: AICredentialEntity) -> some View {
     HStack(alignment: .center, spacing: 14) {
       providerLogo(credential.provider, size: 20)
         .frame(width: 38, height: 38)
@@ -10020,6 +10057,7 @@ private struct SettingsSectionView: View {
           Text(credential.name)
             .font(SerenityType.bodyMedium.weight(.semibold))
             .foregroundStyle(SerenityPalette.textPrimary)
+            .lineLimit(1)
           statusDot(isActive: credential.enabled)
         }
         Text("\(credentialProviderCaption(credential)) · \(credential.totalRequests) requests · \(credential.totalTokens) tokens")
@@ -10027,24 +10065,27 @@ private struct SettingsSectionView: View {
           .foregroundStyle(SerenityPalette.textSecondary)
           .lineLimit(1)
       }
+    }
+  }
 
-      Spacer(minLength: 12)
-
-      SerenityDropdownField(
-        placeholder: "Default",
-        selection: Binding(
-          get: { credential.modelPreference ?? "" },
-          set: { model in
-            Task {
-              await appState.updateAICredentialModel(id: credential.id, modelPreference: model.isEmpty ? nil : model)
-            }
+  private func credentialModelPicker(_ credential: AICredentialEntity) -> some View {
+    SerenityDropdownField(
+      placeholder: "Default",
+      selection: Binding(
+        get: { credential.modelPreference ?? "" },
+        set: { model in
+          Task {
+            await appState.updateAICredentialModel(id: credential.id, modelPreference: model.isEmpty ? nil : model)
           }
-        ),
-        options: credentialModelOptions(for: credential),
-        searchable: true
-      )
-      .frame(width: 220)
+        }
+      ),
+      options: credentialModelOptions(for: credential),
+      searchable: true
+    )
+  }
 
+  private func credentialControls(_ credential: AICredentialEntity) -> some View {
+    HStack(spacing: 14) {
       Toggle("Enabled", isOn: Binding(
         get: { credential.enabled },
         set: { enabled in
@@ -10066,12 +10107,31 @@ private struct SettingsSectionView: View {
       .hoverCursor(.pointingHand)
       .help("Delete credential")
     }
-    .padding(14)
-    .background(SerenityPalette.innerCardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .stroke(SerenityPalette.thinBorder, lineWidth: 1)
-    )
+  }
+
+  private func modelRefreshButton(_ credential: AICredentialEntity) -> some View {
+    let refreshing = appState.aiModelRefreshesInFlight.contains(credential.id)
+    let fetchedAt = AICredentialModelList(metadataJSON: credential.metadataJSON).fetchedAt
+    let checked = fetchedAt.map { "last checked \($0.formatted(.relative(presentation: .named)))" } ?? "never checked"
+    return Button {
+      Task { await appState.refreshAICredentialModels(id: credential.id) }
+    } label: {
+      ZStack {
+        if refreshing {
+          ProgressView().controlSize(.small)
+        } else {
+          Image(systemName: "arrow.clockwise")
+            .font(SerenityType.scaledSystem(size: 14, weight: .semibold))
+            .foregroundStyle(SerenityPalette.textSecondary)
+        }
+      }
+      .frame(width: 30, height: 30)
+    }
+    .buttonStyle(.plain)
+    .hoverCursor(.pointingHand)
+    .disabled(refreshing)
+    .help("Check \(providerTitle(credential.provider)) for new models · \(checked)")
+    .accessibilityLabel("Refresh models for \(credential.name)")
   }
 
   private func credentialProviderCaption(_ credential: AICredentialEntity) -> String {
@@ -10117,15 +10177,13 @@ private struct SettingsSectionView: View {
   }
 
   private func credentialModelOptions(for credential: AICredentialEntity) -> [SerenityDropdownOption<String>] {
-    var models = decodeAvailableModels(from: credential.metadataJSON)
-    if let pref = credential.modelPreference, !pref.isEmpty, !models.contains(pref) {
-      models.append(pref)
-    }
-    guard !models.isEmpty else {
+    let list = AICredentialModelList(metadataJSON: credential.metadataJSON)
+    guard !list.models.isEmpty else {
       return modelDropdownOptions(for: credential.provider)
     }
-    let resolvedDefault = AIProviderModelCatalog.defaultModel(for: credential.provider, verifiedModels: models)
-    return [
+    let resolvedDefault = AIProviderModelCatalog.defaultModel(for: credential.provider, verifiedModels: list.models)
+    let fresh = list.models.filter { list.isNew($0) }
+    var options = [
       SerenityDropdownOption(
         value: "",
         title: "Default",
@@ -10133,25 +10191,23 @@ private struct SettingsSectionView: View {
         systemImage: "sparkles",
         tint: SerenityPalette.accent
       )
-    ] + models.map { model in
-      SerenityDropdownOption(
-        value: model,
-        title: model,
-        systemImage: "cpu",
-        tint: providerTint(credential.provider)
-      )
+    ]
+    if let pref = credential.modelPreference, !pref.isEmpty, !list.offers(pref) {
+      options.append(SerenityDropdownOption(
+        value: pref,
+        title: pref,
+        subtitle: "No longer offered by \(providerTitle(credential.provider))",
+        systemImage: "exclamationmark.triangle.fill",
+        tint: .orange
+      ))
     }
-  }
-
-  private func decodeAvailableModels(from json: String) -> [String] {
-    guard
-      let data = json.data(using: .utf8),
-      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-      let models = object["availableModels"] as? [String]
-    else {
-      return []
+    options += fresh.map { model in
+      SerenityDropdownOption(value: model, title: model, subtitle: "New", systemImage: "sparkle", tint: SerenityPalette.accent)
     }
-    return models
+    options += list.models.filter { !fresh.contains($0) }.map { model in
+      SerenityDropdownOption(value: model, title: model, systemImage: "cpu", tint: providerTint(credential.provider))
+    }
+    return options
   }
 
   private var providerOptions: [AICredentialProvider] {

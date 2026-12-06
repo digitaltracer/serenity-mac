@@ -224,6 +224,7 @@ final class AppState: ObservableObject {
   @Published var integrationDiagnosticsLines: [String] = []
   @Published var googleCalendarConfigured = false
   @Published var aiModelCatalog: [AICredentialProvider: [String]] = [:]
+  @Published var aiModelRefreshesInFlight: Set<String> = []
   @Published var aiCredentials: [AICredentialEntity] = []
   @Published var aiSettings: AISettingsEntity = .defaultValue
   @Published var standups: [StandupEntity] = []
@@ -2262,6 +2263,53 @@ final class AppState: ObservableObject {
       showError(title: "Failed to add credential", message: error.localizedDescription)
       await refreshAIWorkflows()
     }
+  }
+
+  /// Asks the provider for the key's current models. A quiet refresh only speaks up when it finds
+  /// new models or the chosen one is gone.
+  func refreshAICredentialModels(id: String, quiet: Bool = false) async {
+    guard !aiModelRefreshesInFlight.contains(id) else { return }
+    aiModelRefreshesInFlight.insert(id)
+    defer { aiModelRefreshesInFlight.remove(id) }
+    let name = aiCredentials.first { $0.id == id }?.name ?? "This key"
+    do {
+      let refresh = try await aiWorkflowService.refreshCredentialModels(id: id)
+      await refreshAIWorkflows()
+      if let message = Self.modelRefreshMessage(refresh, name: name, quiet: quiet) {
+        showToast(message)
+      }
+    } catch {
+      let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+      AppLogger.error("Refreshing models for \(name) failed: \(message)")
+      if !quiet {
+        showToast("Couldn't refresh \(name): \(message)")
+      }
+    }
+  }
+
+  /// Refreshes, quietly, every enabled key whose list is a week old or was never fetched.
+  func refreshStaleAICredentialModels(now: Date = Date(), maxAge: TimeInterval = 7 * 86_400) async {
+    let stale = aiCredentials.filter {
+      $0.enabled && AICredentialModelList(metadataJSON: $0.metadataJSON).isStale(now: now, maxAge: maxAge)
+    }
+    for credential in stale {
+      await refreshAICredentialModels(id: credential.id, quiet: true)
+    }
+  }
+
+  nonisolated static func modelRefreshMessage(_ refresh: AICredentialModelRefresh, name: String, quiet: Bool) -> String? {
+    if let retired = refresh.retiredSelection {
+      return "\(retired) is no longer offered for \(name). Pick another model."
+    }
+    if !refresh.added.isEmpty {
+      let shown = refresh.added.prefix(3).joined(separator: ", ")
+      let more = refresh.added.count > 3 ? " and \(refresh.added.count - 3) more" : ""
+      let noun = refresh.added.count == 1 ? "model" : "models"
+      return "\(refresh.added.count) new \(noun) for \(name): \(shown)\(more)"
+    }
+    guard !quiet else { return nil }
+    let count = "\(refresh.models.count) \(refresh.models.count == 1 ? "model" : "models")"
+    return refresh.isFirstList ? "Loaded \(count) for \(name)" : "\(name) is up to date · \(count)"
   }
 
   func updateAICredentialEnabled(id: String, enabled: Bool) async {
