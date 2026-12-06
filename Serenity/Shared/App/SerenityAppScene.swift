@@ -1089,10 +1089,22 @@ struct SectionView: View {
 
       // One line: the sidebar already names the section, so the subtitle only
       // restated it. `AppSection.subtitle` still backs Help Center and search.
-      Text(section.title)
-        .font(density.sectionTitleFont)
+      if section == .journal {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(section.title)
+            .font(density.sectionTitleFont)
+          JournalHeaderSummary()
+        }
+      } else {
+        Text(section.title)
+          .font(density.sectionTitleFont)
+      }
 
       Spacer()
+
+      if section == .journal {
+        JournalSearchField()
+      }
     }
     .padding(.vertical, 4)
   }
@@ -5458,22 +5470,39 @@ private struct SerenityDateRangePicker: View {
 private struct JournalSectionView: View {
   @EnvironmentObject private var appState: AppState
 
-  @State private var newEntryTitle = ""
   @State private var newEntryContent = ""
   @State private var newEntryMood: JournalMood?
   @State private var newEntryTagList: [String] = []
   @State private var tagInputText = ""
+  @State private var addingTag = false
 
   @State private var editingEntry: JournalEntryEntity?
-  @State private var datePopoverOpen = false
   @State private var hoveredEntryId: String?
-  @FocusState private var newEntryContentFocused: Bool
+  @State private var selectedDay: Date?
+  @State private var selectedTag: String?
+  @State private var shownMonth = Calendar.current.startOfMonth(for: Date())
+  @State private var width: CGFloat = 900
+  @FocusState private var composerFocused: Bool
+  @FocusState private var tagFieldFocused: Bool
+
+  private var wide: Bool { width >= 860 }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 18) {
-      composer
-      entriesSection
+    Group {
+      if wide {
+        HStack(alignment: .top, spacing: 24) {
+          mainColumn
+          aside.frame(width: 300)
+        }
+      } else {
+        VStack(alignment: .leading, spacing: 24) {
+          mainColumn
+          aside
+        }
+      }
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     .sheet(item: $editingEntry) { entry in
       JournalEntryEditorView(entry: entry) { updatedTitle, updatedContent, updatedMood, updatedTags in
         Task {
@@ -5490,101 +5519,136 @@ private struct JournalSectionView: View {
     }
   }
 
-  // MARK: Composer
-
-  /// Expanded once you engage with it. Title, mood, tags and Save used to sit
-  /// open permanently above an empty list, spending ~370pt before you had
-  /// decided to write anything.
-  private var isComposing: Bool {
-    newEntryContentFocused
-      || !newEntryContent.isEmpty
-      || !newEntryTitle.isEmpty
-      || newEntryMood != nil
-      || !newEntryTagList.isEmpty
+  private var mainColumn: some View {
+    VStack(alignment: .leading, spacing: 28) {
+      composer
+      if selectedDay != nil || selectedTag != nil {
+        activeFilters
+      }
+      entriesContent
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
+  // MARK: Composer
+
   private var composer: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      if isComposing {
-        TextField("Title (leave blank and one is written for you)", text: $newEntryTitle)
-          .textFieldStyle(.plain)
-          .serenityInputField()
-      }
-
+    VStack(alignment: .leading, spacing: 12) {
       ZStack(alignment: .topLeading) {
+        // Sizes the editor to its text so it starts one line tall and grows as you type.
+        Text(newEntryContent.isEmpty ? " " : newEntryContent + " ")
+          .font(SerenityType.bodyLarge)
+          .padding(.horizontal, 5)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .opacity(0)
+          .accessibilityHidden(true)
         TextEditor(text: $newEntryContent)
-          .focused($newEntryContentFocused)
-          .serenityTextArea(minHeight: isComposing ? 140 : 62)
-
-        if newEntryContent.isEmpty && !newEntryContentFocused {
+          .font(SerenityType.bodyLarge)
+          .scrollContentBackground(.hidden)
+          .scrollIndicators(.never)
+          .focused($composerFocused)
+          .accessibilityLabel("New entry")
+        if newEntryContent.isEmpty {
           Text("What's on your mind?")
-            .font(SerenityType.body)
+            .font(SerenityType.bodyLarge)
             .foregroundStyle(SerenityPalette.textSecondary)
-            .padding(.horizontal, 13)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 5)
             .allowsHitTesting(false)
         }
       }
+      .frame(minHeight: 26, maxHeight: 320)
+      .fixedSize(horizontal: false, vertical: true)
 
-      if isComposing {
-        VStack(alignment: .leading, spacing: 8) {
-          Text("How are you feeling?")
-            .font(SerenityType.caption.weight(.medium))
-            .foregroundStyle(SerenityPalette.textSecondary)
-          HStack(spacing: 8) {
-            ForEach(journalMoods, id: \.rawValue) { mood in
-              Button {
-                newEntryMood = (newEntryMood == mood) ? nil : mood
-              } label: {
-                Text("\(Self.emoji(for: mood))  \(mood.rawValue.capitalized)")
+      if addingTag || !newEntryTagList.isEmpty {
+        SerenityFlowLayout(spacing: 6) {
+          ForEach(newEntryTagList, id: \.self) { tag in
+            JournalTagChip(tag: tag) { newEntryTagList.removeAll { $0 == tag } }
+          }
+          if addingTag {
+            TextField("Tag", text: $tagInputText)
+              .textFieldStyle(.plain)
+              .font(SerenityType.scaledSystem(size: 12))
+              .frame(width: 110)
+              .focused($tagFieldFocused)
+              .onSubmit(commitTag)
+              .onChange(of: tagFieldFocused) { _, focused in
+                if !focused { commitTag(); addingTag = false }
               }
-              .buttonStyle(SerenityPillButtonStyle(selected: newEntryMood == mood))
-              .hoverCursor(.pointingHand)
-            }
+              .onChange(of: tagInputText) { _, value in
+                if value.contains(",") { commitTag() }
+              }
           }
-        }
-
-        tagsField
-
-        HStack {
-          Spacer()
-          Button("Save Entry") {
-            submitNewEntry()
-          }
-          .buttonStyle(SerenityPrimaryButtonStyle())
-          .disabled(saveDisabled)
-          .hoverCursor(.pointingHand)
         }
       }
+
+      HStack(alignment: .center, spacing: 10) {
+        SerenityFlowLayout(spacing: 6) {
+          Text("Mood")
+            .font(SerenityType.scaledSystem(size: 12))
+            .foregroundStyle(SerenityPalette.textSecondary)
+            .frame(height: 28)
+            .padding(.trailing, 4)
+          ForEach(JournalPreview.moods, id: \.self) { mood in
+            JournalMoodChip(mood: mood, selected: newEntryMood == mood) {
+              newEntryMood = newEntryMood == mood ? nil : mood
+            }
+          }
+          Button {
+            addingTag = true
+            tagFieldFocused = true
+          } label: {
+            Text("+ Tag")
+              .font(SerenityType.scaledSystem(size: 12))
+              .foregroundStyle(SerenityPalette.textSecondary)
+              .padding(.horizontal, 10)
+              .frame(height: 28)
+              .overlay(Capsule().strokeBorder(SerenityPalette.border, style: StrokeStyle(lineWidth: 1, dash: [3, 2])))
+              .contentShape(Capsule())
+          }
+          .buttonStyle(.plain)
+          .hoverCursor(.pointingHand)
+        }
+        Spacer(minLength: 0)
+        Button(action: submitNewEntry) {
+          HStack(spacing: 6) {
+            Text("Save")
+#if os(macOS)
+            Text("⌘↩").fontWeight(.regular).opacity(0.8)
+#endif
+          }
+        }
+        .buttonStyle(SerenityPrimaryButtonStyle())
+        .disabled(saveDisabled)
+        .hoverCursor(.pointingHand)
+        .keyboardShortcut(.return, modifiers: .command)
+      }
     }
-    .padding(16)
+    .padding(.horizontal, 16)
+    .padding(.vertical, 14)
     .serenityPanel(cornerRadius: 14)
-    .animation(.easeOut(duration: 0.16), value: isComposing)
   }
 
-  private var tagsField: some View {
-    SerenityTagInputField(tags: $newEntryTagList, inputText: $tagInputText)
+  private func commitTag() {
+    let trimmed = tagInputText.replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespacesAndNewlines)
+    tagInputText = ""
+    guard !trimmed.isEmpty, !newEntryTagList.contains(trimmed) else { return }
+    newEntryTagList.append(trimmed)
   }
 
   private func submitNewEntry() {
-    let title = newEntryTitle
+    guard !saveDisabled else { return }
     let content = newEntryContent
     let mood = newEntryMood
     let tags = tagsIncludingPendingInput(newEntryTagList, input: tagInputText)
 
     Task {
-      let saved = await appState.createJournalEntry(
-        title: title,
-        content: content,
-        mood: mood,
-        tags: tags
-      )
+      let saved = await appState.createJournalEntry(title: "", content: content, mood: mood, tags: tags)
       guard saved else { return }
-      newEntryTitle = ""
       newEntryContent = ""
       newEntryMood = nil
       newEntryTagList = []
       tagInputText = ""
+      addingTag = false
     }
   }
 
@@ -5594,124 +5658,148 @@ private struct JournalSectionView: View {
 
   // MARK: Entries
 
-  private var entriesSection: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      entriesHeader
-      Divider().overlay(SerenityPalette.thinBorder)
-      entriesContent
+  private var visibleEntries: [JournalEntryEntity] {
+    let calendar = Calendar.current
+    return JournalPreview.matching(appState.journalEntries, query: appState.journalSearchText).filter { entry in
+      (selectedDay.map { calendar.isDate(entry.date, inSameDayAs: $0) } ?? true)
+        && (selectedTag.map { tag in entry.tags.contains { $0.caseInsensitiveCompare(tag) == .orderedSame } } ?? true)
     }
   }
 
-  private var entriesHeader: some View {
-    HStack(spacing: 10) {
-      Text("Entries")
-        .font(SerenityType.bodyLarge.weight(.semibold))
-      Text(entryCountLabel)
-        .font(SerenityType.caption)
+  private var activeFilters: some View {
+    HStack(spacing: 8) {
+      Text("Showing")
+        .font(SerenityType.scaledSystem(size: 13))
         .foregroundStyle(SerenityPalette.textSecondary)
-      Spacer()
-      dateRangeChip
+      if let selectedDay {
+        filterChip(selectedDay.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))) { self.selectedDay = nil }
+      }
+      if let selectedTag {
+        filterChip("#\(selectedTag)") { self.selectedTag = nil }
+      }
+      Spacer(minLength: 0)
     }
-    .padding(.bottom, 10)
   }
 
-  private var entryCountLabel: String {
-    let count = appState.filteredJournalEntries.count
-    return "\(count) \(count == 1 ? "entry" : "entries")"
-  }
-
-  private var dateRangeChip: some View {
-    Button {
-      datePopoverOpen.toggle()
-    } label: {
+  private func filterChip(_ label: String, clear: @escaping () -> Void) -> some View {
+    Button(action: clear) {
       HStack(spacing: 6) {
-        Image(systemName: "calendar")
-          .font(SerenityType.scaledSystem(size: 11, weight: .medium))
-        Text("Date range")
-        Image(systemName: "chevron.down")
+        Text(label)
+        Image(systemName: "xmark")
           .font(SerenityType.scaledSystem(size: 9, weight: .semibold))
       }
+      .font(SerenityType.scaledSystem(size: 12, weight: .medium))
+      .foregroundStyle(SerenityPalette.textOnInteractiveSurface)
+      .padding(.horizontal, 10)
+      .frame(height: 26)
+      .background(SerenityPalette.activeItemBackground, in: Capsule())
     }
-    .buttonStyle(SerenityPillButtonStyle(selected: appState.journalDateRangeEnabled))
+    .buttonStyle(.plain)
     .hoverCursor(.pointingHand)
-    .popover(isPresented: $datePopoverOpen, arrowEdge: .top) {
-      SerenityDateRangePicker(
-        isEnabled: $appState.journalDateRangeEnabled,
-        startDate: $appState.journalRangeStartDate,
-        endDate: $appState.journalRangeEndDate,
-        onApply: {
-          Task { await appState.refreshCoreWorkflowData() }
-        },
-        onClose: {
-          datePopoverOpen = false
-        }
-      )
-    }
+    .accessibilityLabel("Clear filter \(label)")
   }
 
   @ViewBuilder
   private var entriesContent: some View {
-    if appState.filteredJournalEntries.isEmpty {
+    let entries = visibleEntries
+    if entries.isEmpty {
       VStack(spacing: 8) {
         Image(systemName: "book.closed")
           .font(SerenityType.scaledSystem(size: 32, weight: .regular))
           .foregroundStyle(SerenityPalette.textSecondary)
-        Text("No entries yet")
+        Text(appState.journalEntries.isEmpty ? "No entries yet" : "No entries match")
           .font(SerenityType.bodyLarge.weight(.semibold))
-        Text("Your reflections will appear here.")
+        Text(appState.journalEntries.isEmpty ? "Your reflections will appear here." : "Try another day, tag or search.")
           .font(SerenityType.body)
           .foregroundStyle(SerenityPalette.textSecondary)
       }
       .frame(maxWidth: .infinity)
       .padding(.vertical, 36)
     } else {
-      VStack(spacing: 8) {
-        ForEach(appState.filteredJournalEntries) { entry in
-          entryRow(entry)
+      ForEach(JournalPreview.groupedByDay(entries), id: \.day) { group in
+        VStack(alignment: .leading, spacing: 10) {
+          let heading = JournalPreview.dayHeading(group.day)
+          HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(heading.title)
+              .font(SerenityType.body.weight(.semibold))
+            Text(heading.date)
+              .font(SerenityType.scaledSystem(size: 13))
+              .foregroundStyle(SerenityPalette.textSecondary)
+          }
+          .padding(.horizontal, 2)
+          .accessibilityAddTraits(.isHeader)
+          ForEach(group.entries) { entry in
+            entryRow(entry)
+          }
         }
       }
-      .padding(.top, 12)
     }
   }
 
   private func entryRow(_ entry: JournalEntryEntity) -> some View {
-    HStack(alignment: .top, spacing: 12) {
-      if let mood = entry.mood {
-        ZStack {
-          RoundedRectangle(cornerRadius: 8, style: .continuous)
-            .fill(SerenityPalette.headerIconBackground)
-          Text(Self.emoji(for: mood))
-            .font(SerenityType.scaledSystem(size: 16))
+    let standupItems = JournalPreview.isStandup(entry) ? JournalPreview.standupItems(entry.content) : []
+    return HStack(alignment: .top, spacing: 14) {
+      VStack(alignment: .leading, spacing: 8) {
+        Text(entry.date.formatted(date: .omitted, time: .shortened))
+          .font(SerenityType.scaledSystem(size: 13).monospacedDigit())
+          .foregroundStyle(SerenityPalette.textSecondary)
+        if let mood = entry.mood {
+          JournalMoodLabel(mood: mood)
         }
-        .frame(width: 28, height: 28)
       }
+      .frame(width: 72, alignment: .leading)
+      .padding(.top, 2)
 
-      VStack(alignment: .leading, spacing: 6) {
-        HStack(spacing: 6) {
+      VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 8) {
+          if !standupItems.isEmpty {
+            Text("STAND-UP")
+              .font(SerenityType.scaledSystem(size: 11, weight: .semibold))
+              .tracking(0.4)
+              .foregroundStyle(SerenityPalette.accent)
+              .padding(.horizontal, 7)
+              .padding(.vertical, 3)
+              .background(SerenityPalette.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+          }
           Text(displayTitle(for: entry))
-            .font(SerenityType.bodyMedium)
+            .font(SerenityType.bodyLarge.weight(.semibold))
             .foregroundStyle(SerenityPalette.textPrimary)
+            .lineLimit(1)
           if entry.pinned {
             Image(systemName: "pin.fill")
               .font(SerenityType.scaledSystem(size: 11))
-              .foregroundStyle(.orange)
+              .foregroundStyle(SerenityPalette.attention)
+              .accessibilityLabel("Pinned")
           }
-          Spacer()
-          Text(entry.date, style: .date)
-            .font(SerenityType.caption)
-            .foregroundStyle(SerenityPalette.textSecondary)
+          Spacer(minLength: 0)
+          rowActions(entry)
         }
 
-        Text(entry.content)
-          .font(SerenityType.body)
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .lineLimit(2)
-          .frame(maxWidth: .infinity, alignment: .leading)
+        if !standupItems.isEmpty {
+          VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(standupItems.prefix(4).enumerated()), id: \.offset) { _, item in
+              JournalStandupItemRow(item: item)
+            }
+          }
+        } else if !entry.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+          Text(JournalPreview.inline(entry.content))
+            .font(SerenityType.bodyMedium.weight(.regular))
+            .foregroundStyle(SerenityPalette.textSecondary)
+            .lineLimit(2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
 
         if !entry.tags.isEmpty {
-          Text(entry.tags.joined(separator: " · "))
-            .font(SerenityType.caption)
-            .foregroundStyle(SerenityPalette.textSecondary)
+          SerenityFlowLayout(spacing: 6) {
+            ForEach(entry.tags, id: \.self) { tag in
+              Text("#\(tag)")
+                .font(SerenityType.scaledSystem(size: 12))
+                .foregroundStyle(SerenityPalette.textSecondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(SerenityPalette.panelBackgroundRaised, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+          }
         }
 
         let focused = appState.focusMinutes(onJournalEntry: entry.id)
@@ -5721,33 +5809,38 @@ private struct JournalSectionView: View {
             .foregroundStyle(SerenityPalette.textSecondary)
         }
       }
-
-      HStack(spacing: 4) {
-        rowAction(systemName: entry.pinned ? "pin.slash" : "pin") {
-          Task { await appState.toggleJournalPin(id: entry.id) }
-        }
-        rowAction(systemName: "pencil") {
-          editingEntry = entry
-        }
-        rowAction(systemName: "trash") {
-          Task { await appState.deleteJournalEntry(id: entry.id) }
-        }
-      }
-      .opacity(hoveredEntryId == entry.id ? 1 : 0)
-      .animation(.easeOut(duration: 0.12), value: hoveredEntryId)
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .padding(12)
-    .background(SerenityPalette.innerCardBackground, in: RoundedRectangle(cornerRadius: 10))
+    .padding(16)
+    .background(SerenityPalette.panelBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     .overlay(
-      RoundedRectangle(cornerRadius: 10, style: .continuous)
+      RoundedRectangle(cornerRadius: 14, style: .continuous)
         .stroke(SerenityPalette.thinBorder, lineWidth: 1)
     )
+    .contentShape(Rectangle())
+    .onTapGesture(count: 2) { editingEntry = entry }
     .onHover { isHovering in
       hoveredEntryId = isHovering ? entry.id : nil
     }
   }
 
-  private func rowAction(systemName: String, action: @escaping () -> Void) -> some View {
+  private func rowActions(_ entry: JournalEntryEntity) -> some View {
+    HStack(spacing: 2) {
+      rowAction(systemName: entry.pinned ? "pin.slash" : "pin", label: entry.pinned ? "Unpin" : "Pin") {
+        Task { await appState.toggleJournalPin(id: entry.id) }
+      }
+      rowAction(systemName: "pencil", label: "Edit") {
+        editingEntry = entry
+      }
+      rowAction(systemName: "trash", label: "Delete") {
+        Task { await appState.deleteJournalEntry(id: entry.id) }
+      }
+    }
+    .opacity(hoveredEntryId == entry.id ? 1 : 0)
+    .animation(.easeOut(duration: 0.12), value: hoveredEntryId)
+  }
+
+  private func rowAction(systemName: String, label: String, action: @escaping () -> Void) -> some View {
     Button(action: action) {
       Image(systemName: systemName)
         .font(SerenityType.scaledSystem(size: 12, weight: .medium))
@@ -5757,6 +5850,7 @@ private struct JournalSectionView: View {
     }
     .buttonStyle(.plain)
     .hoverCursor(.pointingHand)
+    .accessibilityLabel(label)
   }
 
   private func displayTitle(for entry: JournalEntryEntity) -> String {
@@ -5764,18 +5858,556 @@ private struct JournalSectionView: View {
     return "Untitled entry"
   }
 
-  private var journalMoods: [JournalMood] {
-    [.happy, .neutral, .sad, .excited, .stressed]
+  // MARK: Aside
+
+  private var aside: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      JournalMonthCalendar(
+        month: $shownMonth,
+        selectedDay: $selectedDay,
+        daysWithEntries: Set(appState.journalEntries.map { Calendar.current.startOfDay(for: $0.date) })
+      )
+      let tags = JournalPreview.tagCounts(appState.journalEntries)
+      if !tags.isEmpty {
+        VStack(alignment: .leading, spacing: 10) {
+          Text("Tags")
+            .font(SerenityType.body.weight(.semibold))
+          SerenityFlowLayout(spacing: 6) {
+            ForEach(tags, id: \.tag) { item in
+              let selected = selectedTag?.caseInsensitiveCompare(item.tag) == .orderedSame
+              Button {
+                selectedTag = selected ? nil : item.tag
+              } label: {
+                HStack(spacing: 4) {
+                  Text("#\(item.tag)")
+                    .foregroundStyle(selected ? SerenityPalette.textOnInteractiveSurface : SerenityPalette.textPrimary)
+                  Text("\(item.count)")
+                    .foregroundStyle(SerenityPalette.textSecondary)
+                }
+                .font(SerenityType.scaledSystem(size: 12))
+                .padding(.horizontal, 10)
+                .frame(height: 28)
+                .background(selected ? SerenityPalette.activeItemBackground : SerenityPalette.panelBackgroundRaised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(selected ? SerenityPalette.accent.opacity(0.5) : SerenityPalette.thinBorder, lineWidth: 1))
+                .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+              .hoverCursor(.pointingHand)
+              .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+          }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .serenityPanel(cornerRadius: 14)
+      }
+    }
+  }
+}
+
+/// Children share one row in equal columns, dropping to fewer columns only when each would be under `minimumWidth`.
+private struct EqualColumns: Layout {
+  var minimumWidth: CGFloat
+  var spacing: CGFloat
+
+  private func columns(_ width: CGFloat, count: Int) -> Int {
+    guard count > 0 else { return 1 }
+    return max(1, min(count, Int((width + spacing) / (minimumWidth + spacing))))
   }
 
-  private static func emoji(for mood: JournalMood) -> String {
-    switch mood {
-    case .happy: return "😊"
-    case .neutral: return "😐"
-    case .sad: return "😢"
-    case .excited: return "✨"
-    case .stressed: return "😣"
+  private func rows(width: CGFloat, subviews: Subviews) -> (columns: Int, columnWidth: CGFloat, heights: [CGFloat]) {
+    let cols = columns(width, count: subviews.count)
+    let columnWidth = (width - spacing * CGFloat(cols - 1)) / CGFloat(cols)
+    let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: columnWidth, height: nil)).height }
+    let heights = stride(from: 0, to: sizes.count, by: cols).map { sizes[$0..<min($0 + cols, sizes.count)].max() ?? 0 }
+    return (cols, columnWidth, heights)
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let width = proposal.width ?? (minimumWidth + spacing) * CGFloat(subviews.count) - spacing
+    let layout = rows(width: width, subviews: subviews)
+    return CGSize(width: width, height: layout.heights.reduce(0, +) + spacing * CGFloat(max(layout.heights.count - 1, 0)))
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    let layout = rows(width: bounds.width, subviews: subviews)
+    var y = bounds.minY
+    for (row, height) in layout.heights.enumerated() {
+      for column in 0..<layout.columns {
+        let index = row * layout.columns + column
+        guard index < subviews.count else { break }
+        let x = bounds.minX + CGFloat(column) * (layout.columnWidth + spacing)
+        subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(width: layout.columnWidth, height: height))
+      }
+      y += height + spacing
     }
+  }
+}
+
+private struct VoiceModelCard: View {
+  let title: String
+  let detail: String
+  let modelID: String
+  let price: String
+  let selected: Bool
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      VStack(alignment: .leading, spacing: 6) {
+        HStack {
+          Text(title)
+            .font(SerenityType.body.weight(.semibold))
+            .foregroundStyle(SerenityPalette.textPrimary)
+          Spacer(minLength: 8)
+          Circle()
+            .strokeBorder(selected ? SerenityPalette.accent : SerenityPalette.border, lineWidth: selected ? 5 : 1.5)
+            .frame(width: 16, height: 16)
+        }
+        Text(detail)
+          .font(SerenityType.scaledSystem(size: 13))
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .multilineTextAlignment(.leading)
+          .lineLimit(2, reservesSpace: true)
+        HStack {
+          Text(modelID)
+            .font(.system(size: SerenityType.scaledSize(12), design: .monospaced))
+            .foregroundStyle(SerenityPalette.textSecondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+          Spacer(minLength: 8)
+          Text(price)
+            .font(SerenityType.scaledSystem(size: 12))
+            .foregroundStyle(SerenityPalette.textPrimary)
+        }
+        .padding(.top, 4)
+      }
+      .padding(14)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .background(
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+          .fill(selected ? SerenityPalette.activeItemBackground.opacity(0.4) : SerenityPalette.panelBackgroundRaised)
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+          .stroke(selected ? SerenityPalette.accent.opacity(0.6) : SerenityPalette.thinBorder, lineWidth: 1)
+      )
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .hoverCursor(.pointingHand)
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+  }
+}
+
+/// Vocabulary as removable chips; still stored as one comma-separated string.
+private struct VoiceVocabularyField: View {
+  @Binding var vocabulary: String
+  @State private var input = ""
+
+  static func words(_ vocabulary: String) -> [String] {
+    vocabulary.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+  }
+
+  var body: some View {
+    let words = Self.words(vocabulary)
+    SerenityFlowLayout(spacing: 6) {
+      ForEach(words, id: \.self) { word in
+        HStack(spacing: 4) {
+          Text(word)
+            .font(SerenityType.scaledSystem(size: 13))
+            .foregroundStyle(SerenityPalette.textPrimary)
+          Button {
+            vocabulary = words.filter { $0 != word }.joined(separator: ", ")
+          } label: {
+            Image(systemName: "xmark")
+              .font(SerenityType.scaledSystem(size: 9, weight: .semibold))
+              .foregroundStyle(SerenityPalette.textSecondary)
+              .frame(width: 22, height: 22)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .hoverCursor(.pointingHand)
+          .accessibilityLabel("Remove \(word)")
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 4)
+        .frame(height: 30)
+        .background(SerenityPalette.headerIconBackground, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+      }
+      TextField(words.isEmpty ? "Add a name or term, then Return" : "Add another", text: $input)
+        .textFieldStyle(.plain)
+        .font(SerenityType.scaledSystem(size: 14))
+        .frame(minWidth: 200, minHeight: 30)
+        .padding(.horizontal, 6)
+        .onSubmit(add)
+        .onChange(of: input) { _, value in
+          if value.contains(",") { add() }
+        }
+    }
+    .padding(.horizontal, 8)
+    .padding(.vertical, 7)
+    .frame(maxWidth: .infinity, minHeight: 46, alignment: .leading)
+    .background(SerenityPalette.inputBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(SerenityPalette.border, lineWidth: 1))
+  }
+
+  private func add() {
+    let current = Self.words(vocabulary)
+    let new = Self.words(input).filter { word in !current.contains { $0.caseInsensitiveCompare(word) == .orderedSame } }
+    input = ""
+    guard !new.isEmpty else { return }
+    vocabulary = (current + new).joined(separator: ", ")
+  }
+}
+
+/// The journal page's title-row extras: entry counts and the search field.
+struct JournalHeaderSummary: View {
+  @EnvironmentObject private var appState: AppState
+
+  var body: some View {
+    let thisMonth = appState.journalEntries.filter { Calendar.current.isDate($0.date, equalTo: Date(), toGranularity: .month) }.count
+    let total = appState.journalEntries.count
+    Text("\(total) \(total == 1 ? "entry" : "entries") · \(thisMonth) this month")
+      .font(SerenityType.scaledSystem(size: 13))
+      .foregroundStyle(SerenityPalette.textSecondary)
+  }
+}
+
+struct JournalSearchField: View {
+  @EnvironmentObject private var appState: AppState
+
+  var body: some View {
+    HStack(spacing: 8) {
+      Image(systemName: "magnifyingglass")
+        .font(SerenityType.scaledSystem(size: 13, weight: .medium))
+        .foregroundStyle(SerenityPalette.textSecondary)
+      TextField("Search entries", text: $appState.journalSearchText)
+        .textFieldStyle(.plain)
+        .font(SerenityType.scaledSystem(size: 14))
+      if !appState.journalSearchText.isEmpty {
+        Button {
+          appState.journalSearchText = ""
+        } label: {
+          Image(systemName: "xmark.circle.fill")
+            .foregroundStyle(SerenityPalette.textSecondary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Clear search")
+      }
+    }
+    .padding(.horizontal, 12)
+    .frame(width: 280, height: 38)
+    .background(SerenityPalette.inputBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(SerenityPalette.thinBorder, lineWidth: 1))
+  }
+}
+
+private struct JournalMoodChip: View {
+  let mood: JournalMood
+  let selected: Bool
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 6) {
+        Circle().fill(JournalPreview.color(for: mood)).frame(width: 8, height: 8)
+        Text(JournalPreview.title(for: mood))
+      }
+      .font(SerenityType.scaledSystem(size: 12, weight: selected ? .semibold : .regular))
+      .foregroundStyle(selected ? SerenityPalette.textOnInteractiveSurface : SerenityPalette.textPrimary)
+      .padding(.horizontal, 10)
+      .frame(height: 28)
+      .background(Capsule().fill(selected ? SerenityPalette.activeItemBackground : Color.clear))
+      .overlay(Capsule().strokeBorder(selected ? SerenityPalette.accent.opacity(0.5) : SerenityPalette.thinBorder, lineWidth: 1))
+      .contentShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .hoverCursor(.pointingHand)
+    .accessibilityLabel("Mood: \(JournalPreview.title(for: mood))")
+    .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+}
+
+private struct JournalMoodLabel: View {
+  let mood: JournalMood
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Circle().fill(JournalPreview.color(for: mood)).frame(width: 8, height: 8)
+      Text(JournalPreview.title(for: mood))
+    }
+    .font(SerenityType.scaledSystem(size: 12))
+    .foregroundStyle(SerenityPalette.textSecondary)
+    .accessibilityElement(children: .combine)
+  }
+}
+
+private struct JournalTagChip: View {
+  let tag: String
+  let remove: () -> Void
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Text("#\(tag)")
+        .font(SerenityType.scaledSystem(size: 12))
+        .foregroundStyle(SerenityPalette.textPrimary)
+      Button(action: remove) {
+        Image(systemName: "xmark")
+          .font(SerenityType.scaledSystem(size: 9, weight: .semibold))
+          .foregroundStyle(SerenityPalette.textSecondary)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("Remove \(tag)")
+    }
+    .padding(.horizontal, 8)
+    .frame(height: 24)
+    .background(SerenityPalette.panelBackgroundRaised, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+  }
+}
+
+private struct JournalStandupItemRow: View {
+  let item: JournalPreview.StandupItem
+
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 10) {
+      if let label = item.label {
+        Text(label)
+          .font(SerenityType.scaledSystem(size: 11, weight: .bold))
+          .foregroundStyle(badgeColor)
+          .padding(.horizontal, 6)
+          .frame(minHeight: 20)
+          .background(badgeColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+      }
+      (Text(item.title).fontWeight(.semibold).foregroundColor(SerenityPalette.textPrimary)
+        + Text(item.text.isEmpty ? "" : " — ").foregroundColor(SerenityPalette.textSecondary)
+        + Text(JournalPreview.inline(item.text)).foregroundColor(SerenityPalette.textSecondary))
+        .font(SerenityType.bodyMedium.weight(.regular))
+        .lineLimit(2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+
+  private var badgeColor: Color {
+    switch item.label?.uppercased() {
+    case "P0": return Color.red.opacity(0.9)
+    case "P1", "P2", "P3": return SerenityPalette.attention
+    default: return SerenityPalette.textSecondary
+    }
+  }
+}
+
+/// Month grid: dots mark days with entries; choosing a day filters the list to it.
+private struct JournalMonthCalendar: View {
+  @Binding var month: Date
+  @Binding var selectedDay: Date?
+  let daysWithEntries: Set<Date>
+
+  private let calendar = Calendar.current
+  private static let mondayFirst = [2, 3, 4, 5, 6, 7, 1]
+
+  var body: some View {
+    let columns = Array(repeating: GridItem(.flexible(minimum: 24), spacing: 2), count: 7)
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Text(month.formatted(.dateTime.month(.wide).year()))
+          .font(SerenityType.body.weight(.semibold))
+        Spacer()
+        stepButton("chevron.left", label: "Previous month", by: -1)
+        stepButton("chevron.right", label: "Next month", by: 1)
+      }
+      LazyVGrid(columns: columns, spacing: 2) {
+        ForEach(Self.mondayFirst, id: \.self) { weekday in
+          Text(calendar.veryShortStandaloneWeekdaySymbols[weekday - 1])
+            .font(SerenityType.scaledSystem(size: 11))
+            .foregroundStyle(SerenityPalette.textSecondary)
+            .padding(.bottom, 4)
+        }
+        ForEach(Array(cells.enumerated()), id: \.offset) { _, day in
+          if let day {
+            dayCell(day)
+          } else {
+            Color.clear.frame(height: 36)
+          }
+        }
+      }
+      Text("Click a day to see only its entries.")
+        .font(SerenityType.scaledSystem(size: 12))
+        .foregroundStyle(SerenityPalette.textSecondary)
+    }
+    .padding(16)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .serenityPanel(cornerRadius: 14)
+  }
+
+  private var cells: [Date?] {
+    guard let range = calendar.range(of: .day, in: .month, for: month) else { return [] }
+    let leading = (calendar.component(.weekday, from: month) + 5) % 7
+    let days = range.compactMap { calendar.date(byAdding: .day, value: $0 - 1, to: month) }
+    return Array(repeating: nil, count: leading) + days.map { Optional($0) }
+  }
+
+  private func dayCell(_ day: Date) -> some View {
+    let isToday = calendar.isDateInToday(day)
+    let has = daysWithEntries.contains(day)
+    let selected = selectedDay.map { calendar.isDate($0, inSameDayAs: day) } ?? false
+    let number = calendar.component(.day, from: day)
+    return Button {
+      selectedDay = selected ? nil : day
+    } label: {
+      VStack(spacing: 2) {
+        Text("\(number)")
+          .font(SerenityType.scaledSystem(size: 13, weight: isToday || selected ? .semibold : .regular))
+        Circle()
+          .fill(has ? (isToday ? SerenityPalette.primaryActionForeground : SerenityPalette.accent) : Color.clear)
+          .frame(width: 4, height: 4)
+      }
+      .foregroundStyle(
+        isToday ? SerenityPalette.primaryActionForeground
+          : selected ? SerenityPalette.textOnInteractiveSurface
+          : has ? SerenityPalette.textPrimary : SerenityPalette.textSecondary
+      )
+      .frame(maxWidth: .infinity, minHeight: 36)
+      .background(
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+          .fill(isToday ? SerenityPalette.primaryActionBackground : selected ? SerenityPalette.activeItemBackground : Color.clear)
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: 8, style: .continuous)
+          .stroke(selected ? SerenityPalette.accent : Color.clear, lineWidth: 1.5)
+      )
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .hoverCursor(.pointingHand)
+    .accessibilityLabel(day.formatted(date: .complete, time: .omitted) + (has ? ", has entries" : ""))
+    .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+
+  private func stepButton(_ symbol: String, label: String, by months: Int) -> some View {
+    Button {
+      month = calendar.date(byAdding: .month, value: months, to: month) ?? month
+    } label: {
+      Image(systemName: symbol)
+        .font(SerenityType.scaledSystem(size: 11, weight: .semibold))
+        .foregroundStyle(SerenityPalette.textPrimary)
+        .frame(width: 28, height: 28)
+        .background(SerenityPalette.panelBackgroundRaised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .hoverCursor(.pointingHand)
+    .accessibilityLabel(label)
+  }
+}
+
+/// How journal entries read in lists: Markdown rendered inline, stand-ups split into their items.
+enum JournalPreview {
+  struct StandupItem: Equatable {
+    var label: String?
+    var title: String
+    var text: String
+  }
+
+  static let moods: [JournalMood] = [.happy, .excited, .neutral, .stressed, .sad]
+
+  static func title(for mood: JournalMood) -> String {
+    mood.rawValue.capitalized
+  }
+
+  static func color(for mood: JournalMood) -> Color {
+    switch mood {
+    case .happy: return SerenityPalette.routineAccent
+    case .neutral: return SerenityPalette.textSecondary
+    case .sad: return SerenityPalette.accent
+    case .excited: return SerenityPalette.attention
+    case .stressed: return Color.red.opacity(0.8)
+    }
+  }
+
+  /// Block Markdown (headings, list and quote markers) flattened to one run of text, inline styles kept.
+  static func inline(_ content: String) -> AttributedString {
+    let flattened = flatten(plainLines(content))
+    let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+    return (try? AttributedString(markdown: flattened, options: options)) ?? AttributedString(flattened)
+  }
+
+  /// Lines run together; one without closing punctuation gets a dot so a heading doesn't merge into its paragraph.
+  static func flatten(_ lines: [String]) -> String {
+    lines.enumerated().reduce(into: "") { result, pair in
+      guard pair.offset > 0 else { result = pair.element; return }
+      let ends = result.last.map { ".!?:;,…".contains($0) } ?? true
+      result += (ends ? " " : " · ") + pair.element
+    }
+  }
+
+  static func plainLines(_ content: String) -> [String] {
+    content.components(separatedBy: .newlines).compactMap { raw in
+      var line = raw.trimmingCharacters(in: .whitespaces)
+      for pattern in [#"^#{1,6}\s+"#, #"^>\s?"#, #"^[-*+]\s+\[[ xX]\]\s+"#, #"^[-*+]\s+"#, #"^\d+[.)]\s+"#] {
+        if let range = line.range(of: pattern, options: .regularExpression) {
+          line.removeSubrange(range)
+        }
+      }
+      return line.isEmpty || line.range(of: #"^([-*_]\s*){3,}$"#, options: .regularExpression) != nil ? nil : line
+    }
+  }
+
+  static func isStandup(_ entry: JournalEntryEntity) -> Bool {
+    entry.tags.contains { $0.caseInsensitiveCompare("standup") == .orderedSame }
+  }
+
+  /// Paragraphs that open with a bold line such as `**P0 · Fix tagging**`; empty when the text has none.
+  static func standupItems(_ content: String) -> [StandupItem] {
+    let blocks = content.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n\n")
+    let items: [StandupItem] = blocks.compactMap { block in
+      let lines = block.split(separator: "\n", omittingEmptySubsequences: true).map { String($0).trimmingCharacters(in: .whitespaces) }
+      guard let first = lines.first, first.hasPrefix("**"), first.hasSuffix("**"), first.count > 4 else { return nil }
+      let heading = String(first.dropFirst(2).dropLast(2)).trimmingCharacters(in: .whitespaces)
+      let parts = heading.components(separatedBy: " · ")
+      let label = parts.count > 1 ? parts[0] : nil
+      let title = parts.count > 1 ? parts.dropFirst().joined(separator: " · ") : heading
+      return StandupItem(label: label, title: title, text: flatten(plainLines(lines.dropFirst().joined(separator: "\n"))))
+    }
+    return items
+  }
+
+  static func matching(_ entries: [JournalEntryEntity], query: String) -> [JournalEntryEntity] {
+    let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !needle.isEmpty else { return entries }
+    return entries.filter { entry in
+      (entry.title ?? "").localizedCaseInsensitiveContains(needle)
+        || entry.content.localizedCaseInsensitiveContains(needle)
+        || entry.tags.contains { $0.localizedCaseInsensitiveContains(needle) }
+    }
+  }
+
+  static func groupedByDay(_ entries: [JournalEntryEntity], calendar: Calendar = .current) -> [(day: Date, entries: [JournalEntryEntity])] {
+    Dictionary(grouping: entries) { calendar.startOfDay(for: $0.date) }
+      .map { (day: $0.key, entries: $0.value.sorted { $0.date > $1.date }) }
+      .sorted { $0.day > $1.day }
+  }
+
+  /// "Today" / "Yesterday" / a weekday this week, else the weekday, with the date beside it.
+  static func dayHeading(_ day: Date, now: Date = Date(), calendar: Calendar = .current) -> (title: String, date: String) {
+    let full = day.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    let short = day.formatted(.dateTime.day().month(.wide))
+    if calendar.isDate(day, inSameDayAs: now) { return ("Today", full) }
+    if let yesterday = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(day, inSameDayAs: yesterday) {
+      return ("Yesterday", full)
+    }
+    let sameYear = calendar.isDate(day, equalTo: now, toGranularity: .year)
+    return (day.formatted(.dateTime.weekday(.wide)), sameYear ? short : day.formatted(.dateTime.day().month(.wide).year()))
+  }
+
+  static func tagCounts(_ entries: [JournalEntryEntity]) -> [(tag: String, count: Int)] {
+    var counts: [String: (tag: String, count: Int)] = [:]
+    for tag in entries.flatMap(\.tags) {
+      let key = tag.lowercased()
+      counts[key] = (counts[key]?.tag ?? tag, (counts[key]?.count ?? 0) + 1)
+    }
+    return counts.values.sorted { $0.count != $1.count ? $0.count > $1.count : $0.tag < $1.tag }
   }
 }
 
@@ -9423,9 +10055,18 @@ private struct SettingsSectionView: View {
   private let postgresSSLModes = ["disable", "prefer", "require", "verify-ca", "verify-full"]
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 18) {
-      settingsTabBar
-      Divider().overlay(SerenityPalette.thinBorder)
+    VStack(alignment: .leading, spacing: compactLayout ? 14 : 18) {
+      if compactLayout {
+        // The icon-over-label strip cost a phone ~70pt; three tabs fit a segmented control.
+        Picker("Settings section", selection: $selectedTab) {
+          ForEach(SettingsTab.allCases) { tab in
+            Text(tab.title).tag(tab)
+          }
+        }
+        .pickerStyle(.segmented)
+      } else {
+        settingsTabBar
+      }
       selectedPanel
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
@@ -9448,53 +10089,37 @@ private struct SettingsSectionView: View {
 
   private var settingsTabBar: some View {
     ScrollView(.horizontal, showsIndicators: false) {
-      HStack(spacing: 6) {
+      HStack(spacing: 4) {
         ForEach(SettingsTab.allCases) { tab in
+          let selected = selectedTab == tab
           Button {
             selectedTab = tab
           } label: {
-            VStack(spacing: 4) {
-              ZStack(alignment: .topTrailing) {
-                Image(systemName: tab.systemImage)
-                  .font(SerenityType.scaledSystem(size: 16, weight: .semibold))
-                  .frame(width: 28, height: 28)
-                if let dotColor = warningDot(for: tab) {
-                  Circle()
-                    .fill(dotColor)
-                    .frame(width: 7, height: 7)
-                    .overlay(Circle().stroke(SerenityPalette.panelBackground, lineWidth: 1))
-                    .offset(x: 3, y: -2)
-                }
-              }
+            HStack(spacing: 6) {
               Text(tab.title)
-                .font(SerenityType.caption)
+              if let dotColor = warningDot(for: tab) {
+                Circle()
+                  .fill(dotColor)
+                  .frame(width: 6, height: 6)
+                  .accessibilityLabel("Needs attention")
+              }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .frame(minWidth: 78)
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .background(
-              selectedTab == tab
-                ? SerenityPalette.accent.opacity(0.18)
-                : Color.clear,
-              in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-            )
-            .overlay(
-              RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(
-                  selectedTab == tab ? SerenityPalette.accent.opacity(0.35) : Color.clear,
-                  lineWidth: 1
-                )
-            )
-            .foregroundStyle(
-              selectedTab == tab ? SerenityPalette.accent : SerenityPalette.textSecondary
-            )
+            .font(SerenityType.scaledSystem(size: 13, weight: selected ? .semibold : .medium))
+            .foregroundStyle(selected ? SerenityPalette.textOnInteractiveSurface : SerenityPalette.textSecondary)
+            .padding(.horizontal, 14)
+            .frame(height: 34)
+            .background(selected ? SerenityPalette.activeItemBackground : Color.clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
           }
           .buttonStyle(.plain)
           .hoverCursor(.pointingHand)
+          .accessibilityAddTraits(selected ? .isSelected : [])
         }
       }
-      .padding(.horizontal, 2)
+      .padding(4)
+      .background(SerenityPalette.panelBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(SerenityPalette.thinBorder, lineWidth: 1))
+      .padding(1)
     }
   }
 
@@ -9515,10 +10140,15 @@ private struct SettingsSectionView: View {
     case .appearance:
       appearancePanel
     case .aiProvider:
-      VStack(alignment: .leading, spacing: 18) {
-        aiProviderPanel
-        voiceTranscriptionPanel
-        weeklyReviewPanel
+      ScrollViewReader { proxy in
+        VStack(alignment: .leading, spacing: 18) {
+          aiProviderPanel
+          voiceTranscriptionPanel {
+            newCredentialProvider = .openai
+            withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(Self.addKeyAnchor, anchor: .top) }
+          }
+          weeklyReviewPanel
+        }
       }
     case .costCenter:
       CostCenterSectionView()
@@ -9543,27 +10173,7 @@ private struct SettingsSectionView: View {
 
   #if os(macOS)
   private var claudePanel: some View {
-    let subtitle: String
-    let tint: Color
-    switch claudeBridge.status {
-    case .off:
-      subtitle = "Not connected"
-      tint = SerenityPalette.textSecondary
-    case .listening:
-      subtitle = "Ready for Claude on this Mac"
-      tint = .green
-    case .failed:
-      subtitle = "Couldn't start"
-      tint = .orange
-    }
-    return settingsPanel(title: "Claude", subtitle: subtitle, systemImage: "sparkles", tint: tint) {
-      VStack(alignment: .leading, spacing: 18) {
-        if case let .failed(message) = claudeBridge.status {
-          statusBanner(message, systemImage: "exclamationmark.triangle.fill", tint: .orange)
-        }
-        ClaudeBridgeSettingsContent(settings: claudeBridge.settings, socketPath: claudeBridge.socketPath)
-      }
-    }
+    ClaudeBridgeSettingsContent(settings: claudeBridge.settings, status: claudeBridge.status, socketPath: claudeBridge.socketPath)
   }
   #endif
 
@@ -9660,36 +10270,150 @@ private struct SettingsSectionView: View {
     }
   }
 
-  private var voiceTranscriptionPanel: some View {
+  private static let addKeyAnchor = "settings.addKey"
+
+  #if os(macOS)
+  private static let thisDevice = "this Mac"
+  #else
+  private static let thisDevice = "this iPhone"
+  #endif
+
+  private func voiceTranscriptionPanel(addKey: @escaping () -> Void) -> some View {
     let hasOpenAIKey = appState.aiCredentials.contains { $0.provider == .openai && $0.enabled }
+    let model = VoiceTranscriptionModel(rawValue: voiceModel) ?? .gpt4oTranscribe
     return settingsPanel(
       title: "Voice transcription",
-      subtitle: hasOpenAIKey ? "Uses your OpenAI key" : "Needs an OpenAI key",
+      subtitle: "How Serenity turns what you say into text",
       systemImage: "mic",
-      tint: hasOpenAIKey ? SerenityPalette.accent : .orange
+      tint: SerenityPalette.accent
     ) {
-      VStack(alignment: .leading, spacing: 16) {
-        settingsField("Model", help: VoiceTranscriptionModel(rawValue: voiceModel)?.detail) {
-          Picker("Model", selection: $voiceModel) {
-            ForEach(VoiceTranscriptionModel.allCases) { model in
-              Text(model.rawValue).tag(model.rawValue)
+      VStack(alignment: .leading, spacing: 24) {
+        voiceStatusBanner(hasOpenAIKey: hasOpenAIKey, model: model, addKey: addKey)
+
+        VStack(alignment: .leading, spacing: 10) {
+          HStack(alignment: .firstTextBaseline) {
+            Text("OpenAI model")
+              .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
+              .foregroundStyle(SerenityPalette.textSecondary)
+            Spacer(minLength: 12)
+            if !hasOpenAIKey {
+              Text("Used once a key is added")
+                .font(SerenityType.scaledSystem(size: 12))
+                .foregroundStyle(SerenityPalette.textSecondary)
             }
           }
-          .labelsHidden()
-          .pickerStyle(.segmented)
-          .frame(maxWidth: 460)
+          EqualColumns(minimumWidth: 200, spacing: 10) {
+            ForEach(VoiceTranscriptionModel.allCases) { option in
+              VoiceModelCard(
+                title: Self.voiceModelTitle(option),
+                detail: Self.voiceModelDetail(option),
+                modelID: option.rawValue,
+                price: String(format: "$%.3f / min", option.usdPerMinute),
+                selected: model == option
+              ) { voiceModel = option.rawValue }
+            }
+          }
         }
-        settingsField("Words it should know", help: "Names and jargon, separated by commas, so they come back spelled right.") {
-          TextField("Serenity, ActionHub, CloudKit", text: $voiceVocabulary)
-            .textFieldStyle(.plain)
-            .serenityInputField()
-            .frame(maxWidth: 460)
+
+        VStack(alignment: .leading, spacing: 10) {
+          Text("Words it should know")
+            .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
+            .foregroundStyle(SerenityPalette.textSecondary)
+          VoiceVocabularyField(vocabulary: $voiceVocabulary)
+          Text("Names and jargon, so they come back spelled right.")
+            .font(SerenityType.scaledSystem(size: 12))
+            .foregroundStyle(SerenityPalette.textSecondary)
         }
-        Text("Recordings are sent to OpenAI to be transcribed and deleted from this device straight after. With no OpenAI key, or when OpenAI can't be reached, Apple's dictation transcribes on this device instead. Splitting the transcript into items uses your active AI provider.")
-          .font(SerenityType.caption)
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .fixedSize(horizontal: false, vertical: true)
+
+        VStack(alignment: .leading, spacing: 12) {
+          Divider().overlay(SerenityPalette.thinBorder)
+            .padding(.bottom, 8)
+          Text("Where your voice goes")
+            .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
+            .foregroundStyle(SerenityPalette.textSecondary)
+          EqualColumns(minimumWidth: 220, spacing: 12) {
+            privacyLine("lock.shield", "Recordings go to OpenAI and are deleted from \(Self.thisDevice) straight after.")
+            privacyLine("waveform", "No key, or OpenAI can't be reached: Apple's dictation works on \(Self.thisDevice) instead.")
+            privacyLine("sparkles", "Sorting a transcript into tasks and notes uses your active AI provider.")
+          }
+        }
       }
+    }
+  }
+
+  private func voiceStatusBanner(hasOpenAIKey: Bool, model: VoiceTranscriptionModel, addKey: @escaping () -> Void) -> some View {
+    let tint = hasOpenAIKey ? SerenityPalette.routineAccent : SerenityPalette.attention
+    let title = hasOpenAIKey ? "Using OpenAI · \(Self.voiceModelTitle(model))" : "Using Apple dictation on \(Self.thisDevice)"
+    let detail = hasOpenAIKey
+      ? "Transcripts come from \(model.rawValue) with your OpenAI key."
+      : "Add an OpenAI key for more accurate transcripts that spell your words right."
+    let text = VStack(alignment: .leading, spacing: 3) {
+      Text(title)
+        .font(SerenityType.bodyMedium.weight(.semibold))
+        .foregroundStyle(SerenityPalette.textPrimary)
+      Text(detail)
+        .font(SerenityType.scaledSystem(size: 13))
+        .foregroundStyle(SerenityPalette.textSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    let icon = Image(systemName: hasOpenAIKey ? "checkmark.circle.fill" : "exclamationmark.circle")
+      .font(SerenityType.scaledSystem(size: 16, weight: .semibold))
+      .foregroundStyle(tint)
+    return ViewThatFits(in: .horizontal) {
+      HStack(alignment: .center, spacing: 12) {
+        icon
+        text
+        Spacer(minLength: 14)
+        if !hasOpenAIKey {
+          Button("Add OpenAI key", action: addKey)
+            .buttonStyle(SerenityPrimaryButtonStyle())
+            .hoverCursor(.pointingHand)
+            .fixedSize()
+        }
+      }
+      VStack(alignment: .leading, spacing: 12) {
+        HStack(alignment: .top, spacing: 12) { icon; text }
+        if !hasOpenAIKey {
+          Button("Add OpenAI key", action: addKey)
+            .buttonStyle(SerenityPrimaryButtonStyle())
+            .hoverCursor(.pointingHand)
+        }
+      }
+    }
+    .padding(.horizontal, 16)
+    .padding(.vertical, 14)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(tint.opacity(0.28), lineWidth: 1))
+  }
+
+  private func privacyLine(_ systemImage: String, _ text: String) -> some View {
+    HStack(alignment: .top, spacing: 10) {
+      Image(systemName: systemImage)
+        .font(SerenityType.scaledSystem(size: 14))
+        .foregroundStyle(SerenityPalette.textSecondary)
+        .frame(width: 18)
+      Text(text)
+        .font(SerenityType.scaledSystem(size: 13))
+        .foregroundStyle(SerenityPalette.textPrimary.opacity(0.85))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private static func voiceModelTitle(_ model: VoiceTranscriptionModel) -> String {
+    switch model {
+    case .gpt4oTranscribe: return "Most accurate"
+    case .gpt4oMiniTranscribe: return "Faster and cheaper"
+    case .whisper: return "Whisper"
+    }
+  }
+
+  private static func voiceModelDetail(_ model: VoiceTranscriptionModel) -> String {
+    switch model {
+    case .gpt4oTranscribe: return "Best for long dictation and names."
+    case .gpt4oMiniTranscribe: return "Good for short captures."
+    case .whisper: return "The original model."
     }
   }
 
@@ -9737,6 +10461,7 @@ private struct SettingsSectionView: View {
         }
 
         addCredentialSection
+          .id(Self.addKeyAnchor)
       }
     }
   }
@@ -14930,44 +15655,51 @@ struct RoutineEditorSheet: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      Text(routine == nil ? "New routine" : "Edit routine")
-        .font(SerenityType.sectionTitle)
+#if os(iOS)
+    ScrollView { content }
+#else
+    content
+#endif
+  }
+
+  private var content: some View {
+    VStack(alignment: .leading, spacing: 22) {
+      header
 
       field("Name") {
-        TextField("Morning pages", text: $title)
+        TextField("Read, stretch, gym…", text: $title)
           .textFieldStyle(.plain)
+          .font(SerenityType.bodyLarge)
           .serenityInputField()
       }
 
       field("How often") {
         VStack(alignment: .leading, spacing: 10) {
-          Picker("How often", selection: $frequency) {
-            Text("Every day").tag(Frequency.daily)
-            Text("Times a week").tag(Frequency.timesPerWeek)
-            Text("Set days").tag(Frequency.weekdays)
-          }
-          .labelsHidden()
-          .pickerStyle(.segmented)
-
+          RoutineSegmentedControl(
+            options: [(Frequency.daily, "Every day"), (.timesPerWeek, "Times a week"), (.weekdays, "Set days")],
+            selection: $frequency
+          )
           switch frequency {
           case .daily:
             EmptyView()
           case .timesPerWeek:
-            Stepper("\(timesPerWeek) times a week", value: $timesPerWeek, in: 1...6)
-              .font(SerenityType.body)
+            choiceRow(timesPerWeek == 1 ? "Once a week" : "\(timesPerWeek) times a week") {
+              ForEach(1...7, id: \.self) { count in
+                RoutineDayCircle(label: "\(count)", selected: timesPerWeek == count) { timesPerWeek = count }
+                  .accessibilityLabel(count == 1 ? "Once a week" : "\(count) times a week")
+              }
+            }
           case .weekdays:
-            HStack(spacing: 6) {
-              ForEach(RoutineSchedule.orderedWeekdays(), id: \.self) { weekday in
-                Button(RoutineSchedule.shortWeekdaySymbol(weekday)) {
+            choiceRow(weekdays.isEmpty ? "Pick days" : (weekdays.count == 1 ? "1 day" : "\(weekdays.count) days")) {
+              ForEach(Self.mondayFirst, id: \.self) { weekday in
+                RoutineDayCircle(label: Self.dayInitial(weekday), selected: weekdays.contains(weekday)) {
                   if weekdays.contains(weekday) {
                     weekdays.remove(weekday)
                   } else {
                     weekdays.insert(weekday)
                   }
                 }
-                .buttonStyle(SerenityPillButtonStyle(selected: weekdays.contains(weekday)))
-                .hoverCursor(.pointingHand)
+                .accessibilityLabel(Calendar.current.standaloneWeekdaySymbols[weekday - 1])
               }
             }
           }
@@ -14975,43 +15707,302 @@ struct RoutineEditorSheet: View {
       }
 
       field("Time of day") {
-        Picker("Time of day", selection: $timeOfDay) {
+        HStack(spacing: 8) {
           ForEach(RoutineTimeOfDay.allCases, id: \.self) { value in
-            Text(value.title).tag(value)
+            RoutineTimeTile(icon: Self.icon(for: value), title: value.title, selected: timeOfDay == value) { timeOfDay = value }
           }
         }
-        .labelsHidden()
-        .pickerStyle(.segmented)
       }
 
-      HStack {
-        Spacer()
-        Button("Cancel") {
-          dismiss()
+      if onSaveWithKind != nil {
+        field("Kind") {
+          HStack(spacing: 10) {
+            RoutineKindCard(title: "Check-off", detail: "One tap a day marks it done.", selected: kind == .standard) { kind = .standard }
+            RoutineKindCard(title: "Workout", detail: "Log sessions and sets. One tap still ticks it.", selected: kind == .workout) { kind = .workout }
+          }
+          .fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(SerenitySecondaryButtonStyle())
-        .hoverCursor(.pointingHand)
-        Button("Save") {
-          onSave(title, schedule, timeOfDay)
-          dismiss()
+      }
+
+      HStack(alignment: .firstTextBaseline, spacing: 10) {
+        Image(systemName: "checkmark")
+          .font(SerenityType.scaledSystem(size: 13, weight: .bold))
+          .foregroundStyle(SerenityPalette.routineAccent)
+        Text(summary)
+          .font(SerenityType.bodyMedium)
+          .foregroundStyle(SerenityPalette.textPrimary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .padding(.horizontal, 14)
+      .padding(.vertical, 12)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(SerenityPalette.routineAccent.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(SerenityPalette.routineAccent.opacity(0.30), lineWidth: 1))
+      .accessibilityElement(children: .combine)
+
+      VStack(spacing: 16) {
+        Divider().overlay(SerenityPalette.thinBorder)
+        HStack(spacing: 10) {
+#if os(macOS)
+          Text(routine == nil ? "⌘↩ to add · Esc to cancel" : "⌘↩ to save · Esc to cancel")
+            .font(SerenityType.scaledSystem(size: 12))
+            .foregroundStyle(SerenityPalette.textSecondary)
+#endif
+          Spacer(minLength: 0)
+          Button("Cancel") {
+            dismiss()
+          }
+          .buttonStyle(SerenitySecondaryButtonStyle())
+          .hoverCursor(.pointingHand)
+          .keyboardShortcut(.cancelAction)
+          Button(routine == nil ? "Add routine" : "Save") {
+            save()
+          }
+          .buttonStyle(SerenityPrimaryButtonStyle())
+          .hoverCursor(.pointingHand)
+          .disabled(!canSave)
+          .keyboardShortcut(.return, modifiers: .command)
         }
-        .buttonStyle(SerenityPrimaryButtonStyle())
-        .hoverCursor(.pointingHand)
-        .disabled(!canSave)
-        .keyboardShortcut(.defaultAction)
       }
     }
-    .padding(20)
-    .frame(minWidth: 420)
+    .padding(24)
+#if os(macOS)
+    .frame(minWidth: 420, idealWidth: 560)
+#endif
+  }
+
+  private var header: some View {
+    HStack(spacing: 12) {
+      Image(systemName: "arrow.clockwise")
+        .font(SerenityType.scaledSystem(size: 16, weight: .semibold))
+        .foregroundStyle(SerenityPalette.routineAccent)
+        .frame(width: 36, height: 36)
+        .background(SerenityPalette.routineAccent.opacity(0.16), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(routine == nil ? "New routine" : "Edit routine")
+          .font(SerenityType.sectionTitle)
+        Text("Something you do on a rhythm")
+          .font(SerenityType.scaledSystem(size: 13))
+          .foregroundStyle(SerenityPalette.textSecondary)
+      }
+    }
+  }
+
+  private func save() {
+    guard canSave else { return }
+    if let onSaveWithKind {
+      onSaveWithKind(title, schedule, timeOfDay, kind)
+    } else {
+      onSave(title, schedule, timeOfDay)
+    }
+    dismiss()
+  }
+
+  /// The chosen settings read back as one sentence.
+  private var summary: String {
+    let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    let name = trimmed.isEmpty ? "This routine" : trimmed
+    let howOften: String
+    switch frequency {
+    case .daily:
+      howOften = "every day"
+    case .timesPerWeek:
+      howOften = timesPerWeek == 1 ? "once a week" : "\(timesPerWeek) times a week"
+    case .weekdays:
+      let names = Self.mondayFirst.filter(weekdays.contains).map { Calendar.current.shortWeekdaySymbols[$0 - 1] }
+      howOften = names.isEmpty ? "on no days yet" : "on " + names.joined(separator: ", ")
+    }
+    let when: String
+    switch timeOfDay {
+    case .morning: when = "in the morning"
+    case .afternoon: when = "in the afternoon"
+    case .evening: when = "in the evening"
+    case .anytime: when = "any time of day"
+    }
+    let logs = onSaveWithKind != nil && kind == .workout ? " Logs sets." : ""
+    return "\(name), \(howOften), \(when).\(logs)"
+  }
+
+  private static let mondayFirst = [2, 3, 4, 5, 6, 7, 1]
+
+  private static func dayInitial(_ weekday: Int) -> String {
+    Calendar.current.veryShortStandaloneWeekdaySymbols[weekday - 1]
+  }
+
+  private static func icon(for value: RoutineTimeOfDay) -> String {
+    switch value {
+    case .morning: return "sunrise"
+    case .afternoon: return "sun.max"
+    case .evening: return "moon"
+    case .anytime: return "clock"
+    }
+  }
+
+  /// Label on the left, choices on the right; stacks when the sheet is too narrow for one line.
+  private func choiceRow<Choices: View>(_ label: String, @ViewBuilder choices: () -> Choices) -> some View {
+    let circles = HStack(spacing: 6) { choices() }
+    return ViewThatFits(in: .horizontal) {
+      HStack(spacing: 12) {
+        Text(label).font(SerenityType.bodyMedium.weight(.regular)).lineLimit(1)
+        Spacer(minLength: 0)
+        circles
+      }
+      VStack(alignment: .leading, spacing: 10) {
+        Text(label).font(SerenityType.bodyMedium.weight(.regular))
+        circles
+      }
+    }
+    .padding(.horizontal, 14)
+    .padding(.vertical, 12)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(SerenityPalette.panelBackgroundRaised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(SerenityPalette.thinBorder, lineWidth: 1))
   }
 
   private func field<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
-    VStack(alignment: .leading, spacing: 7) {
+    VStack(alignment: .leading, spacing: 9) {
       Text(label)
-        .font(SerenityType.caption)
+        .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
         .foregroundStyle(SerenityPalette.textSecondary)
       content()
     }
+  }
+}
+
+/// Equal-width segments with a clear selected state; the one choice control the routine sheet uses.
+private struct RoutineSegmentedControl<Value: Hashable>: View {
+  let options: [(Value, String)]
+  @Binding var selection: Value
+
+  var body: some View {
+    HStack(spacing: 4) {
+      ForEach(options, id: \.0) { value, label in
+        let selected = selection == value
+        Button {
+          selection = value
+        } label: {
+          Text(label)
+            .font(SerenityType.bodyMedium.weight(selected ? .semibold : .medium))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .foregroundStyle(selected ? SerenityPalette.textOnInteractiveSurface : SerenityPalette.textSecondary)
+            .frame(maxWidth: .infinity, minHeight: 38)
+            .background(
+              RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(selected ? SerenityPalette.activeItemBackground : Color.clear)
+            )
+            .overlay(
+              RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .stroke(selected ? SerenityPalette.accent.opacity(0.5) : Color.clear, lineWidth: 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hoverCursor(.pointingHand)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+      }
+    }
+    .padding(4)
+    .background(SerenityPalette.inputBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(SerenityPalette.thinBorder, lineWidth: 1))
+  }
+}
+
+private struct RoutineDayCircle: View {
+  let label: String
+  let selected: Bool
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Text(label)
+        .font(SerenityType.scaledSystem(size: 13, weight: selected ? .semibold : .medium))
+        .foregroundStyle(selected ? SerenityPalette.primaryActionForeground : SerenityPalette.textPrimary)
+        .frame(width: 34, height: 34)
+        .background(Circle().fill(selected ? SerenityPalette.primaryActionBackground : Color.clear))
+        .overlay(Circle().stroke(selected ? Color.clear : SerenityPalette.border, lineWidth: 1))
+        .contentShape(Circle())
+    }
+    .buttonStyle(.plain)
+    .hoverCursor(.pointingHand)
+    .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+}
+
+private struct RoutineTimeTile: View {
+  let icon: String
+  let title: String
+  let selected: Bool
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      VStack(spacing: 6) {
+        Image(systemName: icon)
+          .font(SerenityType.scaledSystem(size: 18, weight: .regular))
+        Text(title)
+          .font(SerenityType.scaledSystem(size: 13, weight: .medium))
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+      }
+      .foregroundStyle(selected ? SerenityPalette.accent : SerenityPalette.textSecondary)
+      .frame(maxWidth: .infinity, minHeight: 72)
+      .background(
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+          .fill(selected ? SerenityPalette.activeItemBackground.opacity(0.55) : SerenityPalette.panelBackgroundRaised)
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+          .stroke(selected ? SerenityPalette.accent.opacity(0.6) : SerenityPalette.thinBorder, lineWidth: 1)
+      )
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .hoverCursor(.pointingHand)
+    .accessibilityAddTraits(selected ? .isSelected : [])
+  }
+}
+
+private struct RoutineKindCard: View {
+  let title: String
+  let detail: String
+  let selected: Bool
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      VStack(alignment: .leading, spacing: 6) {
+        HStack {
+          Text(title)
+            .font(SerenityType.body.weight(.semibold))
+            .foregroundStyle(SerenityPalette.textPrimary)
+          Spacer(minLength: 8)
+          Circle()
+            .strokeBorder(selected ? SerenityPalette.accent : SerenityPalette.border, lineWidth: selected ? 5 : 1.5)
+            .frame(width: 16, height: 16)
+        }
+        Text(detail)
+          .font(SerenityType.scaledSystem(size: 13))
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .multilineTextAlignment(.leading)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .padding(14)
+      .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+      .background(
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+          .fill(selected ? SerenityPalette.activeItemBackground.opacity(0.4) : SerenityPalette.panelBackgroundRaised)
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+          .stroke(selected ? SerenityPalette.accent.opacity(0.6) : SerenityPalette.thinBorder, lineWidth: 1)
+      )
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .hoverCursor(.pointingHand)
+    .accessibilityAddTraits(selected ? .isSelected : [])
   }
 }
 
@@ -17509,74 +18500,9 @@ private struct UndoToastBanner: View {
 #if os(macOS)
 private struct ClaudeBridgeSettingsContent: View {
   @ObservedObject var settings: ClaudeBridgeSettings
+  let status: ClaudeBridgeController.Status
   let socketPath: String?
 
-  var body: some View {
-    VStack(alignment: .leading, spacing: 18) {
-      VStack(alignment: .leading, spacing: 7) {
-        Toggle("Connect to Claude", isOn: $settings.isEnabled)
-          .toggleStyle(.switch)
-        Text("Lets Claude Desktop and Claude Code read your day and make changes through Serenity. Only apps running as you on this Mac can connect.")
-          .font(SerenityType.caption)
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-
-      VStack(alignment: .leading, spacing: 7) {
-        Toggle("Let Claude read and write journal entries", isOn: $settings.journalAccess)
-          .toggleStyle(.switch)
-          .disabled(!settings.isEnabled)
-        Text("Off by default. Tasks, goals, routines and focus sessions are shared either way.")
-          .font(SerenityType.caption)
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-
-      ClaudeConnectorSetup(settings: settings)
-
-      VStack(alignment: .leading, spacing: 10) {
-        HStack(alignment: .firstTextBaseline) {
-          Text("Changes made by Claude")
-            .font(SerenityType.sectionTitle)
-            .foregroundStyle(SerenityPalette.textPrimary)
-          Spacer()
-          if !settings.activity.isEmpty {
-            Button("Clear") { settings.clearActivity() }
-              .buttonStyle(.plain)
-              .font(SerenityType.bodyMedium)
-              .foregroundStyle(SerenityPalette.accent)
-          }
-        }
-        if settings.activity.isEmpty {
-          Text("Nothing yet.")
-            .font(SerenityType.body)
-            .foregroundStyle(SerenityPalette.textSecondary)
-        } else {
-          ForEach(settings.activity.prefix(12)) { entry in
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-              Text(entry.summary)
-                .font(SerenityType.body)
-                .foregroundStyle(SerenityPalette.textPrimary)
-              Spacer(minLength: 8)
-              Text(entry.date, style: .relative)
-                .font(SerenityType.caption)
-                .foregroundStyle(SerenityPalette.textSecondary)
-            }
-          }
-        }
-      }
-
-      if let socketPath {
-        Text(socketPath)
-          .font(SerenityType.caption)
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .textSelection(.enabled)
-      }
-    }
-  }
-}
-private struct ClaudeConnectorSetup: View {
-  @ObservedObject var settings: ClaudeBridgeSettings
   @State private var state: ClaudeDesktopInstaller.State = .notAdded
   @State private var confirmingAdd = false
   @State private var confirmingRemove = false
@@ -17584,6 +18510,7 @@ private struct ClaudeConnectorSetup: View {
   @State private var errorMessage: String?
   @State private var copied = false
   @State private var restarting = false
+  @State private var showingDetails = false
   private let installer = ClaudeDesktopInstaller.live
 
   private var configPath: String {
@@ -17591,49 +18518,71 @@ private struct ClaudeConnectorSetup: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      VStack(alignment: .leading, spacing: 10) {
-        Text("Claude Desktop")
-          .font(SerenityType.sectionTitle)
-          .foregroundStyle(SerenityPalette.textPrimary)
-        Text(statusText)
-          .font(SerenityType.body)
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-        HStack(spacing: 10) {
-          actionButtons
-        }
-        if let errorMessage {
-          Text(errorMessage)
-            .font(SerenityType.caption)
+    VStack(alignment: .leading, spacing: 22) {
+      header
+
+      if case let .failed(message) = status {
+        HStack(alignment: .top, spacing: 9) {
+          Image(systemName: "exclamationmark.triangle.fill")
             .foregroundStyle(SerenityPalette.attention)
+          Text(message)
+            .font(SerenityType.scaledSystem(size: 13))
+            .foregroundStyle(SerenityPalette.textSecondary)
             .fixedSize(horizontal: false, vertical: true)
+          Spacer(minLength: 0)
+        }
+        .padding(12)
+        .background(SerenityPalette.attention.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+      }
+
+      group("What Claude can see") {
+        settingRow("Tasks, goals, routines and focus", detail: "Always shared while connected.") {
+          Text("Always")
+            .font(SerenityType.scaledSystem(size: 13))
+            .foregroundStyle(SerenityPalette.textSecondary)
+        }
+        rowDivider
+        settingRow("Journal entries", detail: "Let Claude read and write your journal. Off by default.") {
+          Toggle("Let Claude read and write journal entries", isOn: $settings.journalAccess)
+            .labelsHidden()
+            .serenitySwitch()
+            .disabled(!settings.isEnabled)
         }
       }
 
-      if state != .helperMissing {
-        VStack(alignment: .leading, spacing: 8) {
-          Text("Claude Code")
-            .font(SerenityType.sectionTitle)
-            .foregroundStyle(SerenityPalette.textPrimary)
-          Text("Run this once in Terminal. Claude Code shows answers as text, without the card.")
-            .font(SerenityType.caption)
-            .foregroundStyle(SerenityPalette.textSecondary)
-          HStack(spacing: 10) {
-            Text(installer.claudeCodeCommand)
-              .font(.system(.caption, design: .monospaced))
-              .foregroundStyle(SerenityPalette.textPrimary)
-              .lineLimit(1)
-              .truncationMode(.middle)
-              .textSelection(.enabled)
-            Button(copied ? "Copied" : "Copy") {
-              NSPasteboard.general.clearContents()
-              NSPasteboard.general.setString(installer.claudeCodeCommand, forType: .string)
-              copied = true
-            }
-          }
+      group("Claude apps") {
+        desktopRow
+        if state != .helperMissing {
+          rowDivider
+          codeRow
         }
       }
+
+      changesSection
+
+      DisclosureGroup(isExpanded: $showingDetails) {
+        VStack(alignment: .leading, spacing: 12) {
+          if let socketPath {
+            detailLine("Connection", socketPath)
+          }
+          if case let .pointsElsewhere(path) = state {
+            detailLine("Claude Desktop starts", (path as NSString).abbreviatingWithTildeInPath)
+          }
+          detailLine("Claude Desktop settings file", configPath)
+        }
+        .padding(.top, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      } label: {
+        Text("Details for troubleshooting")
+          .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .contentShape(Rectangle())
+          .onTapGesture { withAnimation(.easeOut(duration: 0.15)) { showingDetails.toggle() } }
+      }
+      .padding(.horizontal, 18)
+      .padding(.vertical, 14)
+      .modifier(ClaudeCardStyle())
     }
     .onAppear(perform: refresh)
     .alert("Add Serenity to Claude Desktop?", isPresented: $confirmingAdd) {
@@ -17650,25 +18599,125 @@ private struct ClaudeConnectorSetup: View {
     }
   }
 
-  private var statusText: String {
+  // MARK: Header
+
+  private var header: some View {
+    let tint = status == .listening ? SerenityPalette.routineAccent : SerenityPalette.textSecondary
+    return HStack(alignment: .center, spacing: 16) {
+      Image(systemName: "sparkles")
+        .font(SerenityType.scaledSystem(size: 20, weight: .semibold))
+        .foregroundStyle(tint)
+        .frame(width: 48, height: 48)
+        .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 10) {
+          Text("Connect to Claude")
+            .font(SerenityType.sectionTitle)
+          headerPill
+        }
+        Text("Claude Desktop and Claude Code can read your day and make changes through Serenity. Only apps running as you on this Mac can connect.")
+          .font(SerenityType.scaledSystem(size: 13))
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      Spacer(minLength: 12)
+      Toggle("Connect to Claude", isOn: $settings.isEnabled)
+        .labelsHidden()
+        .serenitySwitch()
+    }
+    .padding(.horizontal, 22)
+    .padding(.vertical, 20)
+    .modifier(ClaudeCardStyle())
+  }
+
+  @ViewBuilder
+  private var headerPill: some View {
+    switch status {
+    case .listening:
+      ClaudeStatusPill(text: "On", tint: SerenityPalette.routineAccent, dot: true)
+    case .off:
+      ClaudeStatusPill(text: "Off", tint: SerenityPalette.textSecondary, dot: true)
+    case .failed:
+      ClaudeStatusPill(text: "Couldn't start", tint: SerenityPalette.attention, dot: true)
+    }
+  }
+
+  // MARK: Apps
+
+  private var desktopRow: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      ViewThatFits(in: .horizontal) {
+        HStack(alignment: .center, spacing: 16) {
+          desktopSummary
+          Spacer(minLength: 12)
+          desktopAction
+        }
+        VStack(alignment: .leading, spacing: 12) {
+          desktopSummary
+          desktopAction.padding(.leading, 52)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      if let errorMessage {
+        Text(errorMessage)
+          .font(SerenityType.scaledSystem(size: 12))
+          .foregroundStyle(SerenityPalette.attention)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.leading, 52)
+      }
+    }
+    .padding(18)
+  }
+
+  private var desktopSummary: some View {
+    let pill = desktopPill
+    return HStack(alignment: .top, spacing: 16) {
+      appIcon("desktopcomputer")
+      VStack(alignment: .leading, spacing: 4) {
+        HStack(spacing: 10) {
+          Text("Claude Desktop")
+            .font(SerenityType.body.weight(.semibold))
+          ClaudeStatusPill(text: pill.text, tint: pill.tint, dot: false)
+        }
+        Text(desktopText)
+          .font(SerenityType.scaledSystem(size: 13))
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+  }
+
+  private var desktopPill: (text: String, tint: Color) {
+    switch state {
+    case .helperMissing: return ("Not in this build", SerenityPalette.textSecondary)
+    case .claudeNotFound: return ("Not installed", SerenityPalette.textSecondary)
+    case .notAdded: return ("Not added", SerenityPalette.textSecondary)
+    case .added: return (justChanged ? "Added, needs a restart" : "Added", SerenityPalette.routineAccent)
+    case .pointsElsewhere: return ("Linked to another copy", SerenityPalette.attention)
+    }
+  }
+
+  private var desktopText: String {
     switch state {
     case .helperMissing:
       return "This build doesn't include the connector. Use Serenity built from Xcode or the installed app."
     case .claudeNotFound:
-      return "Claude Desktop isn't installed on this Mac."
+      return "Install Claude Desktop to ask about your day and see the Today card in the chat."
     case .notAdded:
       return "Adds Serenity to Claude Desktop, so you can ask about your day and see the Today card in the chat."
     case .added:
       return justChanged
-        ? "Added. Restart Claude Desktop to load it, then ask “What's on today in Serenity?”"
-        : "Added. Ask Claude “What's on today in Serenity?”"
+        ? "Restart Claude Desktop to load it, then ask “What's on today in Serenity?”"
+        : "Ask Claude “What's on today in Serenity?”"
     case let .pointsElsewhere(path):
-      return "Claude Desktop is using another copy of Serenity (\((path as NSString).abbreviatingWithTildeInPath)). Switch it to this one."
+      let other = path.contains("/DerivedData/") ? "a test build of Serenity from Xcode" : "another copy of Serenity"
+      return "It's set to \(other). Switch it so Claude talks to this app."
     }
   }
 
   @ViewBuilder
-  private var actionButtons: some View {
+  private var desktopAction: some View {
     switch state {
     case .helperMissing:
       EmptyView()
@@ -17676,12 +18725,16 @@ private struct ClaudeConnectorSetup: View {
       Button("Get Claude Desktop") {
         if let url = URL(string: "https://claude.ai/download") { NSWorkspace.shared.open(url) }
       }
+      .buttonStyle(SerenitySecondaryButtonStyle())
+      .hoverCursor(.pointingHand)
     case .notAdded:
       Button("Add to Claude Desktop") { confirmingAdd = true }
         .buttonStyle(SerenityPrimaryButtonStyle())
+        .hoverCursor(.pointingHand)
     case .pointsElsewhere:
-      Button("Use this copy") { confirmingAdd = true }
+      Button("Switch to this copy") { confirmingAdd = true }
         .buttonStyle(SerenityPrimaryButtonStyle())
+        .hoverCursor(.pointingHand)
     case .added:
       if justChanged || !ClaudeDesktopInstaller.isClaudeRunning {
         Button(ClaudeDesktopInstaller.isClaudeRunning ? "Restart Claude Desktop" : "Open Claude Desktop") {
@@ -17693,9 +18746,195 @@ private struct ClaudeConnectorSetup: View {
           }
         }
         .buttonStyle(SerenityPrimaryButtonStyle())
+        .hoverCursor(.pointingHand)
         .disabled(restarting)
+      } else {
+        Button("Remove") { confirmingRemove = true }
+          .buttonStyle(SerenitySecondaryButtonStyle())
+          .hoverCursor(.pointingHand)
       }
-      Button("Remove from Claude Desktop") { confirmingRemove = true }
+    }
+  }
+
+  private var codeRow: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack(alignment: .top, spacing: 16) {
+        appIcon("terminal")
+        VStack(alignment: .leading, spacing: 4) {
+          Text("Claude Code")
+            .font(SerenityType.body.weight(.semibold))
+          Text("Run this once in Terminal. Answers come back as text, without the Today card.")
+            .font(SerenityType.scaledSystem(size: 13))
+            .foregroundStyle(SerenityPalette.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      HStack(spacing: 10) {
+        ScrollView(.horizontal, showsIndicators: false) {
+          Text(installer.claudeCodeCommand)
+            .font(.system(size: SerenityType.scaledSize(12.5), design: .monospaced))
+            .foregroundStyle(SerenityPalette.textPrimary)
+            .lineLimit(1)
+            .textSelection(.enabled)
+        }
+        Button {
+          NSPasteboard.general.clearContents()
+          NSPasteboard.general.setString(installer.claudeCodeCommand, forType: .string)
+          copied = true
+        } label: {
+          Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+            .font(SerenityType.scaledSystem(size: 12, weight: .semibold))
+            .foregroundStyle(SerenityPalette.textPrimary)
+            .padding(.horizontal, 12)
+            .frame(height: 30)
+            .background(SerenityPalette.panelBackgroundRaised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(SerenityPalette.border, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hoverCursor(.pointingHand)
+        .accessibilityLabel(copied ? "Copied" : "Copy command")
+      }
+      .padding(.leading, 14)
+      .padding(.trailing, 10)
+      .padding(.vertical, 10)
+      .background(SerenityPalette.windowBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(SerenityPalette.thinBorder, lineWidth: 1))
+      .padding(.leading, 52)
+    }
+    .padding(18)
+  }
+
+  // MARK: Changes
+
+  private var changesSection: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      HStack {
+        Text("Changes made by Claude")
+          .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
+          .foregroundStyle(SerenityPalette.textSecondary)
+        Spacer()
+        if !settings.activity.isEmpty {
+          Button("Clear") { settings.clearActivity() }
+            .buttonStyle(.plain)
+            .font(SerenityType.scaledSystem(size: 13, weight: .medium))
+            .foregroundStyle(SerenityPalette.accent)
+            .hoverCursor(.pointingHand)
+        }
+      }
+      .padding(.horizontal, 2)
+      VStack(spacing: 0) {
+        if settings.activity.isEmpty {
+          Text("Nothing yet. Changes Claude makes in Serenity show up here.")
+            .font(SerenityType.scaledSystem(size: 13))
+            .foregroundStyle(SerenityPalette.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
+        } else {
+          let entries = Array(settings.activity.prefix(12))
+          ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+            if index > 0 { rowDivider }
+            HStack(spacing: 12) {
+              Image(systemName: Self.symbol(for: entry.summary))
+                .font(SerenityType.scaledSystem(size: 11, weight: .bold))
+                .foregroundStyle(SerenityPalette.accent)
+                .frame(width: 26, height: 26)
+                .background(SerenityPalette.panelBackgroundRaised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .accessibilityHidden(true)
+              Text(entry.summary)
+                .font(SerenityType.bodyMedium.weight(.regular))
+                .foregroundStyle(SerenityPalette.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+              Spacer(minLength: 8)
+              Text(Self.relative(entry.date))
+                .font(SerenityType.scaledSystem(size: 12))
+                .foregroundStyle(SerenityPalette.textSecondary)
+                .lineLimit(1)
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
+          }
+        }
+      }
+      .modifier(ClaudeCardStyle())
+    }
+  }
+
+  static func symbol(for summary: String) -> String {
+    let lower = summary.lowercased()
+    if lower.hasPrefix("added") { return "plus" }
+    if lower.hasPrefix("completed") || lower.hasPrefix("ticked") { return "checkmark" }
+    if lower.hasPrefix("reopened") || lower.hasPrefix("unticked") { return "arrow.uturn.backward" }
+    if lower.contains("focus") || lower.contains(" min on ") { return "timer" }
+    if lower.hasPrefix("moved") { return "calendar" }
+    if lower.hasPrefix("linked") { return "link" }
+    if lower.hasPrefix("checked in") { return "target" }
+    if lower.hasPrefix("wrote journal") { return "book" }
+    return "circle.fill"
+  }
+
+  static func relative(_ date: Date, now: Date = Date()) -> String {
+    if now.timeIntervalSince(date) < 60 { return "Just now" }
+    let formatter = RelativeDateTimeFormatter()
+    formatter.unitsStyle = .full
+    return formatter.localizedString(for: date, relativeTo: now)
+  }
+
+  // MARK: Building blocks
+
+  private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text(title)
+        .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
+        .foregroundStyle(SerenityPalette.textSecondary)
+        .padding(.horizontal, 2)
+      VStack(spacing: 0) { content() }
+        .modifier(ClaudeCardStyle())
+    }
+  }
+
+  private func settingRow<Trailing: View>(_ title: String, detail: String, @ViewBuilder trailing: () -> Trailing) -> some View {
+    HStack(spacing: 16) {
+      VStack(alignment: .leading, spacing: 3) {
+        Text(title)
+          .font(SerenityType.body.weight(.medium))
+        Text(detail)
+          .font(SerenityType.scaledSystem(size: 13))
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      Spacer(minLength: 12)
+      trailing()
+    }
+    .padding(.horizontal, 18)
+    .padding(.vertical, 16)
+  }
+
+  private var rowDivider: some View {
+    Divider().overlay(SerenityPalette.thinBorder)
+  }
+
+  private func appIcon(_ systemName: String) -> some View {
+    Image(systemName: systemName)
+      .font(SerenityType.scaledSystem(size: 15, weight: .medium))
+      .foregroundStyle(SerenityPalette.textPrimary)
+      .frame(width: 36, height: 36)
+      .background(SerenityPalette.panelBackgroundRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+      .accessibilityHidden(true)
+  }
+
+  private func detailLine(_ label: String, _ value: String) -> some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(label)
+        .font(SerenityType.scaledSystem(size: 12))
+        .foregroundStyle(SerenityPalette.textSecondary)
+      Text(value)
+        .font(.system(size: SerenityType.scaledSize(12), design: .monospaced))
+        .foregroundStyle(SerenityPalette.textPrimary)
+        .textSelection(.enabled)
+        .fixedSize(horizontal: false, vertical: true)
     }
   }
 
@@ -17713,6 +18952,36 @@ private struct ClaudeConnectorSetup: View {
       errorMessage = error.localizedDescription
     }
     refresh()
+  }
+}
+
+private struct ClaudeStatusPill: View {
+  let text: String
+  let tint: Color
+  let dot: Bool
+
+  var body: some View {
+    HStack(spacing: 6) {
+      if dot {
+        Circle().fill(tint).frame(width: 6, height: 6)
+      }
+      Text(text)
+    }
+    .font(SerenityType.scaledSystem(size: 12, weight: .semibold))
+    .foregroundStyle(tint)
+    .padding(.horizontal, 8)
+    .padding(.vertical, 3)
+    .background(tint.opacity(0.14), in: Capsule())
+    .fixedSize()
+  }
+}
+
+private struct ClaudeCardStyle: ViewModifier {
+  func body(content: Content) -> some View {
+    content
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(SerenityPalette.panelBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(SerenityPalette.thinBorder, lineWidth: 1))
   }
 }
 #endif

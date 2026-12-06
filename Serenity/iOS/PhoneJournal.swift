@@ -112,7 +112,7 @@ struct PhoneJournalView: View {
             .foregroundStyle(SerenityPalette.textPrimary)
             .lineLimit(1)
         }
-        Text(entry.content)
+        Text(JournalPreview.inline(entry.content))
           .font(.system(size: 14))
           .foregroundStyle(SerenityPalette.textSecondary)
           .lineLimit(2)

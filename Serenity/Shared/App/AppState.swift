@@ -188,6 +188,7 @@ final class AppState: ObservableObject {
   @Published var journalDateRangeEnabled = false
   @Published var journalRangeStartDate: Date = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? Date()
   @Published var journalRangeEndDate: Date = Date()
+  @Published var journalSearchText = ""
   @Published var includeArchivedProjects = true
   /// Set by ⇧⌘N; `HomeSectionView` consumes and clears it.
   @Published var shouldFocusQuickCapture = false
