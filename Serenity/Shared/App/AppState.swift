@@ -204,6 +204,11 @@ final class AppState: ObservableObject {
   /// The day "Plan my day" was asked for on this device, which shows proposals even with the nudge off.
   @Published var dayPlanRequestedDay: String?
   private var hasBootstrapped = false
+  /// The shared suggestion list, as the Mac last wrote it.
+  @Published var suggestions: [Suggestion] = SuggestionStore.decodeList(UserDefaults.standard.string(forKey: SuggestionStore.listKey))
+  /// Decisions made on the iPhone, written only there.
+  @Published var phoneSuggestionDecisions: [String: SuggestionDecision] =
+    SuggestionStore.decodeDecisions(UserDefaults.standard.object(forKey: SuggestionStore.phoneDecisionsKey))
   /// The meeting the open voice capture is following up on.
   @Published var meetingFollowUp: MeetingFollowUp?
   @Published var dayPlanDismissedDay: String? = UserDefaults.standard.string(forKey: AppState.dayPlanDismissedKey)
@@ -277,6 +282,9 @@ final class AppState: ObservableObject {
   private var slackPollTask: Task<Void, Never>?
   private var calendarRefreshTask: Task<Void, Never>?
   private var standupPrepTask: Task<Void, Never>?
+  private var suggestionPollTask: Task<Void, Never>?
+  /// The last good GitHub fetch; the Mac folds it into the suggestion list.
+  var githubSuggestions: [Suggestion] = []
   private var slackSyncInFlight: Task<IntegrationSyncOutcome?, Never>?
   private let aiWorkflowService: AIWorkflowService
   private let notificationCenter: NotificationCenterAdapter = SystemNotificationCenter()
@@ -376,6 +384,9 @@ final class AppState: ObservableObject {
     }
     if keys.contains(NudgePreferences.defaultsKey) {
       reloadNudgePreferences()
+    }
+    if keys.contains(SuggestionStore.listKey) || keys.contains(SuggestionStore.phoneDecisionsKey) {
+      suggestionStoreChanged()
     }
     if keys.contains(Self.dayPlanDismissedKey) {
       dayPlanDismissedDay = UserDefaults.standard.string(forKey: Self.dayPlanDismissedKey)
@@ -1152,6 +1163,7 @@ final class AppState: ObservableObject {
     }
     restartCalendarRefresh()
     restartStandupPrep()
+    restartSuggestionPolling()
 
     slackConfigured = slackIntegrationService.isConfigured
 
@@ -1561,6 +1573,51 @@ final class AppState: ObservableObject {
     } catch {
       slackProposals = []
       slackIntegrationState.lastError = error.localizedDescription
+    }
+    rebuildSuggestions()
+  }
+
+  /// Settles a Slack proposal decided from the Suggested list, where the task was already made.
+  func markSlackProposal(id: String, status: SlackProposalStatus) async {
+    guard let proposal = slackProposals.first(where: { $0.id == id }) else { return }
+    do {
+      let repositories = try await requireSlackRepositories()
+      let now = Date()
+      try repositories.proposals.updateStatus(id: id, status: status, decidedAt: now)
+      try repositories.proposals.supersedePending(
+        channelID: proposal.source.channelID,
+        threadTS: proposal.source.threadTS,
+        excluding: id,
+        at: now
+      )
+      slackProposals = try repositories.proposals.fetchPending()
+    } catch {
+      AppLogger.error("Suggestions: could not settle Slack proposal: \(error.localizedDescription)")
+    }
+  }
+
+  /// The Mac re-reads GitHub every 15 minutes for review requests and assignments.
+  func restartSuggestionPolling() {
+    suggestionPollTask?.cancel()
+    suggestionPollTask = nil
+    #if os(macOS)
+    guard !Self.isRunningUnderXCTest, nudgePreferences.suggestedTasks else { return }
+    suggestionPollTask = Task { [weak self] in
+      while !Task.isCancelled {
+        await self?.refreshGitHubSuggestions()
+        try? await Task.sleep(nanoseconds: 15 * 60 * 1_000_000_000)
+      }
+    }
+    #endif
+  }
+
+  func refreshGitHubSuggestions() async {
+    guard githubIntegrationState.syncEnabled, !githubIntegrationState.tokens.isEmpty else { return }
+    do {
+      githubSuggestions = try await githubIntegrationService.fetchSuggestions()
+      rebuildSuggestions()
+    } catch {
+      AppLogger.error("Suggestions: GitHub fetch failed: \(error.localizedDescription)")
     }
   }
 

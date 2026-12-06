@@ -26,6 +26,8 @@ final class SettingsSyncCoordinator: @unchecked Sendable {
     "serenity.today.snoozedAttention",
     NudgePreferences.defaultsKey,
     "serenity.plan.dismissedDay",
+    "serenity.suggestions.list",
+    "serenity.suggestions.phoneDecisions",
   ]
 
   /// Day-key markers where the later day wins when both devices have one.

@@ -100,6 +100,18 @@ struct NudgeSettingsView: View {
             }
           )
         )
+        divider
+        row(
+          "Suggested tasks",
+          detail: "Asks from Slack and review requests from GitHub, for you to add or dismiss.",
+          isOn: Binding(
+            get: { appState.nudgePreferences.suggestedTasks },
+            set: { on in
+              binding(\.suggestedTasks).wrappedValue = on
+              offerLoginItemIfNeeded(on)
+            }
+          )
+        )
       }
 
       group("When to stay quiet", note: nil) {

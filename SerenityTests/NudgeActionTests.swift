@@ -70,6 +70,19 @@ final class NudgeActionTests: XCTestCase {
     XCTAssertTrue(state.focusBlocks.isEmpty)
   }
 
+  func testAcceptingASuggestionTwiceMakesOneTaskAndUndoRemovesIt() async throws {
+    let state = await makeState()
+    let item = Suggestion(id: "github-7-review", source: .github, title: "Review “Fix lead dedupe”", place: "udp-backend · review requested", quote: "Waiting on you.", due: nil, url: "https://github.com/o/r/pull/7", createdAt: Date())
+
+    await state.acceptSuggestion(item)
+    await state.acceptSuggestion(item)
+
+    XCTAssertEqual(state.tasks.filter { $0.id == item.taskID }.count, 1)
+    XCTAssertEqual(state.tasks.first { $0.id == item.taskID }?.tags, ["suggested", "github"])
+    await state.performUndo()
+    XCTAssertFalse(state.tasks.contains { $0.id == item.taskID })
+  }
+
   func testMeetingFollowUpTagsWhatIsSavedAndThenClears() async throws {
     let state = await makeState()
     let start = Date().addingTimeInterval(-3_600)

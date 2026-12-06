@@ -4,7 +4,7 @@
 
 **Design canvas:** https://claude.ai/artifact/5ssFWCWL8FRvBdB2G7U2xG
 
-Status: ideas agreed on 2026-12-06. Phase 1 built on 2026-12-06 (items 1–5 and Settings › Nudges); items 6, 7 and 8 built the same day. This file is the place to plan them further.
+Status: ideas agreed on 2026-12-06. Phase 1 built on 2026-12-06 (items 1–5 and Settings › Nudges); items 6–9 built the same day. This file is the place to plan them further.
 
 ---
 
@@ -22,7 +22,7 @@ The Mac is the device that is always on, so it does the thinking: planning, stan
 
 The iPhone receives results through the iCloud sync that already works (a synced change wakes the phone with a silent push; the background push mode was added on 2026-11-27) and turns them into local notifications. Time-based nudges that need no thinking (morning brief time, evening shutdown, routine times) are scheduled locally on each device as notifications are today.
 
-Open question: suggestions that must appear on both devices need somewhere to live. Options: a new synced record kind (needs a CloudKit schema change and the pending Production deploy), or reuse what syncs today (task tags, iCloud key-value store). Decide before building the Suggested list.
+Decided (2026-12-06): suggestions live as a JSON list in the iCloud key-value store, written only by the Mac; the iPhone records its answers under its own key, which the Mac folds in. Was the open question: suggestions that must appear on both devices need somewhere to live. Options: a new synced record kind (needs a CloudKit schema change and the pending Production deploy), or reuse what syncs today (task tags, iCloud key-value store). Decide before building the Suggested list.
 
 ---
 
@@ -74,10 +74,10 @@ Open question: suggestions that must appear on both devices need somewhere to li
 - **Builds on:** the stand-up builder (already reads tasks, GitHub, Slack and marks inferred items).
 - **Decided:** a meeting titled like a stand-up (stand-up, standup, daily scrum, daily sync), else the day's first timed meeting; 15 minutes before; skipped when the board has nothing to say. Open / Later (10 min). About 20 minutes before, the Mac pulls GitHub, Slack and the calendar. "Keep running at login" (Settings › Nudges, off by default) lets that happen with no window; turning on Stand-up ready offers to switch it on.
 
-### 9. Suggested tasks from Slack and GitHub
+### 9. Suggested tasks from Slack and GitHub ✓ built
 - **What:** one "Suggested" list on Today for things aimed at you: Slack asks (already proposed by the Slack sync into its review inbox) plus GitHub review requests and PRs assigned to you. Accept makes a task with a sensible due date; Dismiss teaches nothing for now.
 - **Builds on:** Slack proposals and their review inbox, GitHub integration, the `/github` capture command's task drafting.
-- **Questions:** merge the Slack inbox into this list or keep both; how often to poll GitHub.
+- **Decided:** both stay: Suggested shows Slack's new-task proposals, and an answer in either place settles both. GitHub (open review requests, and pull requests assigned to you that someone else opened) is polled by the Mac every 15 minutes with the existing token. At most 30 items, none older than two weeks. Accepting makes a task with the same id on any device, so it can't be made twice; Add task and Dismiss both have Undo.
 
 ### 10. Spotting things that are slipping
 - **What:** a task moved three or more times asks: split it, give it a focus block, or drop it? A goal behind pace mid-week suggests a catch-up block instead of only showing a red bar.

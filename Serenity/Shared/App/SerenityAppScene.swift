@@ -1757,6 +1757,7 @@ private struct HomeSectionView: View {
           TodayPlanPanel()
             .frame(maxWidth: .infinity)
           VStack(alignment: .leading, spacing: 18) {
+            TodaySuggestedCard()
             TodayFocusCard()
             TodayTopThreeCard()
             TodayGoalsCard()
@@ -1768,6 +1769,7 @@ private struct HomeSectionView: View {
       } else {
         TodayFocusCard()
         TodayTopThreeCard()
+        TodaySuggestedCard()
         TodayPlanPanel()
         TodayGoalsCard()
         TodayRoutinesCard()

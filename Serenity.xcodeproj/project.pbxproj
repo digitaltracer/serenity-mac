@@ -7,6 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A00000000000000000000201 /* AppState+Suggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001FF /* AppState+Suggestions.swift */; };
+		A00000000000000000000200 /* AppState+Suggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001FF /* AppState+Suggestions.swift */; };
+		A000000000000000000001FE /* SuggestionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001FC /* SuggestionViews.swift */; };
+		A000000000000000000001FD /* SuggestionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001FC /* SuggestionViews.swift */; };
+		A000000000000000000001FB /* Suggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001F9 /* Suggestions.swift */; };
+		A000000000000000000001FA /* Suggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001F9 /* Suggestions.swift */; };
 		A000000000000000000001F8 /* LoginItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001F7 /* LoginItem.swift */; };
 		A000000000000000000001F6 /* AppState+DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001F4 /* AppState+DayPlan.swift */; };
 		A000000000000000000001F5 /* AppState+DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001F4 /* AppState+DayPlan.swift */; };
@@ -254,6 +260,9 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A000000000000000000001FF /* AppState+Suggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Suggestions.swift"; sourceTree = "<group>"; };
+		A000000000000000000001FC /* SuggestionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SuggestionViews.swift; sourceTree = "<group>"; };
+		A000000000000000000001F9 /* Suggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Suggestions.swift; sourceTree = "<group>"; };
 		A000000000000000000001F7 /* LoginItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItem.swift; sourceTree = "<group>"; };
 		A000000000000000000001F4 /* AppState+DayPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+DayPlan.swift"; sourceTree = "<group>"; };
 		A000000000000000000001F1 /* DayPlanViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayPlanViews.swift; sourceTree = "<group>"; };
@@ -488,6 +497,9 @@
 				A00000000000000000000023 /* CoreWorkflowModels.swift */,
 				A00000000000000000000040 /* DotEnv.swift */,
 				A000000000000000000000FC /* NotificationScheduler.swift */,
+				A000000000000000000001FF /* AppState+Suggestions.swift */,
+				A000000000000000000001FC /* SuggestionViews.swift */,
+				A000000000000000000001F9 /* Suggestions.swift */,
 				A000000000000000000001F4 /* AppState+DayPlan.swift */,
 				A000000000000000000001F1 /* DayPlanViews.swift */,
 				A000000000000000000001EE /* DayPlan.swift */,
@@ -879,6 +891,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A00000000000000000000200 /* AppState+Suggestions.swift in Sources */,
+				A000000000000000000001FD /* SuggestionViews.swift in Sources */,
+				A000000000000000000001FA /* Suggestions.swift in Sources */,
 				A000000000000000000001F8 /* LoginItem.swift in Sources */,
 				A000000000000000000001F5 /* AppState+DayPlan.swift in Sources */,
 				A000000000000000000001F2 /* DayPlanViews.swift in Sources */,
@@ -966,6 +981,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A00000000000000000000201 /* AppState+Suggestions.swift in Sources */,
+				A000000000000000000001FE /* SuggestionViews.swift in Sources */,
+				A000000000000000000001FB /* Suggestions.swift in Sources */,
 				A000000000000000000001F6 /* AppState+DayPlan.swift in Sources */,
 				A000000000000000000001F3 /* DayPlanViews.swift in Sources */,
 				A000000000000000000001F0 /* DayPlan.swift in Sources */,

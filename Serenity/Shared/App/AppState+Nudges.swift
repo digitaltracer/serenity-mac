@@ -36,7 +36,11 @@ extension AppState {
   /// Everything this device should have queued besides task and review reminders.
   func plannedNudges(now: Date = Date()) -> [NotifiableOccurrence] {
     let context = nudgeContext(now: now)
-    let nudges = showNudgesOnThisDevice && coreWorkflowState == .ready ? NudgePlan.occurrences(context) : []
+    var nudges = showNudgesOnThisDevice && coreWorkflowState == .ready ? NudgePlan.occurrences(context) : []
+    if showNudgesOnThisDevice, coreWorkflowState == .ready,
+       let suggested = NudgePlan.suggestionNudge(pending: pendingSuggestions, firstSeen: suggestionFirstSeen(now: now), context) {
+      nudges.append(suggested)
+    }
     return nudges + NudgePlan.laterOccurrences(context)
   }
 
@@ -44,7 +48,12 @@ extension AppState {
 
   func setNudgePreferences(_ preferences: NudgePreferences) {
     guard preferences != nudgePreferences else { return }
+    let suggestionsChanged = preferences.suggestedTasks != nudgePreferences.suggestedTasks
     nudgePreferences = preferences
+    if suggestionsChanged {
+      restartSuggestionPolling()
+      rebuildSuggestions()
+    }
     SettingsSyncCoordinator.shared.setSyncable(preferences.encoded, forKey: NudgePreferences.defaultsKey)
     Task {
       await requestNudgePermissionIfNeeded()

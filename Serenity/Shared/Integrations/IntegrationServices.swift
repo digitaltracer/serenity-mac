@@ -690,6 +690,49 @@ actor GitHubIntegrationService {
   }
 
 
+  /// Open pull requests waiting on your review, and ones assigned to you that someone else opened.
+  func fetchSuggestions(now: Date = Date()) async throws -> [Suggestion] {
+    var result: [Suggestion] = []
+    for token in try loadTokens().filter(\.isActive) {
+      let searches: [(query: String, review: Bool)] = [
+        ("is:pr is:open review-requested:\(token.username)", true),
+        ("is:pr is:open assignee:\(token.username) -author:\(token.username)", false),
+      ]
+      for search in searches {
+        var components = URLComponents(string: "https://api.github.com/search/issues")
+        components?.queryItems = [
+          URLQueryItem(name: "q", value: search.query),
+          URLQueryItem(name: "per_page", value: "20"),
+          URLQueryItem(name: "sort", value: "updated"),
+        ]
+        guard let url = components?.url else { continue }
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(token.token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue("2022-11-28", forHTTPHeaderField: "X-GitHub-Api-Version")
+        let (data, response) = try await requestHandler(request)
+        guard 200..<300 ~= response.statusCode else {
+          throw IntegrationServiceError.unsupportedResponseStatus(response.statusCode, String(data: data, encoding: .utf8) ?? "")
+        }
+        for item in try decoder.decode(GitHubIssueSearchResponse.self, from: data).items {
+          let repo = item.repositoryURL.flatMap { URL(string: $0)?.lastPathComponent } ?? "GitHub"
+          let since = item.createdAt.formatted(.dateTime.weekday(.wide))
+          result.append(Suggestion(
+            id: "github-\(item.id)-\(search.review ? "review" : "assigned")",
+            source: .github,
+            title: search.review ? "Review “\(item.title)”" : item.title,
+            place: "\(repo) · \(search.review ? "review requested" : "assigned to you")",
+            quote: search.review ? "Pull request waiting on your review since \(since)." : "Assigned to you since \(since).",
+            due: search.review ? Calendar.current.startOfDay(for: now) : nil,
+            url: item.htmlURL,
+            createdAt: item.updatedAt ?? item.createdAt
+          ))
+        }
+      }
+    }
+    return result
+  }
+
   /// A PR with eighty comments is mostly "LGTM" and resolved chatter; the
   /// prompt budget is better spent on the body and the review verdicts.
   static let commentLimit = 30
@@ -995,6 +1038,8 @@ private struct GitHubIssue: Codable {
   let state: String
   let htmlURL: String
   let createdAt: Date
+  let updatedAt: Date?
+  let repositoryURL: String?
 
   enum CodingKeys: String, CodingKey {
     case id
@@ -1003,6 +1048,8 @@ private struct GitHubIssue: Codable {
     case state
     case htmlURL = "html_url"
     case createdAt = "created_at"
+    case updatedAt = "updated_at"
+    case repositoryURL = "repository_url"
   }
 }
 

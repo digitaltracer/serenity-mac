@@ -111,6 +111,7 @@ struct PhoneTodayView: View {
           if !proposals.isEmpty {
             FocusProposalsCard(proposals: proposals, compact: true)
           }
+          TodaySuggestedCard(compact: true)
           ForEach(order(now), id: \.self) { card in
             cardView(card, now: now)
           }

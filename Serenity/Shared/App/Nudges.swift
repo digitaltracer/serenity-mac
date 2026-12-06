@@ -39,6 +39,7 @@ struct NudgePreferences: Codable, Equatable {
   var planDay = Timed(enabled: false, time: ClockTime(hour: 8, minute: 30))
   var meetingFollowUps = false
   var standupReady = false
+  var suggestedTasks = false
   var quietStart = ClockTime(hour: 22, minute: 0)
   var quietEnd = ClockTime(hour: 7, minute: 0)
   var quieterWeekends = true
@@ -56,6 +57,7 @@ struct NudgePreferences: Codable, Equatable {
     planDay = try container.decodeIfPresent(Timed.self, forKey: .planDay) ?? defaults.planDay
     meetingFollowUps = try container.decodeIfPresent(Bool.self, forKey: .meetingFollowUps) ?? defaults.meetingFollowUps
     standupReady = try container.decodeIfPresent(Bool.self, forKey: .standupReady) ?? defaults.standupReady
+    suggestedTasks = try container.decodeIfPresent(Bool.self, forKey: .suggestedTasks) ?? defaults.suggestedTasks
     quietStart = try container.decodeIfPresent(ClockTime.self, forKey: .quietStart) ?? defaults.quietStart
     quietEnd = try container.decodeIfPresent(ClockTime.self, forKey: .quietEnd) ?? defaults.quietEnd
     quieterWeekends = try container.decodeIfPresent(Bool.self, forKey: .quieterWeekends) ?? defaults.quieterWeekends
@@ -76,7 +78,7 @@ struct NudgePreferences: Codable, Equatable {
   }
 
   var anyEnabled: Bool {
-    morningBrief.enabled || routinesAtRisk || eveningShutdown.enabled || journal.enabled || planDay.enabled || meetingFollowUps || standupReady
+    morningBrief.enabled || routinesAtRisk || eveningShutdown.enabled || journal.enabled || planDay.enabled || meetingFollowUps || standupReady || suggestedTasks
   }
 }
 
@@ -97,6 +99,7 @@ enum NudgePlan {
     case focus
     case followUp = "follow-up"
     case standup
+    case suggested
     case undoMove = "undo-move"
     case undoBook = "undo-book"
   }
@@ -554,6 +557,25 @@ enum NudgePlan {
       body: "\(source) \(meeting.title) starts at \(starts).",
       category: Category.standup,
       userInfo: [Info.kind: Kind.standup.rawValue, Info.day: key]
+    )
+  }
+
+  // MARK: Suggested tasks
+
+  /// One tap for suggestions first seen on this device in the last 12 hours, a minute after the newest.
+  static func suggestionNudge(pending: [Suggestion], firstSeen: [String: Date], _ context: Context) -> NotifiableOccurrence? {
+    guard context.preferences.suggestedTasks else { return nil }
+    let recent = pending.filter { firstSeen[$0.id].map { context.now.timeIntervalSince($0) < 12 * 3_600 } ?? false }
+    guard let newest = recent.compactMap({ firstSeen[$0.id] }).max() else { return nil }
+    let fire = newest.addingTimeInterval(60)
+    if context.preferences.quieterWeekends && context.calendar.isDateInWeekend(fire) { return nil }
+    let ids = recent.map(\.id).sorted().joined(separator: ",")
+    return NotifiableOccurrence(
+      id: "\(prefix)suggested:\(StableHash.hex(ids))",
+      fireDate: fire,
+      title: recent.count == 1 ? "Suggested: \(recent[0].title)" : "\(recent.count) suggestions for you",
+      body: recent.count == 1 ? recent[0].place : recent.prefix(3).map(\.title).joined(separator: " · "),
+      userInfo: [Info.kind: Kind.suggested.rawValue]
     )
   }
 
