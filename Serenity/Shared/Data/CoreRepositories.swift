@@ -153,8 +153,29 @@ protocol CoreGoalRepository {
   func delete(id: String) throws
 }
 
+protocol CoreRoutineRepository {
+  func fetchAll() throws -> [RoutineEntity]
+  func fetchByID(_ id: String) throws -> RoutineEntity?
+  func save(_ routine: RoutineEntity) throws
+  func delete(id: String) throws
+}
+
+protocol CoreFocusBlockRepository {
+  func fetchAll() throws -> [FocusBlockEntity]
+  func fetchByID(_ id: String) throws -> FocusBlockEntity?
+  func save(_ block: FocusBlockEntity) throws
+  func delete(id: String) throws
+}
+
+protocol CoreRoutineCheckRepository {
+  func fetchAll() throws -> [RoutineCheckEntity]
+  func fetchByID(_ id: String) throws -> RoutineCheckEntity?
+  func save(_ check: RoutineCheckEntity) throws
+  func delete(id: String) throws
+}
+
 final class GRDBTaskRepository: CoreTaskRepository {
-  private let dbQueue: DatabaseQueue
+  let dbQueue: DatabaseQueue
 
   init(dbQueue: DatabaseQueue) {
     self.dbQueue = dbQueue
@@ -178,78 +199,91 @@ final class GRDBTaskRepository: CoreTaskRepository {
   }
 
   func save(_ task: TaskEntity) throws {
+    try dbQueue.write { db in
+      try save(task, in: db)
+    }
+  }
+
+  func save(_ task: TaskEntity, in db: Database) throws {
     let tagsJSON = try CoreRepositoryCodec.encodeJSON(task.tags)
     let subtasksJSON = try CoreRepositoryCodec.encodeJSON(task.subtasks)
+    let activityJSON = try CoreRepositoryCodec.encodeJSON(task.activity)
     let recurringJSON = try task.recurring.map { try CoreRepositoryCodec.encodeJSON($0) }
 
-    try dbQueue.write { db in
-      try db.execute(
-        sql: """
-        INSERT INTO tasks (
-          id,
-          title,
-          notes,
-          description,
-          completed,
-          completed_at,
-          priority,
-          due_at,
-          due_date,
-          project_id,
-          tags_json,
-          subtasks_json,
-          recurring_json,
-          user_id,
-          created_at,
-          updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-          title = excluded.title,
-          notes = excluded.notes,
-          description = excluded.description,
-          completed = excluded.completed,
-          completed_at = excluded.completed_at,
-          priority = excluded.priority,
-          due_at = excluded.due_at,
-          due_date = excluded.due_date,
-          project_id = excluded.project_id,
-          tags_json = excluded.tags_json,
-          subtasks_json = excluded.subtasks_json,
-          recurring_json = excluded.recurring_json,
-          user_id = excluded.user_id,
-          updated_at = excluded.updated_at;
-        """,
-        arguments: [
-          task.id,
-          task.title,
-          task.description,
-          task.description,
-          task.completed ? 1 : 0,
-          task.completedAt.map(CoreRepositoryCodec.encodeDate),
-          task.priority.rawValue,
-          task.dueDate.map(CoreRepositoryCodec.encodeDate),
-          task.dueDate.map(CoreRepositoryCodec.encodeDate),
-          task.projectId,
-          tagsJSON,
-          subtasksJSON,
-          recurringJSON,
-          task.userId,
-          CoreRepositoryCodec.encodeDate(task.createdAt),
-          CoreRepositoryCodec.encodeDate(task.updatedAt),
-        ]
-      )
-    }
+    try db.execute(
+      sql: """
+      INSERT INTO tasks (
+        id,
+        title,
+        notes,
+        description,
+        completed,
+        completed_at,
+        priority,
+        due_at,
+        due_date,
+        project_id,
+        tags_json,
+        subtasks_json,
+        activity_json,
+        recurring_json,
+        user_id,
+        created_at,
+        updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        title = excluded.title,
+        notes = excluded.notes,
+        description = excluded.description,
+        completed = excluded.completed,
+        completed_at = excluded.completed_at,
+        priority = excluded.priority,
+        due_at = excluded.due_at,
+        due_date = excluded.due_date,
+        project_id = excluded.project_id,
+        tags_json = excluded.tags_json,
+        subtasks_json = excluded.subtasks_json,
+        activity_json = excluded.activity_json,
+        recurring_json = excluded.recurring_json,
+        user_id = excluded.user_id,
+        updated_at = excluded.updated_at;
+      """,
+      arguments: [
+        task.id,
+        task.title,
+        task.description,
+        task.description,
+        task.completed ? 1 : 0,
+        task.completedAt.map(CoreRepositoryCodec.encodeDate),
+        task.priority.rawValue,
+        task.dueDate.map(CoreRepositoryCodec.encodeDate),
+        task.dueDate.map(CoreRepositoryCodec.encodeDate),
+        task.projectId,
+        tagsJSON,
+        subtasksJSON,
+        activityJSON,
+        recurringJSON,
+        task.userId,
+        CoreRepositoryCodec.encodeDate(task.createdAt),
+        CoreRepositoryCodec.encodeDate(task.updatedAt),
+      ]
+    )
   }
 
   func delete(id: String) throws {
     try dbQueue.write { db in
-      try db.execute(sql: "DELETE FROM tasks WHERE id = ?;", arguments: [id])
+      try delete(id: id, in: db)
     }
+  }
+
+  func delete(id: String, in db: Database) throws {
+    try db.execute(sql: "DELETE FROM tasks WHERE id = ?;", arguments: [id])
   }
 
   private static func makeTask(from row: Row) throws -> TaskEntity {
     let tags: [String] = try CoreRepositoryCodec.decodeJSONOrDefault([String].self, from: row["tags_json"], default: [])
     let subtasks: [TaskSubtask] = try CoreRepositoryCodec.decodeJSONOrDefault([TaskSubtask].self, from: row["subtasks_json"], default: [])
+    let activity: [TaskActivityEntry] = try CoreRepositoryCodec.decodeJSONOrDefault([TaskActivityEntry].self, from: row["activity_json"], default: [])
 
     let recurringValue: String? = row["recurring_json"]
     let recurring = try recurringValue.flatMap {
@@ -272,13 +306,14 @@ final class GRDBTaskRepository: CoreTaskRepository {
       updatedAt: try CoreRepositoryCodec.decodeDate(row["updated_at"]),
       subtasks: subtasks,
       recurring: recurring,
-      userId: row["user_id"]
+      userId: row["user_id"],
+      activity: activity
     )
   }
 }
 
 final class GRDBProjectRepository: CoreProjectRepository {
-  private let dbQueue: DatabaseQueue
+  let dbQueue: DatabaseQueue
 
   init(dbQueue: DatabaseQueue) {
     self.dbQueue = dbQueue
@@ -309,47 +344,55 @@ final class GRDBProjectRepository: CoreProjectRepository {
 
   func save(_ project: ProjectEntity) throws {
     try dbQueue.write { db in
-      try db.execute(
-        sql: """
-        INSERT INTO projects (
-          id,
-          name,
-          description,
-          color,
-          icon,
-          archived,
-          user_id,
-          created_at,
-          updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-          name = excluded.name,
-          description = excluded.description,
-          color = excluded.color,
-          icon = excluded.icon,
-          archived = excluded.archived,
-          user_id = excluded.user_id,
-          updated_at = excluded.updated_at;
-        """,
-        arguments: [
-          project.id,
-          project.name,
-          project.description,
-          project.color,
-          project.icon,
-          project.archived ? 1 : 0,
-          project.userId,
-          CoreRepositoryCodec.encodeDate(project.createdAt),
-          CoreRepositoryCodec.encodeDate(project.updatedAt),
-        ]
-      )
+      try save(project, in: db)
     }
+  }
+
+  func save(_ project: ProjectEntity, in db: Database) throws {
+    try db.execute(
+      sql: """
+      INSERT INTO projects (
+        id,
+        name,
+        description,
+        color,
+        icon,
+        archived,
+        user_id,
+        created_at,
+        updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        name = excluded.name,
+        description = excluded.description,
+        color = excluded.color,
+        icon = excluded.icon,
+        archived = excluded.archived,
+        user_id = excluded.user_id,
+        updated_at = excluded.updated_at;
+      """,
+      arguments: [
+        project.id,
+        project.name,
+        project.description,
+        project.color,
+        project.icon,
+        project.archived ? 1 : 0,
+        project.userId,
+        CoreRepositoryCodec.encodeDate(project.createdAt),
+        CoreRepositoryCodec.encodeDate(project.updatedAt),
+      ]
+    )
   }
 
   func delete(id: String) throws {
     try dbQueue.write { db in
-      try db.execute(sql: "DELETE FROM projects WHERE id = ?;", arguments: [id])
+      try delete(id: id, in: db)
     }
+  }
+
+  func delete(id: String, in db: Database) throws {
+    try db.execute(sql: "DELETE FROM projects WHERE id = ?;", arguments: [id])
   }
 
   private static func makeProject(from row: Row) throws -> ProjectEntity {
@@ -368,7 +411,7 @@ final class GRDBProjectRepository: CoreProjectRepository {
 }
 
 final class GRDBJournalRepository: CoreJournalRepository {
-  private let dbQueue: DatabaseQueue
+  let dbQueue: DatabaseQueue
 
   init(dbQueue: DatabaseQueue) {
     self.dbQueue = dbQueue
@@ -407,57 +450,66 @@ final class GRDBJournalRepository: CoreJournalRepository {
   }
 
   func save(_ entry: JournalEntryEntity) throws {
+    try dbQueue.write { db in
+      try save(entry, in: db)
+    }
+  }
+
+  func save(_ entry: JournalEntryEntity, in db: Database) throws {
     let tagsJSON = try CoreRepositoryCodec.encodeJSON(entry.tags)
     let attachmentsJSON = try CoreRepositoryCodec.encodeJSON(entry.attachments)
 
-    try dbQueue.write { db in
-      try db.execute(
-        sql: """
-        INSERT INTO journal_entries (
-          id,
-          title,
-          content,
-          date,
-          tags_json,
-          pinned,
-          mood,
-          attachments_json,
-          user_id,
-          created_at,
-          updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-          title = excluded.title,
-          content = excluded.content,
-          date = excluded.date,
-          tags_json = excluded.tags_json,
-          pinned = excluded.pinned,
-          mood = excluded.mood,
-          attachments_json = excluded.attachments_json,
-          user_id = excluded.user_id,
-          updated_at = excluded.updated_at;
-        """,
-        arguments: [
-          entry.id,
-          entry.title,
-          entry.content,
-          CoreRepositoryCodec.encodeDate(entry.date),
-          tagsJSON,
-          entry.pinned ? 1 : 0,
-          entry.mood?.rawValue,
-          attachmentsJSON,
-          entry.userId,
-          CoreRepositoryCodec.encodeDate(entry.createdAt),
-          CoreRepositoryCodec.encodeDate(entry.updatedAt),
-        ]
-      )
-    }
+    try db.execute(
+      sql: """
+      INSERT INTO journal_entries (
+        id,
+        title,
+        content,
+        date,
+        tags_json,
+        pinned,
+        mood,
+        attachments_json,
+        user_id,
+        created_at,
+        updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        title = excluded.title,
+        content = excluded.content,
+        date = excluded.date,
+        tags_json = excluded.tags_json,
+        pinned = excluded.pinned,
+        mood = excluded.mood,
+        attachments_json = excluded.attachments_json,
+        user_id = excluded.user_id,
+        updated_at = excluded.updated_at;
+      """,
+      arguments: [
+        entry.id,
+        // The column is NOT NULL from the first schema; an untitled entry is stored as "".
+        entry.title ?? "",
+        entry.content,
+        CoreRepositoryCodec.encodeDate(entry.date),
+        tagsJSON,
+        entry.pinned ? 1 : 0,
+        entry.mood?.rawValue,
+        attachmentsJSON,
+        entry.userId,
+        CoreRepositoryCodec.encodeDate(entry.createdAt),
+        CoreRepositoryCodec.encodeDate(entry.updatedAt),
+      ]
+    )
   }
 
   func delete(id: String) throws {
     try dbQueue.write { db in
-      try db.execute(sql: "DELETE FROM journal_entries WHERE id = ?;", arguments: [id])
+      try delete(id: id, in: db)
     }
+  }
+
+  func delete(id: String, in db: Database) throws {
+    try db.execute(sql: "DELETE FROM journal_entries WHERE id = ?;", arguments: [id])
   }
 
   private static func makeEntry(from row: Row) throws -> JournalEntryEntity {
@@ -473,7 +525,7 @@ final class GRDBJournalRepository: CoreJournalRepository {
 
     return JournalEntryEntity(
       id: row["id"],
-      title: row["title"],
+      title: (row["title"] as String?).flatMap { $0.isEmpty ? nil : $0 },
       content: row["content"],
       date: try CoreRepositoryCodec.decodeDate(dateValue ?? fallbackDate),
       tags: tags,
@@ -488,7 +540,7 @@ final class GRDBJournalRepository: CoreJournalRepository {
 }
 
 final class GRDBGoalRepository: CoreGoalRepository {
-  private let dbQueue: DatabaseQueue
+  let dbQueue: DatabaseQueue
 
   init(dbQueue: DatabaseQueue) {
     self.dbQueue = dbQueue
@@ -519,67 +571,75 @@ final class GRDBGoalRepository: CoreGoalRepository {
   }
 
   func save(_ goal: GoalEntity) throws {
+    try dbQueue.write { db in
+      try save(goal, in: db)
+    }
+  }
+
+  func save(_ goal: GoalEntity, in db: Database) throws {
     let configJSON = try CoreRepositoryCodec.encodeJSON(goal.config)
     let progressJSON = try CoreRepositoryCodec.encodeJSON(goal.progress)
     let remindersJSON = try CoreRepositoryCodec.encodeJSON(goal.reminders)
 
-    try dbQueue.write { db in
-      try db.execute(
-        sql: """
-        INSERT INTO goals (
-          id,
-          title,
-          description,
-          type,
-          config_json,
-          progress_json,
-          status,
-          priority,
-          reminders_json,
-          user_id,
-          target_value,
-          progress_value,
-          created_at,
-          updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-          title = excluded.title,
-          description = excluded.description,
-          type = excluded.type,
-          config_json = excluded.config_json,
-          progress_json = excluded.progress_json,
-          status = excluded.status,
-          priority = excluded.priority,
-          reminders_json = excluded.reminders_json,
-          user_id = excluded.user_id,
-          target_value = excluded.target_value,
-          progress_value = excluded.progress_value,
-          updated_at = excluded.updated_at;
-        """,
-        arguments: [
-          goal.id,
-          goal.title,
-          goal.description,
-          goal.type.rawValue,
-          configJSON,
-          progressJSON,
-          goal.status.rawValue,
-          goal.priority.rawValue,
-          remindersJSON,
-          goal.userId,
-          goal.progress.target,
-          goal.progress.current,
-          CoreRepositoryCodec.encodeDate(goal.createdAt),
-          CoreRepositoryCodec.encodeDate(goal.updatedAt),
-        ]
-      )
-    }
+    try db.execute(
+      sql: """
+      INSERT INTO goals (
+        id,
+        title,
+        description,
+        type,
+        config_json,
+        progress_json,
+        status,
+        priority,
+        reminders_json,
+        user_id,
+        target_value,
+        progress_value,
+        created_at,
+        updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        title = excluded.title,
+        description = excluded.description,
+        type = excluded.type,
+        config_json = excluded.config_json,
+        progress_json = excluded.progress_json,
+        status = excluded.status,
+        priority = excluded.priority,
+        reminders_json = excluded.reminders_json,
+        user_id = excluded.user_id,
+        target_value = excluded.target_value,
+        progress_value = excluded.progress_value,
+        updated_at = excluded.updated_at;
+      """,
+      arguments: [
+        goal.id,
+        goal.title,
+        goal.description,
+        goal.type.rawValue,
+        configJSON,
+        progressJSON,
+        goal.status.rawValue,
+        goal.priority.rawValue,
+        remindersJSON,
+        goal.userId,
+        goal.progress.target,
+        goal.progress.current,
+        CoreRepositoryCodec.encodeDate(goal.createdAt),
+        CoreRepositoryCodec.encodeDate(goal.updatedAt),
+      ]
+    )
   }
 
   func delete(id: String) throws {
     try dbQueue.write { db in
-      try db.execute(sql: "DELETE FROM goals WHERE id = ?;", arguments: [id])
+      try delete(id: id, in: db)
     }
+  }
+
+  func delete(id: String, in db: Database) throws {
+    try db.execute(sql: "DELETE FROM goals WHERE id = ?;", arguments: [id])
   }
 
   private static func makeGoal(from row: Row) throws -> GoalEntity {
@@ -625,25 +685,322 @@ final class GRDBGoalRepository: CoreGoalRepository {
   }
 }
 
+final class GRDBRoutineRepository: CoreRoutineRepository {
+  let dbQueue: DatabaseQueue
+
+  init(dbQueue: DatabaseQueue) {
+    self.dbQueue = dbQueue
+  }
+
+  func fetchAll() throws -> [RoutineEntity] {
+    try dbQueue.read { db in
+      let rows = try Row.fetchAll(db, sql: "SELECT * FROM routines ORDER BY created_at ASC;")
+      return try rows.map(Self.makeRoutine(from:))
+    }
+  }
+
+  func fetchByID(_ id: String) throws -> RoutineEntity? {
+    try dbQueue.read { db in
+      try Row.fetchOne(db, sql: "SELECT * FROM routines WHERE id = ?;", arguments: [id]).map(Self.makeRoutine(from:))
+    }
+  }
+
+  func save(_ routine: RoutineEntity) throws {
+    try dbQueue.write { db in
+      try save(routine, in: db)
+    }
+  }
+
+  func save(_ routine: RoutineEntity, in db: Database) throws {
+    try db.execute(
+      sql: """
+      INSERT INTO routines (id, title, schedule_json, time_of_day, archived, created_at, updated_at, kind, plan_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        title = excluded.title,
+        schedule_json = excluded.schedule_json,
+        time_of_day = excluded.time_of_day,
+        archived = excluded.archived,
+        updated_at = excluded.updated_at,
+        kind = excluded.kind,
+        plan_json = excluded.plan_json;
+      """,
+      arguments: [
+        routine.id,
+        routine.title,
+        try CoreRepositoryCodec.encodeJSON(routine.schedule),
+        routine.timeOfDay.rawValue,
+        routine.archived ? 1 : 0,
+        CoreRepositoryCodec.encodeDate(routine.createdAt),
+        CoreRepositoryCodec.encodeDate(routine.updatedAt),
+        routine.kind == .standard ? nil : routine.kind.rawValue,
+        try routine.plan.map { try WorkoutCodec.encode($0) },
+      ]
+    )
+  }
+
+  func delete(id: String) throws {
+    try dbQueue.write { db in
+      try delete(id: id, in: db)
+    }
+  }
+
+  func delete(id: String, in db: Database) throws {
+    try db.execute(sql: "DELETE FROM routines WHERE id = ?;", arguments: [id])
+  }
+
+  private static func makeRoutine(from row: Row) throws -> RoutineEntity {
+    RoutineEntity(
+      id: row["id"],
+      title: row["title"],
+      schedule: try CoreRepositoryCodec.decodeJSONOrDefault(RoutineSchedule.self, from: row["schedule_json"], default: .daily),
+      timeOfDay: RoutineTimeOfDay(rawValue: (row["time_of_day"] as String?) ?? "") ?? .anytime,
+      archived: (row["archived"] as Int? ?? 0) == 1,
+      createdAt: try CoreRepositoryCodec.decodeDate(row["created_at"]),
+      updatedAt: try CoreRepositoryCodec.decodeDate(row["updated_at"]),
+      kind: RoutineKind(rawValue: (row["kind"] as String?) ?? "") ?? .standard,
+      plan: WorkoutCodec.decodePlan(row["plan_json"])
+    )
+  }
+}
+
+final class GRDBRoutineCheckRepository: CoreRoutineCheckRepository {
+  let dbQueue: DatabaseQueue
+
+  init(dbQueue: DatabaseQueue) {
+    self.dbQueue = dbQueue
+  }
+
+  func fetchAll() throws -> [RoutineCheckEntity] {
+    try dbQueue.read { db in
+      let rows = try Row.fetchAll(db, sql: "SELECT * FROM routine_checks ORDER BY day ASC;")
+      return try rows.map(Self.makeCheck(from:))
+    }
+  }
+
+  func fetchByID(_ id: String) throws -> RoutineCheckEntity? {
+    try dbQueue.read { db in
+      try Row.fetchOne(db, sql: "SELECT * FROM routine_checks WHERE id = ?;", arguments: [id]).map(Self.makeCheck(from:))
+    }
+  }
+
+  func save(_ check: RoutineCheckEntity) throws {
+    try dbQueue.write { db in
+      try save(check, in: db)
+    }
+  }
+
+  func save(_ check: RoutineCheckEntity, in db: Database) throws {
+    try db.execute(
+      sql: """
+      INSERT INTO routine_checks (id, routine_id, day, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        status = excluded.status,
+        updated_at = excluded.updated_at;
+      """,
+      arguments: [
+        check.id,
+        check.routineId,
+        check.day,
+        check.status.rawValue,
+        CoreRepositoryCodec.encodeDate(check.createdAt),
+        CoreRepositoryCodec.encodeDate(check.updatedAt),
+      ]
+    )
+  }
+
+  func delete(id: String) throws {
+    try dbQueue.write { db in
+      try delete(id: id, in: db)
+    }
+  }
+
+  func delete(id: String, in db: Database) throws {
+    try db.execute(sql: "DELETE FROM routine_checks WHERE id = ?;", arguments: [id])
+  }
+
+  private static func makeCheck(from row: Row) throws -> RoutineCheckEntity {
+    RoutineCheckEntity(
+      routineId: row["routine_id"],
+      day: row["day"],
+      status: RoutineCheckStatus(rawValue: (row["status"] as String?) ?? "") ?? .done,
+      createdAt: try CoreRepositoryCodec.decodeDate(row["created_at"]),
+      updatedAt: try CoreRepositoryCodec.decodeDate(row["updated_at"])
+    )
+  }
+}
+
+final class GRDBFocusBlockRepository: CoreFocusBlockRepository {
+  let dbQueue: DatabaseQueue
+
+  init(dbQueue: DatabaseQueue) {
+    self.dbQueue = dbQueue
+  }
+
+  func fetchAll() throws -> [FocusBlockEntity] {
+    try dbQueue.read { db in
+      let rows = try Row.fetchAll(db, sql: "SELECT * FROM focus_blocks ORDER BY start_at ASC;")
+      return try rows.map(Self.makeBlock(from:))
+    }
+  }
+
+  func fetchByID(_ id: String) throws -> FocusBlockEntity? {
+    try dbQueue.read { db in
+      try Row.fetchOne(db, sql: "SELECT * FROM focus_blocks WHERE id = ?;", arguments: [id]).map(Self.makeBlock(from:))
+    }
+  }
+
+  func save(_ block: FocusBlockEntity) throws {
+    try dbQueue.write { db in
+      try save(block, in: db)
+    }
+  }
+
+  func save(_ block: FocusBlockEntity, in db: Database) throws {
+    try db.execute(
+      sql: """
+      INSERT INTO focus_blocks (
+        id, title, start_at, end_at, goal_id, task_ids_json, status,
+        started_at, finished_at, logged_minutes, created_at, updated_at,
+        paused_at, paused_seconds, journal_entry_id, open_ended
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        title = excluded.title,
+        start_at = excluded.start_at,
+        end_at = excluded.end_at,
+        goal_id = excluded.goal_id,
+        task_ids_json = excluded.task_ids_json,
+        status = excluded.status,
+        started_at = excluded.started_at,
+        finished_at = excluded.finished_at,
+        logged_minutes = excluded.logged_minutes,
+        updated_at = excluded.updated_at,
+        paused_at = excluded.paused_at,
+        paused_seconds = excluded.paused_seconds,
+        journal_entry_id = excluded.journal_entry_id,
+        open_ended = excluded.open_ended;
+      """,
+      arguments: [
+        block.id,
+        block.title,
+        CoreRepositoryCodec.encodeDate(block.start),
+        CoreRepositoryCodec.encodeDate(block.end),
+        block.goalId,
+        try CoreRepositoryCodec.encodeJSON(block.taskIds),
+        block.status.rawValue,
+        block.startedAt.map(CoreRepositoryCodec.encodeDate),
+        block.finishedAt.map(CoreRepositoryCodec.encodeDate),
+        block.loggedMinutes,
+        CoreRepositoryCodec.encodeDate(block.createdAt),
+        CoreRepositoryCodec.encodeDate(block.updatedAt),
+        block.pausedAt.map(CoreRepositoryCodec.encodeDate),
+        block.pausedSeconds,
+        block.journalEntryId,
+        block.isOpenEnded ? 1 : 0,
+      ]
+    )
+  }
+
+  func delete(id: String) throws {
+    try dbQueue.write { db in
+      try delete(id: id, in: db)
+    }
+  }
+
+  func delete(id: String, in db: Database) throws {
+    try db.execute(sql: "DELETE FROM focus_blocks WHERE id = ?;", arguments: [id])
+  }
+
+  private static func makeBlock(from row: Row) throws -> FocusBlockEntity {
+    let startedAt: String? = row["started_at"]
+    let finishedAt: String? = row["finished_at"]
+    let pausedAt: String? = row["paused_at"]
+    return FocusBlockEntity(
+      id: row["id"],
+      title: row["title"],
+      start: try CoreRepositoryCodec.decodeDate(row["start_at"]),
+      end: try CoreRepositoryCodec.decodeDate(row["end_at"]),
+      goalId: row["goal_id"],
+      taskIds: try CoreRepositoryCodec.decodeJSONOrDefault([String].self, from: row["task_ids_json"], default: []),
+      status: FocusBlockStatus(rawValue: (row["status"] as String?) ?? "") ?? .planned,
+      startedAt: try startedAt.map { try CoreRepositoryCodec.decodeDate($0) },
+      finishedAt: try finishedAt.map { try CoreRepositoryCodec.decodeDate($0) },
+      loggedMinutes: row["logged_minutes"] ?? 0,
+      createdAt: try CoreRepositoryCodec.decodeDate(row["created_at"]),
+      updatedAt: try CoreRepositoryCodec.decodeDate(row["updated_at"]),
+      pausedAt: try pausedAt.map { try CoreRepositoryCodec.decodeDate($0) },
+      pausedSeconds: row["paused_seconds"] ?? 0,
+      journalEntryId: row["journal_entry_id"],
+      isOpenEnded: (row["open_ended"] as Int? ?? 0) == 1
+    )
+  }
+}
+
 struct GRDBCoreRepositorySet {
-  let tasks: GRDBTaskRepository
-  let projects: GRDBProjectRepository
-  let journal: GRDBJournalRepository
-  let goals: GRDBGoalRepository
+  /// Sync-aware task repository — every save/delete also enqueues a pending
+  /// sync change. The iCloud engine drains those into CloudKit, and pulled
+  /// remote records come back in via `applyRemoteUpsert(_:)`/`applyRemoteDelete(id:)`.
+  let tasks: SyncAwareTaskRepository
+  let projects: SyncAwareProjectRepository
+  let journal: SyncAwareJournalRepository
+  let goals: SyncAwareGoalRepository
+  let routines: SyncAwareRoutineRepository
+  let routineChecks: SyncAwareRoutineCheckRepository
+  let focusBlocks: SyncAwareFocusBlockRepository
+  let weeklyReviews: SyncAwareWeeklyReviewRepository
+  let workouts: SyncAwareWorkoutRepository
+  let pendingSyncChanges: PendingSyncChangeStore
+  let cloudSyncState: CloudSyncStateStore
+  let cloudSyncRecords: GRDBCloudSyncRecordStore
 
   static func make(databasePath: String) throws -> GRDBCoreRepositorySet {
-    var configuration = Configuration()
-    configuration.prepareDatabase { db in
-      try db.execute(sql: "PRAGMA foreign_keys = ON")
-    }
+    make(dbQueue: try DatabaseQueue(path: databasePath, configuration: DatabaseMigrationRunner.configuration()))
+  }
 
-    let dbQueue = try DatabaseQueue(path: databasePath, configuration: configuration)
+  static func make(dbQueue: DatabaseQueue) -> GRDBCoreRepositorySet {
+    let pendingStore = GRDBPendingSyncChangeStore(dbQueue: dbQueue)
 
     return GRDBCoreRepositorySet(
-      tasks: GRDBTaskRepository(dbQueue: dbQueue),
-      projects: GRDBProjectRepository(dbQueue: dbQueue),
-      journal: GRDBJournalRepository(dbQueue: dbQueue),
-      goals: GRDBGoalRepository(dbQueue: dbQueue)
+      tasks: SyncAwareTaskRepository(
+        underlying: GRDBTaskRepository(dbQueue: dbQueue),
+        pendingStore: pendingStore
+      ),
+      projects: SyncAwareProjectRepository(
+        underlying: GRDBProjectRepository(dbQueue: dbQueue),
+        pendingStore: pendingStore
+      ),
+      journal: SyncAwareJournalRepository(
+        underlying: GRDBJournalRepository(dbQueue: dbQueue),
+        pendingStore: pendingStore
+      ),
+      goals: SyncAwareGoalRepository(
+        underlying: GRDBGoalRepository(dbQueue: dbQueue),
+        pendingStore: pendingStore
+      ),
+      routines: SyncAwareRoutineRepository(
+        underlying: GRDBRoutineRepository(dbQueue: dbQueue),
+        pendingStore: pendingStore
+      ),
+      routineChecks: SyncAwareRoutineCheckRepository(
+        underlying: GRDBRoutineCheckRepository(dbQueue: dbQueue),
+        pendingStore: pendingStore
+      ),
+      focusBlocks: SyncAwareFocusBlockRepository(
+        underlying: GRDBFocusBlockRepository(dbQueue: dbQueue),
+        pendingStore: pendingStore
+      ),
+      weeklyReviews: SyncAwareWeeklyReviewRepository(
+        underlying: GRDBWeeklyReviewRepository(dbQueue: dbQueue),
+        pendingStore: pendingStore
+      ),
+      workouts: SyncAwareWorkoutRepository(
+        underlying: GRDBWorkoutRepository(dbQueue: dbQueue),
+        pendingStore: pendingStore
+      ),
+      pendingSyncChanges: pendingStore,
+      cloudSyncState: GRDBCloudSyncStateStore(dbQueue: dbQueue),
+      cloudSyncRecords: GRDBCloudSyncRecordStore(dbQueue: dbQueue)
     )
   }
 }

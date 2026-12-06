@@ -1,2 +1,29 @@
 .build/
 .swiftpm/
+.env
+.env.local
+.env.*.local
+Serenity/Config/*.local.xcconfig
+scripts/release-macos.env
+scripts/release-macos.env.example
+dist/
+GoogleAuth.local.xcconfig
+GoogleAuth.xcconfig
+
+# macOS Finder noise
+.DS_Store
+
+# Claude Code session state
+.claude/
+
+# Brainstorm server state (pids, ports, tokens, scratch renders)
+.superpowers/
+
+# Xcode per-user state (always per-developer)
+xcuserdata/
+
+# Xcode workspace SwiftPM cache (Package.resolved at repo root is canonical)
+Serenity.xcodeproj/project.xcworkspace/xcshareddata/
+
+# Local screenshots
+screenshots/

@@ -16,8 +16,29 @@
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
   <string>$(MARKETING_VERSION)</string>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeRole</key>
+      <string>Editor</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>$(GOOGLE_REVERSED_CLIENT_ID)</string>
+      </array>
+    </dict>
+  </array>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Serenity records voice captures so they can be transcribed into tasks, journal entries and check-ins.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Serenity transcribes voice captures on this device when OpenAI isn't set up or can't be reached.</string>
   <key>CFBundleVersion</key>
   <string>$(CURRENT_PROJECT_VERSION)</string>
+  <key>SLACK_CLIENT_ID</key>
+  <string>$(SLACK_CLIENT_ID)</string>
+  <key>GOOGLE_CLIENT_ID</key>
+  <string>$(GOOGLE_CLIENT_ID)</string>
+  <key>GOOGLE_REVERSED_CLIENT_ID</key>
+  <string>$(GOOGLE_REVERSED_CLIENT_ID)</string>
   <key>LSMinimumSystemVersion</key>
   <string>$(MACOSX_DEPLOYMENT_TARGET)</string>
   <key>NSPrincipalClass</key>

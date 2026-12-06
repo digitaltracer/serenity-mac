@@ -1,0 +1,440 @@
+import CloudKit
+import Foundation
+import XCTest
+@testable import SerenityMac
+
+final class ICloudSyncTests: XCTestCase {
+  // MARK: - Pending change ledger
+
+  func testEnqueueRecordsPendingChangeAndCoalescesUpdates() async throws {
+    let repositories = try await makeRepositorySet()
+    let store = repositories.pendingSyncChanges
+
+    try store.enqueue(entityType: SyncEntityType.task, entityId: "task-1", operation: .upsert)
+    try store.enqueue(entityType: SyncEntityType.task, entityId: "task-1", operation: .upsert)
+    try store.enqueue(entityType: SyncEntityType.task, entityId: "task-2", operation: .delete)
+
+    let pending = try store.fetchPending(limit: 10)
+    XCTAssertEqual(pending.count, 2)
+    XCTAssertEqual(Set(pending.map(\.entityId)), Set(["task-1", "task-2"]))
+
+    // Successive upserts on the same target collapse to a single row, so
+    // attempts stays at 0 (the unique index re-keys the row).
+    let task1Pending = pending.first { $0.entityId == "task-1" }
+    XCTAssertEqual(task1Pending?.operation, .upsert)
+    XCTAssertEqual(task1Pending?.attempts, 0)
+  }
+
+  func testSyncAwareTaskRepositoryEnqueuesOnSaveAndDelete() async throws {
+    let repositories = try await makeRepositorySet()
+    let now = Date()
+
+    let task = TaskEntity(
+      id: UUID().uuidString,
+      title: "Sync me",
+      description: nil,
+      completed: false,
+      completedAt: nil,
+      priority: .medium,
+      dueDate: nil,
+      projectId: nil,
+      tags: [],
+      createdAt: now,
+      updatedAt: now,
+      subtasks: [],
+      recurring: nil,
+      userId: nil
+    )
+
+    try repositories.tasks.save(task)
+    XCTAssertEqual(try repositories.pendingSyncChanges.count(), 1)
+
+    try repositories.tasks.delete(id: task.id)
+    let pending = try repositories.pendingSyncChanges.fetchPending(limit: 10)
+    XCTAssertEqual(pending.count, 1)
+    XCTAssertEqual(pending.first?.operation, .delete)
+  }
+
+  func testSyncAwareProjectAndGoalRepositoriesEnqueueOnMutations() async throws {
+    let (repositories, _, _) = try await makeRepositoryBundle()
+    let now = Date()
+    let project = makeProject(now: now)
+    let goal = makeGoal(now: now)
+
+    try repositories.projects.save(project)
+    try repositories.goals.save(goal)
+
+    var pending = try repositories.pendingSyncChanges.fetchPending(limit: 20)
+    XCTAssertEqual(Set(pending.map(\.entityType)), Set([SyncEntityType.project, SyncEntityType.goal]))
+
+    try repositories.pendingSyncChanges.markCompleted(ids: pending.map(\.id))
+    try repositories.projects.delete(id: project.id)
+    try repositories.goals.delete(id: goal.id)
+
+    pending = try repositories.pendingSyncChanges.fetchPending(limit: 20)
+    XCTAssertEqual(pending.count, 2)
+    XCTAssertTrue(pending.allSatisfy { $0.operation == .delete })
+  }
+
+  func testApplyRemoteUpsertSkipsLedger() async throws {
+    let repositories = try await makeRepositorySet()
+    let now = Date()
+
+    let task = TaskEntity(
+      id: UUID().uuidString,
+      title: "Pulled",
+      description: nil,
+      completed: false,
+      completedAt: nil,
+      priority: .low,
+      dueDate: nil,
+      projectId: nil,
+      tags: ["from-cloud"],
+      createdAt: now,
+      updatedAt: now,
+      subtasks: [],
+      recurring: nil,
+      userId: nil
+    )
+
+    try repositories.tasks.applyRemoteUpsert(task)
+
+    let saved = try repositories.tasks.fetchByID(task.id)
+    XCTAssertNotNil(saved)
+    XCTAssertEqual(try repositories.pendingSyncChanges.count(), 0)
+  }
+
+  func testApplyRemoteUpsertForAllSyncedTypesSkipsLedger() async throws {
+    let (repositories, aiRepositories, _) = try await makeRepositoryBundle()
+    let now = Date(timeIntervalSince1970: 1_700_000_000)
+    let project = makeProject(now: now)
+    let goal = makeGoal(now: now)
+    _ = aiRepositories
+
+    try repositories.projects.applyRemoteUpsert(project)
+    try repositories.goals.applyRemoteUpsert(goal)
+
+    XCTAssertEqual(try repositories.pendingSyncChanges.count(), 0)
+    XCTAssertEqual(try repositories.projects.fetchByID(project.id), project)
+    XCTAssertEqual(try repositories.goals.fetchByID(goal.id), goal)
+  }
+
+  func testMarkCompletedRemovesEntries() async throws {
+    let repositories = try await makeRepositorySet()
+    let store = repositories.pendingSyncChanges
+
+    try store.enqueue(entityType: SyncEntityType.task, entityId: "a", operation: .upsert)
+    try store.enqueue(entityType: SyncEntityType.task, entityId: "b", operation: .upsert)
+
+    let pending = try store.fetchPending(limit: 10)
+    try store.markCompleted(ids: pending.map(\.id))
+
+    XCTAssertEqual(try store.count(), 0)
+  }
+
+  func testMarkFailedIncrementsAttemptsAndRecordsError() async throws {
+    let repositories = try await makeRepositorySet()
+    let store = repositories.pendingSyncChanges
+
+    try store.enqueue(entityType: SyncEntityType.task, entityId: "a", operation: .upsert)
+    let initial = try store.fetchPending(limit: 10)
+
+    try store.markFailed(ids: initial.map(\.id), error: "network down")
+
+    let after = try store.fetchPending(limit: 10)
+    XCTAssertEqual(after.first?.attempts, 1)
+    XCTAssertEqual(after.first?.lastError, "network down")
+    XCTAssertNotNil(after.first?.lastAttemptAt)
+  }
+
+  // MARK: - Cloud-sync state store
+
+  func testCloudSyncStateRoundTripsBlobs() async throws {
+    let repositories = try await makeRepositorySet()
+    let store = repositories.cloudSyncState
+
+    XCTAssertNil(try store.loadValue(forKey: "token"))
+
+    let payload = Data([0x01, 0x02, 0x03, 0x04])
+    try store.saveValue(payload, forKey: "token")
+    XCTAssertEqual(try store.loadValue(forKey: "token"), payload)
+
+    try store.saveValue(nil, forKey: "token")
+    XCTAssertNil(try store.loadValue(forKey: "token"))
+  }
+
+  // MARK: - CKRecord round-trip
+
+  func testTaskRecordRoundTripPreservesAllFields() throws {
+    let now = Date(timeIntervalSince1970: 1_700_000_000)
+    let task = TaskEntity(
+      id: "task-1",
+      title: "Review PR",
+      description: "Look at the journal sync diff",
+      completed: false,
+      completedAt: nil,
+      priority: .high,
+      dueDate: now.addingTimeInterval(3600),
+      projectId: "proj-x",
+      tags: ["review", "p1"],
+      createdAt: now.addingTimeInterval(-3600),
+      updatedAt: now,
+      subtasks: [
+        TaskSubtask(id: "s1", title: "Read it", completed: true, order: 0),
+        TaskSubtask(id: "s2", title: "Comment", completed: false, order: 1),
+      ],
+      recurring: TaskRecurringPattern(type: .weekly, interval: 1, endDate: nil),
+      userId: "user-7"
+    )
+
+    let recordID = CKRecord.ID(recordName: task.id, zoneID: SerenityCloudKit.zoneID)
+    let record = CKRecord(recordType: SyncEntityType.task, recordID: recordID)
+    try TaskSyncRecordKind.encode(task, into: record)
+
+    let decoded = try TaskSyncRecordKind.decode(record)
+    XCTAssertEqual(decoded, task)
+  }
+
+  func testJournalRecordRoundTripPreservesAllFields() throws {
+    let now = Date(timeIntervalSince1970: 1_700_000_000)
+    let entry = JournalEntryEntity(
+      id: "entry-1",
+      title: "Sunday recap",
+      content: "Long content body with newline\nand emoji 🎉",
+      date: now.addingTimeInterval(-86_400),
+      tags: ["personal"],
+      createdAt: now.addingTimeInterval(-86_400),
+      updatedAt: now,
+      pinned: true,
+      mood: .happy,
+      attachments: [
+        JournalAttachmentEntity(
+          id: "a1",
+          type: .image,
+          filename: "photo.jpg",
+          originalName: "IMG_0001.jpg",
+          path: "Attachments/photo.jpg",
+          size: 12_345,
+          mimeType: "image/jpeg",
+          createdAt: now.addingTimeInterval(-3600)
+        )
+      ],
+      userId: "user-9"
+    )
+
+    let recordID = CKRecord.ID(recordName: entry.id, zoneID: SerenityCloudKit.zoneID)
+    let record = CKRecord(recordType: SyncEntityType.journalEntry, recordID: recordID)
+    try JournalEntrySyncRecordKind.encode(entry, into: record)
+
+    let decoded = try JournalEntrySyncRecordKind.decode(record)
+    XCTAssertEqual(decoded, entry)
+  }
+
+  func testProjectAndGoalRecordRoundTripsPreserveAllFields() throws {
+    let now = Date(timeIntervalSince1970: 1_700_000_000)
+    let project = makeProject(now: now)
+    let goal = makeGoal(now: now)
+
+    let projectRecord = CKRecord(
+      recordType: SyncEntityType.project,
+      recordID: CKRecord.ID(recordName: project.id, zoneID: SerenityCloudKit.zoneID)
+    )
+    try ProjectSyncRecordKind.encode(project, into: projectRecord)
+    XCTAssertEqual(try ProjectSyncRecordKind.decode(projectRecord), project)
+
+    let goalRecord = CKRecord(
+      recordType: SyncEntityType.goal,
+      recordID: CKRecord.ID(recordName: goal.id, zoneID: SerenityCloudKit.zoneID)
+    )
+    try GoalSyncRecordKind.encode(goal, into: goalRecord)
+    XCTAssertEqual(try GoalSyncRecordKind.decode(goalRecord), goal)
+
+  }
+
+  func testICloudEngineRegistersEverySyncedEntityType() async throws {
+    let (repositories, _, _) = try await makeRepositoryBundle()
+
+    let engine = ICloudSyncEngine(
+      container: FakeICloudSyncContainer(),
+      pendingStore: repositories.pendingSyncChanges,
+      stateStore: repositories.cloudSyncState,
+      recordStore: repositories.cloudSyncRecords,
+      recordKinds: [
+        TaskSyncRecordKind(repository: repositories.tasks),
+        ProjectSyncRecordKind(repository: repositories.projects),
+        JournalEntrySyncRecordKind(repository: repositories.journal),
+        GoalSyncRecordKind(repository: repositories.goals),
+      ],
+      stateUpdate: { _ in }
+    )
+
+    let registered = await engine.registeredEntityTypes()
+    XCTAssertEqual(
+      registered,
+      Set([
+        SyncEntityType.task,
+        SyncEntityType.project,
+        SyncEntityType.journalEntry,
+        SyncEntityType.goal,
+      ])
+    )
+  }
+
+  func testInitialExportEnqueuesEverySyncedEntityOnce() async throws {
+    let (repositories, aiRepositories, _) = try await makeRepositoryBundle()
+    let now = Date()
+
+    try repositories.tasks.save(
+      TaskEntity(
+        id: "task-initial",
+        title: "Initial task",
+        description: nil,
+        completed: false,
+        completedAt: nil,
+        priority: .medium,
+        dueDate: nil,
+        projectId: nil,
+        tags: [],
+        createdAt: now,
+        updatedAt: now,
+        subtasks: [],
+        recurring: nil,
+        userId: nil
+      )
+    )
+    try repositories.projects.save(makeProject(now: now))
+    try repositories.journal.save(
+      JournalEntryEntity(
+        id: "journal-initial",
+        title: "Initial journal",
+        content: "Entry",
+        date: now,
+        tags: [],
+        createdAt: now,
+        updatedAt: now,
+        pinned: false,
+        mood: nil,
+        attachments: [],
+        userId: nil
+      )
+    )
+    try repositories.goals.save(makeGoal(now: now))
+    try repositories.pendingSyncChanges.markCompleted(
+      ids: try repositories.pendingSyncChanges.fetchPending(limit: 20).map(\.id)
+    )
+
+    let exporter = CloudSyncInitialExporter(coreRepositories: repositories, aiRepositories: aiRepositories)
+    try exporter.enqueueIfNeeded()
+
+    let pending = try repositories.pendingSyncChanges.fetchPending(limit: 20)
+    XCTAssertEqual(pending.count, 4)
+    XCTAssertEqual(
+      Set(pending.map(\.entityType)),
+      Set([
+        SyncEntityType.task,
+        SyncEntityType.project,
+        SyncEntityType.journalEntry,
+        SyncEntityType.goal,
+      ])
+    )
+
+    try exporter.enqueueIfNeeded()
+    XCTAssertEqual(try repositories.pendingSyncChanges.fetchPending(limit: 20).count, 4)
+  }
+
+  // MARK: - Helpers
+
+  private func makeRepositorySet() async throws -> GRDBCoreRepositorySet {
+    let (repositories, _, _) = try await makeRepositoryBundle()
+    return repositories
+  }
+
+  private func makeRepositoryBundle() async throws -> (GRDBCoreRepositorySet, GRDBAIRepositorySet, URL) {
+    let databaseURL = FileManager.default.temporaryDirectory
+      .appendingPathComponent("serenity-icloud-tests")
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
+      .appendingPathComponent("serenity.sqlite3")
+
+    let runner = DatabaseMigrationRunner()
+    _ = try await runner.bootstrapDatabase(at: databaseURL)
+
+    let repositories = try GRDBCoreRepositorySet.make(databasePath: databaseURL.path)
+    let aiRepositories = try GRDBAIRepositorySet.make(
+      databasePath: databaseURL.path,
+      pendingStore: repositories.pendingSyncChanges
+    )
+    return (repositories, aiRepositories, databaseURL)
+  }
+
+  private func makeProject(now: Date) -> ProjectEntity {
+    ProjectEntity(
+      id: "project-1",
+      name: "Project",
+      description: "Project description",
+      color: "#33AA77",
+      icon: "folder",
+      createdAt: now.addingTimeInterval(-300),
+      updatedAt: now,
+      archived: true,
+      userId: "user-1"
+    )
+  }
+
+  private func makeGoal(now: Date) -> GoalEntity {
+    GoalEntity(
+      id: "goal-1",
+      title: "Goal",
+      description: "Goal description",
+      type: .projectTasks,
+      config: GoalConfig(
+        targetCount: 10,
+        projectId: "project-1",
+        priority: .high,
+        streakDays: nil,
+        targetRate: nil,
+        timeframe: .weekly
+      ),
+      progress: GoalProgress(
+        current: 4,
+        target: 10,
+        percentage: 40,
+        isCompleted: false,
+        periodStart: now.addingTimeInterval(-86_400),
+        periodEnd: now.addingTimeInterval(86_400)
+      ),
+      status: .active,
+      priority: .high,
+      reminders: [
+        GoalReminder(
+          id: "reminder-1",
+          goalId: "goal-1",
+          taskId: nil,
+          title: "Check goal",
+          description: "Review progress",
+          reminderDate: now.addingTimeInterval(3600),
+          type: .goalCheck,
+          status: .pending,
+          repeatPattern: ReminderRepeatPattern(type: .weekly, interval: 1, endDate: nil),
+          notificationSettings: ReminderNotificationSettings(enabled: true, sound: false, popup: true, beforeMinutes: 15),
+          createdAt: now,
+          updatedAt: now,
+          userId: "user-1"
+        )
+      ],
+      createdAt: now.addingTimeInterval(-400),
+      updatedAt: now,
+      userId: "user-1"
+    )
+  }
+
+}
+
+private struct FakeICloudSyncContainer: ICloudSyncContainer {
+  func accountStatus() async throws -> CKAccountStatus {
+    .available
+  }
+
+  func privateDatabase() -> CloudSyncDatabase {
+    FakeCloudDatabase()
+  }
+}

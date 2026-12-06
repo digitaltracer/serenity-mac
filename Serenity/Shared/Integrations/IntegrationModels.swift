@@ -1,8 +1,10 @@
 import Foundation
+import GoogleSignIn
 
 enum IntegrationProvider: String, CaseIterable, Identifiable, Sendable {
   case google
   case github
+  case slack
 
   var id: String { rawValue }
 
@@ -12,44 +14,59 @@ enum IntegrationProvider: String, CaseIterable, Identifiable, Sendable {
       return "Google Calendar"
     case .github:
       return "GitHub"
+    case .slack:
+      return "Slack"
     }
   }
 }
 
-struct GoogleOAuthConfiguration: Equatable, Sendable {
-  var clientID: String
-  var clientSecret: String
-  var redirectURI: String
-  var scopes: [String]
-  var authBaseURL: URL
-  var tokenURL: URL
-  var userInfoURL: URL
-  var calendarEventsURL: URL
+enum GoogleCalendarConfiguration {
+  static let clientIDInfoKey = "GOOGLE_CLIENT_ID"
+  static let reversedClientIDInfoKey = "GOOGLE_REVERSED_CLIENT_ID"
+  static let bundleURLTypesInfoKey = "CFBundleURLTypes"
+  static let bundleURLSchemesInfoKey = "CFBundleURLSchemes"
+  static let calendarReadonlyScope = "https://www.googleapis.com/auth/calendar.readonly"
+  static let userInfoURL = URL(string: "https://www.googleapis.com/oauth2/v2/userinfo")!
+  static let calendarEventsURL = URL(string: "https://www.googleapis.com/calendar/v3/calendars/primary/events")!
 
-  static func fromEnvironment() -> GoogleOAuthConfiguration? {
-    let env = ProcessInfo.processInfo.environment
-    guard let clientID = env["SERENITY_GOOGLE_CLIENT_ID"], !clientID.isEmpty,
-          let clientSecret = env["SERENITY_GOOGLE_CLIENT_SECRET"], !clientSecret.isEmpty
-    else {
-      return nil
+  static var requiredScopes: [String] {
+    [calendarReadonlyScope]
+  }
+
+  static var isConfigured: Bool {
+    guard clientID != nil, let reversedClientID else {
+      return false
     }
 
-    let redirectURI = env["SERENITY_GOOGLE_REDIRECT_URI"] ?? "http://localhost:8080/oauth/callback"
-    let scopes = (env["SERENITY_GOOGLE_SCOPES"] ?? "https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/userinfo.email")
-      .split(separator: " ")
-      .map(String.init)
-      .filter { !$0.isEmpty }
+    let urlTypes = Bundle.main.object(forInfoDictionaryKey: bundleURLTypesInfoKey) as? [[String: Any]] ?? []
+    return urlTypes.contains { type in
+      let schemes = type[bundleURLSchemesInfoKey] as? [String] ?? []
+      return schemes.contains(reversedClientID)
+    }
+  }
 
-    return GoogleOAuthConfiguration(
-      clientID: clientID,
-      clientSecret: clientSecret,
-      redirectURI: redirectURI,
-      scopes: scopes.isEmpty ? ["https://www.googleapis.com/auth/calendar.readonly"] : scopes,
-      authBaseURL: URL(string: "https://accounts.google.com/o/oauth2/v2/auth")!,
-      tokenURL: URL(string: "https://oauth2.googleapis.com/token")!,
-      userInfoURL: URL(string: "https://www.googleapis.com/oauth2/v2/userinfo")!,
-      calendarEventsURL: URL(string: "https://www.googleapis.com/calendar/v3/calendars/primary/events")!
-    )
+  static var clientID: String? {
+    infoString(for: clientIDInfoKey)
+  }
+
+  static var reversedClientID: String? {
+    infoString(for: reversedClientIDInfoKey)
+  }
+
+  @discardableResult
+  static func handleSignInURL(_ url: URL) -> Bool {
+    AppLogger.info("handleSignInURL called with url=\(url.absoluteString)")
+    let handled = GIDSignIn.sharedInstance.handle(url)
+    AppLogger.info("handleSignInURL handled=\(handled)")
+    return handled
+  }
+
+  private static func infoString(for key: String) -> String? {
+    let rawValue = Bundle.main.object(forInfoDictionaryKey: key) as? String
+    let trimmed = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let trimmed, !trimmed.isEmpty else { return nil }
+    guard !trimmed.hasPrefix("$(") || !trimmed.hasSuffix(")") else { return nil }
+    return trimmed
   }
 }
 
@@ -114,6 +131,7 @@ struct IntegrationSyncOutcome: Equatable, Sendable {
   var provider: IntegrationProvider
   var importedTasks: Int
   var detail: String
+  var failed = false
 }
 
 struct IntegrationDiagnosticsSnapshot: Equatable, Sendable {
@@ -127,8 +145,93 @@ struct GoogleCalendarSyncPayload: Sendable {
 }
 
 struct GitHubSyncPayload: Sendable {
+  /// New tasks and the existing ones whose pull request moved on.
   var tasks: [TaskEntity]
   var project: ProjectEntity?
   var importedCount: Int
+  /// Pull requests imported for the first time on this sync, to remember even after their task is deleted.
+  var newlyImportedIDs: [Int64] = []
 }
 
+enum SlackConfiguration {
+  static let clientIDInfoKey = "SLACK_CLIENT_ID"
+  static let callbackScheme = "serenity"
+  static let redirectURI = "serenity://slack-oauth"
+  static let authorizeURL = URL(string: "https://slack.com/oauth/v2/authorize")!
+  static let accessURL = URL(string: "https://slack.com/api/oauth.v2.access")!
+  static let apiBaseURL = URL(string: "https://slack.com/api/")!
+
+  /// User scopes only — a custom-scheme redirect is a desktop redirect, and
+  /// Slack refuses bot scopes on those. `im:history` and `mpim:history` are
+  /// deliberately absent so the token cannot read DMs even by mistake.
+  static let userScopes = [
+    "channels:history",
+    "groups:history",
+    "channels:read",
+    "groups:read",
+    "users:read",
+    "usergroups:read",
+  ]
+
+  static var isConfigured: Bool {
+    clientID != nil
+  }
+
+  static var clientID: String? {
+    let rawValue = Bundle.main.object(forInfoDictionaryKey: clientIDInfoKey) as? String
+    let trimmed = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let trimmed, !trimmed.isEmpty else { return nil }
+    guard !trimmed.hasPrefix("$(") || !trimmed.hasSuffix(")") else { return nil }
+    return trimmed
+  }
+}
+
+struct SlackIntegrationSession: Codable, Equatable, Sendable {
+  var accessToken: String
+  var refreshToken: String?
+  var expiresAt: Date?
+  var teamID: String
+  var teamName: String?
+  var teamURL: String?
+  var userID: String
+  var userName: String?
+  var connectedAt: Date
+
+  /// Rotating tokens live for hours, so treat anything inside the window as
+  /// already stale rather than waiting for a 401 mid-sync.
+  func needsRefresh(now: Date = Date(), window: TimeInterval = 300) -> Bool {
+    guard let expiresAt else { return false }
+    return expiresAt.timeIntervalSince(now) <= window
+  }
+}
+
+struct SlackIntegrationState: Equatable, Sendable {
+  var connected: Bool
+  var teamName: String?
+  var userName: String?
+  var expiresAt: Date?
+  var syncEnabled: Bool
+  var lastSyncAt: Date?
+  var lastError: String?
+
+  static let disconnected = SlackIntegrationState(
+    connected: false,
+    teamName: nil,
+    userName: nil,
+    expiresAt: nil,
+    syncEnabled: false,
+    lastSyncAt: nil,
+    lastError: nil
+  )
+}
+
+/// What one sync pass actually did. Without this a first connection is a black
+/// box: no proposals looks identical to nothing read at all.
+struct SlackSyncPass: Equatable, Sendable {
+  var at: Date
+  var channelsScanned: Int
+  var messagesRead: Int
+  var signals: Int
+  var proposalsCreated: Int
+  var stoppedOnDeadline: Bool
+}

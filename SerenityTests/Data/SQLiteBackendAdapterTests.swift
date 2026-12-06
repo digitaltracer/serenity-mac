@@ -22,7 +22,7 @@ final class SQLiteBackendAdapterTests: XCTestCase {
     let aiRepositories = try adapter.makeAIRepositories()
 
     XCTAssertNoThrow(try coreRepositories.tasks.fetchAll())
-    XCTAssertNoThrow(try aiRepositories.insights.fetchAll(limit: 10))
+    XCTAssertNoThrow(try aiRepositories.usage.fetchAll(limit: 10))
 
     let secondRun = try await adapter.bootstrap()
     XCTAssertTrue(secondRun.appliedMigrations.isEmpty)
