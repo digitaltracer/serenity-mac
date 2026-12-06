@@ -55,7 +55,15 @@ final class SerenityTourUITests: XCTestCase {
     shot("launch")
     let nudgesTab = app.buttons["Nudges"].firstMatch
     if !nudgesTab.exists {
-      guard tap(app.buttons["More: routines, stand-up, weekly review, settings"].firstMatch, "More"),
+      let more = app.buttons["More: routines, stand-up, weekly review, settings"].firstMatch
+      // The app reopens on the last screen, so back out of any pushed page first.
+      for _ in 0..<3 where !more.isHittable && app.navigationBars.buttons.firstMatch.exists {
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+      }
+      for _ in 0..<4 where !more.isHittable { app.swipeDown() }
+      shot("today-top")
+      guard tap(more, "More"),
             tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Settings'")).firstMatch, "Settings", timeout: 5)
       else { return }
     }
