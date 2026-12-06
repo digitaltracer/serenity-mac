@@ -203,6 +203,7 @@ final class AppState: ObservableObject {
   @Published var journalComposeRequested = false
   /// The day "Plan my day" was asked for on this device, which shows proposals even with the nudge off.
   @Published var dayPlanRequestedDay: String?
+  private var hasBootstrapped = false
   /// The meeting the open voice capture is following up on.
   @Published var meetingFollowUp: MeetingFollowUp?
   @Published var dayPlanDismissedDay: String? = UserDefaults.standard.string(forKey: AppState.dayPlanDismissedKey)
@@ -667,6 +668,22 @@ final class AppState: ObservableObject {
     serenityCloudAdapter?.accessTokenProvider = { [weak self] force in
       await self?.refreshSerenityCloudToken(force: force)
     }
+  }
+
+  /// Loads everything once, whether a window opened or Serenity started at login with none.
+  func bootstrapOnce() async {
+    guard !hasBootstrapped else { return }
+    hasBootstrapped = true
+    await bootstrapAuthSession()
+    await bootstrapLocalLockState()
+    await loadBackendSelectionState()
+    await refreshActiveBackendValidation()
+    await bootstrapLocalDatabaseIfNeeded()
+    await refreshCoreWorkflowData()
+    await requestNudgePermissionIfNeeded()
+    await bootstrapIntegrations()
+    await bootstrapAIWorkflows()
+    await refreshDatabaseManagement()
   }
 
   func bootstrapAuthSession() async {

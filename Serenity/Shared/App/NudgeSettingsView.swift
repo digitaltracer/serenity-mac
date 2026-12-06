@@ -4,6 +4,9 @@ import SwiftUI
 struct NudgeSettingsView: View {
   @EnvironmentObject private var appState: AppState
   @Environment(\.serenityCompactLayout) private var compactLayout
+  #if os(macOS)
+  @ObservedObject private var loginItem = LoginItem.shared
+  #endif
 
   #if os(macOS)
   private static let thisDevice = "this Mac"
@@ -21,6 +24,10 @@ struct NudgeSettingsView: View {
           detail: "Turn this off on one device so a nudge doesn't arrive on both.",
           isOn: Binding(get: { appState.showNudgesOnThisDevice }, set: { appState.setShowNudgesOnThisDevice($0) })
         )
+        #if os(macOS)
+        divider
+        loginRow
+        #endif
       }
 
       if appState.notificationsDenied && appState.showNudgesOnThisDevice {
@@ -110,7 +117,37 @@ struct NudgeSettingsView: View {
     }
     .frame(maxWidth: 760, alignment: .leading)
     .task { await appState.requestNudgePermissionIfNeeded() }
+    #if os(macOS)
+    .onAppear { loginItem.refresh() }
+    #endif
   }
+
+  #if os(macOS)
+  private var loginRow: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      row(
+        "Keep running at login",
+        detail: "Starts with your Mac and stays in the menu bar with no window, so Work nudges are prepared. Closing the window keeps Serenity running only while this is on.",
+        isOn: Binding(get: { loginItem.isOn }, set: { loginItem.set($0) })
+      )
+      if loginItem.state == .needsApproval || loginItem.lastError != nil {
+        HStack(spacing: 10) {
+          Text(loginItem.lastError ?? "Allow Serenity in System Settings › General › Login Items to finish turning this on.")
+            .font(SerenityType.scaledSystem(size: 12))
+            .foregroundStyle(SerenityPalette.attention)
+            .fixedSize(horizontal: false, vertical: true)
+          Spacer(minLength: 8)
+          if loginItem.state == .needsApproval {
+            Button("Open Login Items") { loginItem.openSystemSettings() }
+              .buttonStyle(SerenitySecondaryButtonStyle())
+          }
+        }
+        .padding(.horizontal, 18)
+        .padding(.bottom, 14)
+      }
+    }
+  }
+  #endif
 
   private var header: some View {
     VStack(alignment: .leading, spacing: 6) {

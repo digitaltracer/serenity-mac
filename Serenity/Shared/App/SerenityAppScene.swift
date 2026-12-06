@@ -119,20 +119,19 @@ struct SerenityAppScene: View {
 
   @MainActor
   private func bootstrap() async {
-    await appState.bootstrapAuthSession()
-    await appState.bootstrapLocalLockState()
-    await appState.loadBackendSelectionState()
-    await appState.refreshActiveBackendValidation()
-    await appState.bootstrapLocalDatabaseIfNeeded()
-    await appState.refreshCoreWorkflowData()
-    await appState.requestNudgePermissionIfNeeded()
-    await appState.bootstrapIntegrations()
-    await appState.bootstrapAIWorkflows()
-    await appState.refreshDatabaseManagement()
+    await appState.bootstrapOnce()
   }
 
   private func activateApplicationIfNeeded() {
 #if os(macOS)
+    // Opened at login: stay in the menu bar with no window.
+    if LoginItem.shared.consumeLoginLaunch() {
+      NSApp.setActivationPolicy(.accessory)
+      DispatchQueue.main.async {
+        NSApp.windows.filter { $0.canBecomeMain }.forEach { $0.close() }
+      }
+      return
+    }
     NSApp.setActivationPolicy(.regular)
     NSApp.activate(ignoringOtherApps: true)
 #endif

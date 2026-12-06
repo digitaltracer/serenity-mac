@@ -4,6 +4,7 @@ import SwiftUI
 /// `/github`, `journal:` and the AI all work here too.
 struct MenuBarCaptureView: View {
   @ObservedObject var appState: AppState
+  @Environment(\.openWindow) private var openWindow
 
   @State private var text = ""
   @State private var submitting = false
@@ -61,6 +62,10 @@ struct MenuBarCaptureView: View {
 
       HStack {
         Button("Open Serenity") {
+          if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
+            openWindow(id: "main")
+          }
+          NSApp.setActivationPolicy(.regular)
           NSApp.activate(ignoringOtherApps: true)
           appState.setSection(.home)
         }

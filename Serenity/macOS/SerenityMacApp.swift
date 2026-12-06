@@ -17,7 +17,7 @@ struct SerenityMacApp: App {
   }
 
   var body: some Scene {
-    WindowGroup {
+    WindowGroup(id: "main") {
       SerenityAppScene(appState: appState)
         .frame(minWidth: 1080, minHeight: 680)
         .onAppear {
@@ -96,6 +96,21 @@ final class SerenityMacAppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationWillFinishLaunching(_ notification: Notification) {
     NudgeResponder.shared.install()
+    LoginItem.shared.noteLaunchEvent()
+  }
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    // With no window there is no scene to load data, so start it here.
+    Task { @MainActor in
+      await NudgeResponder.shared.appState?.bootstrapOnce()
+    }
+  }
+
+  /// Closing the window keeps Serenity in the menu bar only while "Keep running at login" is on.
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+    guard LoginItem.shared.isOn else { return true }
+    NSApp.setActivationPolicy(.accessory)
+    return false
   }
 
   func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
