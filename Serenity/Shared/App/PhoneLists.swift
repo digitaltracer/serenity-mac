@@ -88,3 +88,11 @@ enum GoalLogPreview {
     return "\(position) · \(status.prefix(1).lowercased() + status.dropFirst())"
   }
 }
+
+extension PhoneTaskList {
+  /// The Monday that starts next week, never tomorrow: on a Sunday, "Next week" and "Tomorrow" must differ.
+  static func nextWeek(after now: Date = Date(), calendar: Calendar = .current) -> Date {
+    let inTwoDays = calendar.date(byAdding: .day, value: 2, to: calendar.startOfDay(for: now)) ?? now
+    return WeeklyReview.nextMonday(after: inTwoDays, calendar: calendar)
+  }
+}

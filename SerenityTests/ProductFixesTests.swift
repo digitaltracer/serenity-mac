@@ -194,6 +194,22 @@ final class ProductFixesTests: XCTestCase {
     XCTAssertEqual(state.tasks.filter { $0.title == "Water the plants" && !$0.completed }.count, 1)
   }
 
+  func testADeletedTaskComesBackWhole() async throws {
+    let state = try makeState()
+    await state.bootstrapLocalDatabase()
+    let id = try await repeatingTask(in: state)
+    let before = try XCTUnwrap(state.tasks.first { $0.id == id })
+
+    await state.deleteTask(id: id)
+    XCTAssertNil(state.tasks.first { $0.id == id })
+
+    await state.restoreTask(before)
+    let after = try XCTUnwrap(state.tasks.first { $0.id == id })
+    XCTAssertEqual(after.title, before.title)
+    XCTAssertEqual(after.recurring, before.recurring)
+    XCTAssertEqual(after.dueDate, before.dueDate)
+  }
+
   // MARK: - Helpers
 
   private func repeatingTask(in state: AppState) async throws -> String {

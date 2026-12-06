@@ -170,6 +170,7 @@
 		A000000000000000000001B3 /* FocusEndSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001B2 /* FocusEndSummary.swift */; };
 		A000000000000000000001B5 /* PhoneFocusActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001B4 /* PhoneFocusActivity.swift */; };
 		A000000000000000000001B8 /* SerenityTourUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001B7 /* SerenityTourUITests.swift */; };
+		A000000000000000000001C5 /* PhoneInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001C4 /* PhoneInbox.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -324,6 +325,7 @@
 		A000000000000000000001B4 /* PhoneFocusActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneFocusActivity.swift; sourceTree = "<group>"; };
 		A000000000000000000001B7 /* SerenityTourUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerenityTourUITests.swift; sourceTree = "<group>"; };
 		A000000000000000000001B9 /* SerenityUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SerenityUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A000000000000000000001C4 /* PhoneInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneInbox.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -542,6 +544,7 @@
 		A0000000000000000000000E /* iOS */ = {
 			isa = PBXGroup;
 			children = (
+				A000000000000000000001C4 /* PhoneInbox.swift */,
 				A000000000000000000001B4 /* PhoneFocusActivity.swift */,
 				A00000000000000000000195 /* PhoneWidgetBridge.swift */,
 				A0000000000000000000018C /* PhoneJournal.swift */,
@@ -881,6 +884,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A000000000000000000001C5 /* PhoneInbox.swift in Sources */,
 				A000000000000000000001B5 /* PhoneFocusActivity.swift in Sources */,
 				A000000000000000000001B3 /* FocusEndSummary.swift in Sources */,
 				A000000000000000000001AE /* FocusActivityAttributes.swift in Sources */,

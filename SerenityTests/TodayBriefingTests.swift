@@ -68,7 +68,7 @@ final class TodayBriefingTests: XCTestCase {
   func testSentenceDescribesTheDay() {
     XCTAssertEqual(
       TodayBriefing.sentence(meetings: 3, focusMinutes: 120, behindGoal: nil, inboxCount: 4),
-      "3 meetings and 2 h of focus planned. 4 captures are waiting in the inbox."
+      "3 meetings and 2 h of focus planned. 4 new tasks have no day yet."
     )
     XCTAssertEqual(TodayBriefing.sentence(meetings: 0, focusMinutes: 0, behindGoal: nil, inboxCount: 0), "A clear calendar.")
   }
@@ -84,8 +84,24 @@ final class TodayBriefingTests: XCTestCase {
     )
 
     XCTAssertEqual(items.map(\.id), ["inbox", "overdue", "standup"])
-    XCTAssertEqual(items.first?.title, "2 captures to sort")
+    XCTAssertEqual(items.first?.title, "2 new tasks need a day")
     XCTAssertFalse(items.contains(where: \.isUrgent))
+  }
+
+  func testTheInboxItemNamesWhatHasNoDay() {
+    let one = TodayBriefing.inboxItem(count: 1, titles: ["Book the dentist"])
+    XCTAssertEqual(one.title, "“Book the dentist” needs a day")
+    XCTAssertEqual(one.actionTitle, "Pick a day")
+    XCTAssertTrue(one.reason.contains("won't come up on any day"))
+
+    let many = TodayBriefing.inboxItem(count: 4, titles: ["Book the dentist", "Send the Acme invoice"])
+    XCTAssertEqual(many.title, "4 new tasks need a day")
+    XCTAssertEqual(many.actionTitle, "Pick days")
+    XCTAssertTrue(many.reason.hasSuffix("“Book the dentist”, “Send the Acme invoice” and 2 more."))
+
+    let long = TodayBriefing.inboxItem(count: 1, titles: [String(repeating: "a", count: 60)])
+    XCTAssertTrue(long.title.contains("…"))
+    XCTAssertEqual(TodayBriefing.inboxItem(count: 2, titles: []).reason, "Captured without a date, so they won't come up on any day until you pick one.")
   }
 
   func testAttentionLinksPointAtWhatTheyNamed() {

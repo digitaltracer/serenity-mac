@@ -27,7 +27,7 @@ enum PhoneWidgetSnapshotBuilder {
       .map(goal)
 
     var attention: [String] = []
-    if inboxCount > 0 { attention.append(inboxCount == 1 ? "1 capture to sort" : "\(inboxCount) captures to sort") }
+    if inboxCount > 0 { attention.append(inboxCount == 1 ? "1 task needs a day" : "\(inboxCount) tasks need a day") }
     if let behind = reports.first(where: { $0.needsAttention && $0.kind != .area }) {
       attention.append("\(behind.goal.title) is \(behind.statusLabel)")
     }

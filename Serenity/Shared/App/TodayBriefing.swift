@@ -70,7 +70,8 @@ enum TodayBriefing {
     pendingProposals: Int,
     standupPending: Int,
     shutdownDue: Bool = false,
-    weeklyReviewDue: Bool = false
+    weeklyReviewDue: Bool = false,
+    inboxTitles: [String] = []
   ) -> [AttentionItem] {
     var items: [AttentionItem] = []
 
@@ -97,14 +98,7 @@ enum TodayBriefing {
     }
 
     if inboxCount > 0 {
-      items.append(AttentionItem(
-        id: "inbox",
-        title: inboxCount == 1 ? "1 capture to sort" : "\(inboxCount) captures to sort",
-        reason: "Undated tasks wait in the inbox until they get a date or a project.",
-        actionTitle: "Sort now",
-        destination: .inbox,
-        isUrgent: false
-      ))
+      items.append(inboxItem(count: inboxCount, titles: inboxTitles))
     }
 
     for report in goalReports where report.needsAttention {
@@ -199,9 +193,33 @@ enum TodayBriefing {
       parts.append("\(behindGoal.goal.title) is \(behindGoal.statusLabel).")
     }
     if inboxCount > 0 {
-      parts.append(inboxCount == 1 ? "One capture is waiting in the inbox." : "\(inboxCount) captures are waiting in the inbox.")
+      parts.append(inboxCount == 1 ? "One new task has no day yet." : "\(inboxCount) new tasks have no day yet.")
     }
     return parts.joined(separator: " ")
+  }
+
+  /// Says which tasks have no day and why that matters, rather than "captures to sort".
+  static func inboxItem(count: Int, titles: [String]) -> AttentionItem {
+    let quoted = titles.map { "“\(shortened($0))”" }
+    let title: String
+    let reason: String
+    if count == 1 {
+      title = quoted.first.map { "\($0) needs a day" } ?? "1 new task needs a day"
+      reason = "You captured it without a date, so it won't come up on any day until you pick one."
+    } else {
+      title = "\(count) new tasks need a day"
+      let named = quoted.prefix(2).joined(separator: ", ")
+      let more = count > 2 ? " and \(count - 2) more" : ""
+      reason = named.isEmpty
+        ? "Captured without a date, so they won't come up on any day until you pick one."
+        : "Captured without a date, so they won't come up until you pick one: \(named)\(more)."
+    }
+    return AttentionItem(id: "inbox", title: title, reason: reason, actionTitle: count == 1 ? "Pick a day" : "Pick days", destination: .inbox, isUrgent: false)
+  }
+
+  private static func shortened(_ title: String, limit: Int = 40) -> String {
+    let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.count > limit ? String(trimmed.prefix(limit - 1)) + "…" : trimmed
   }
 
   static func durationText(minutes: Double) -> String {

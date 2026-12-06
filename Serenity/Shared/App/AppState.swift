@@ -3175,6 +3175,16 @@ final class AppState: ObservableObject {
     }
   }
 
+  /// Puts back a task deleted moments ago under its own id, so Undo restores exactly what was there.
+  func restoreTask(_ task: TaskEntity) async {
+    do {
+      try await createTask(task)
+      await refreshCoreWorkflowData()
+    } catch {
+      showError(title: "Failed to restore task", message: error.localizedDescription)
+    }
+  }
+
   func toggleTaskSelection(id: String) {
     if selectedTaskIDs.contains(id) {
       selectedTaskIDs.remove(id)

@@ -103,7 +103,7 @@ final class PhoneWidgetModelTests: XCTestCase {
     let snapshot = PhoneWidgetSnapshotBuilder.make(
       tasks: [], focusBlocksToday: [], activeFocus: nil, focusCaption: nil, routines: [], reports: [], inboxCount: 4, now: now
     )
-    XCTAssertEqual(snapshot.attentionLine, "4 captures to sort")
+    XCTAssertEqual(snapshot.attentionLine, "4 tasks need a day")
     XCTAssertFalse(snapshot.dayKey.isEmpty)
     XCTAssertNil(snapshot.focus)
   }

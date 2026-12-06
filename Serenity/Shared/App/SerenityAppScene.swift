@@ -73,7 +73,7 @@ struct SerenityAppScene: View {
         .environment(\.serenityCompactLayout, isCompactLayout)
     }
     .sheet(isPresented: $appState.isInboxTriagePresented) {
-      InboxTriageSheet()
+      inboxSheet
         .environmentObject(appState)
     }
     .sheet(isPresented: $appState.isShutdownPresented) {
@@ -101,6 +101,20 @@ struct SerenityAppScene: View {
       activateApplicationIfNeeded()
       AppLogger.info("Native shell loaded")
     }
+  }
+
+  /// The Mac sheet lays out each task on one wide row; a phone gets them one at a time.
+  @ViewBuilder
+  private var inboxSheet: some View {
+#if os(iOS)
+    if isCompactLayout {
+      PhoneInboxSheet()
+    } else {
+      InboxTriageSheet()
+    }
+#else
+    InboxTriageSheet()
+#endif
   }
 
   @MainActor
@@ -14983,7 +14997,8 @@ struct TodayNeedsYouPanel: View {
       pendingProposals: appState.slackProposals.filter { $0.status == .pending }.count,
       standupPending: standupPending,
       shutdownDue: TodayBriefing.shutdownDue(lastShutdownDay: appState.lastShutdownDay),
-      weeklyReviewDue: appState.isWeeklyReviewDue
+      weeklyReviewDue: appState.isWeeklyReviewDue,
+      inboxTitles: appState.inboxTasks.prefix(2).map(\.title)
     ).filter { !appState.isAttentionSnoozed($0.id) }
 
     VStack(alignment: .leading, spacing: 14) {

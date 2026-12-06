@@ -766,7 +766,7 @@ private struct PhoneTopThreeCard: View {
   }
 }
 
-/// A task with a tick, its project, and swipe to done, tomorrow or next week.
+/// A task with a tick, its project, and swipe to tomorrow, next week or delete.
 struct PhoneTaskRow: View {
   @EnvironmentObject private var appState: AppState
   let task: TaskEntity
@@ -803,21 +803,26 @@ struct PhoneTaskRow: View {
   private var swipeActions: [SerenitySwipeAction] {
     let calendar = Calendar.current
     let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: Date())) ?? Date()
-    let nextWeek = WeeklyReview.nextMonday(after: tomorrow)
-    var actions: [SerenitySwipeAction] = []
-    if !task.completed {
-      actions.append(SerenitySwipeAction(id: "done", title: "Done", systemImage: "checkmark", tint: SerenityPalette.routineAccent) {
-        PhoneHaptics.tick()
-        Task { await appState.toggleTaskCompletion(id: task.id) }
-      })
-    }
-    actions.append(SerenitySwipeAction(id: "tomorrow", title: "Tomorrow", systemImage: "sunrise", tint: SerenityPalette.accent) {
-      Task { await appState.scheduleTask(id: task.id, on: tomorrow) }
-    })
-    actions.append(SerenitySwipeAction(id: "week", title: "Next week", systemImage: "calendar", tint: Color.gray) {
-      Task { await appState.scheduleTask(id: task.id, on: nextWeek) }
-    })
-    return actions
+    let nextWeek = PhoneTaskList.nextWeek()
+    let deleted = task
+    // Done is the tick on the row itself, so the swipe keeps to moving and deleting.
+    return [
+      SerenitySwipeAction(id: "tomorrow", title: "Tomorrow", systemImage: "sunrise", tint: SerenityPalette.accent) {
+        Task { await appState.scheduleTask(id: task.id, on: tomorrow) }
+      },
+      SerenitySwipeAction(id: "week", title: "Next week", systemImage: "calendar", tint: Color.gray) {
+        Task { await appState.scheduleTask(id: task.id, on: nextWeek) }
+      },
+      SerenitySwipeAction(id: "delete", title: "Delete", systemImage: "trash", tint: Color.red) {
+        PhoneHaptics.warning()
+        Task {
+          await appState.deleteTask(id: deleted.id)
+          appState.offerUndo("Deleted “\(deleted.title)”") { [weak appState] in
+            await appState?.restoreTask(deleted)
+          }
+        }
+      },
+    ]
   }
 }
 

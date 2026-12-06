@@ -43,6 +43,14 @@ final class PhoneListsTests: XCTestCase {
     XCTAssertTrue(PhoneTaskList.projects.tasks(from: tasks, now: now, calendar: calendar).isEmpty)
   }
 
+  func testNextWeekIsNeverTomorrow() {
+    // 2026-11-28 is a Saturday, 11-29 a Sunday, 11-30 a Monday.
+    let december7 = calendar.date(from: DateComponents(year: 2026, month: 12, day: 7))!
+    XCTAssertEqual(PhoneTaskList.nextWeek(after: date(29, 9), calendar: calendar), december7)
+    XCTAssertEqual(PhoneTaskList.nextWeek(after: date(28, 9), calendar: calendar), date(30, 0))
+    XCTAssertEqual(PhoneTaskList.nextWeek(after: date(30, 9), calendar: calendar), december7)
+  }
+
   func testUpcomingGroupsByDay() {
     let tasks = [task("b", due: date(18, 9)), task("a", due: date(17, 0)), task("c", due: date(18, 15))]
     let groups = PhoneTaskList.groupedByDay(tasks, calendar: calendar)
