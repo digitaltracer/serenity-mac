@@ -285,6 +285,14 @@ enum AIProviderAPIClient {
 
   private struct AnthropicModelsResponse: Decodable {
     let data: [AnthropicModel]
+    let hasMore: Bool?
+    let lastID: String?
+
+    enum CodingKeys: String, CodingKey {
+      case data
+      case hasMore = "has_more"
+      case lastID = "last_id"
+    }
   }
 
   private struct AnthropicModel: Decodable {
@@ -292,12 +300,23 @@ enum AIProviderAPIClient {
   }
 
   private static func fetchAnthropicModels(apiKey: String) async throws -> [String] {
-    var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/models")!)
-    request.httpMethod = "GET"
-    request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
-    request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
-    let payload: AnthropicModelsResponse = try await perform(request)
-    return payload.data.map(\.id).sorted(by: >)
+    var ids: [String] = []
+    var after: String?
+    // The API pages its list, 20 by default.
+    for _ in 0..<20 {
+      var components = URLComponents(string: "https://api.anthropic.com/v1/models")!
+      components.queryItems = [URLQueryItem(name: "limit", value: "1000")]
+        + (after.map { [URLQueryItem(name: "after_id", value: $0)] } ?? [])
+      var request = URLRequest(url: components.url!)
+      request.httpMethod = "GET"
+      request.setValue(apiKey, forHTTPHeaderField: "x-api-key")
+      request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+      let payload: AnthropicModelsResponse = try await perform(request)
+      ids += payload.data.map(\.id)
+      guard payload.hasMore == true, let last = payload.lastID, last != after else { break }
+      after = last
+    }
+    return Array(Set(ids)).sorted(by: >)
   }
 
   private struct AnthropicMessagesPayload: Decodable {
@@ -483,7 +502,8 @@ enum AIProviderAPIClient {
   // MARK: - Gemini
 
   private struct GeminiModelsResponse: Decodable {
-    let models: [GeminiModel]
+    let models: [GeminiModel]?
+    let nextPageToken: String?
   }
 
   private struct GeminiModel: Decodable {
@@ -492,12 +512,21 @@ enum AIProviderAPIClient {
   }
 
   private static func fetchGeminiModels(apiKey: String) async throws -> [String] {
-    let encoded = apiKey.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? apiKey
-    let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models?key=\(encoded)")!
-    var request = URLRequest(url: url)
-    request.httpMethod = "GET"
-    let payload: GeminiModelsResponse = try await perform(request)
-    return payload.models
+    var models: [GeminiModel] = []
+    var pageToken: String?
+    // The API pages its list, 50 by default.
+    for _ in 0..<20 {
+      var components = URLComponents(string: "https://generativelanguage.googleapis.com/v1beta/models")!
+      components.queryItems = [URLQueryItem(name: "key", value: apiKey), URLQueryItem(name: "pageSize", value: "1000")]
+        + (pageToken.map { [URLQueryItem(name: "pageToken", value: $0)] } ?? [])
+      var request = URLRequest(url: components.url!)
+      request.httpMethod = "GET"
+      let payload: GeminiModelsResponse = try await perform(request)
+      models += payload.models ?? []
+      guard let next = payload.nextPageToken, !next.isEmpty, next != pageToken else { break }
+      pageToken = next
+    }
+    return models
       .filter { ($0.supportedGenerationMethods ?? []).contains("generateContent") }
       .map { model -> String in
         if let last = model.name.split(separator: "/").last {
