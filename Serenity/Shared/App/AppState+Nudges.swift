@@ -41,6 +41,12 @@ extension AppState {
        let suggested = NudgePlan.suggestionNudge(pending: pendingSuggestions, firstSeen: suggestionFirstSeen(now: now), context) {
       nudges.append(suggested)
     }
+    if showNudgesOnThisDevice, coreWorkflowState == .ready, nudgePreferences.slipping {
+      let slipping = slippingTasks(now: now)
+      if let nudge = NudgePlan.slippingNudge(slipping, firstSeen: slippingFirstSeen(slipping, now: now), context) {
+        nudges.append(nudge)
+      }
+    }
     return nudges + NudgePlan.laterOccurrences(context)
   }
 

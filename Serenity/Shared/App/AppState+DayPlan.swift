@@ -108,3 +108,74 @@ extension AppState {
     }
   }
 }
+
+// MARK: - Slipping
+
+extension AppState {
+  private static let slippingFirstSeenKey = "serenity.slipping.firstSeen"
+
+  /// Tasks that keep moving, unless already given a focus block or put off for now.
+  func slippingTasks(now: Date = Date()) -> [SlippingTask] {
+    guard nudgePreferences.slipping else { return [] }
+    let focused = Set(focusBlocks.filter { $0.status != .done && $0.end > now }.flatMap(\.taskIds))
+    return Slipping.tasks(tasks).filter { !focused.contains($0.id) && !isAttentionSnoozed("slipping-\($0.id)", now: now) }
+  }
+
+  func catchUps(now: Date = Date()) -> [CatchUp] {
+    guard nudgePreferences.slipping else { return [] }
+    return Slipping.catchUps(reports: goalReports(now: now), now: now, tasks: tasks, focusBlocks: focusBlocks)
+      .filter { !isAttentionSnoozed("catch-up-\($0.goalId)", now: now) }
+  }
+
+  /// Opens the task to break it up, and rests its card for a week.
+  func splitSlippingTask(_ item: SlippingTask, now: Date = Date()) {
+    hideAttention(id: "slipping-\(item.id)", until: now.addingTimeInterval(7 * 86_400), now: now)
+  }
+
+  /// Books 45 minutes in the next free slot today, or tomorrow if today is full.
+  func bookSlippingFocus(_ item: SlippingTask, now: Date = Date()) async {
+    let calendar = Calendar.current
+    for offset in 0..<2 {
+      guard let day = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now)),
+            let window = DayPlanner.window(on: day, now: now)
+      else { continue }
+      let busy = DayPlanner.busy(on: day, tasks: tasks, focusBlocks: focusBlocks)
+      if let slot = DayPlanner.slots(busy: busy, window: window, limit: 1).first {
+        await bookFocus([(item.task.id, DateInterval(start: slot.0.start, duration: DayPlanner.minimumMinutes * 60))])
+        return
+      }
+    }
+    showToast("No free 45 minutes today or tomorrow between 9 and 6")
+  }
+
+  func dropSlippingTask(_ item: SlippingTask) async {
+    let task = item.task
+    await deleteTask(id: task.id)
+    offerUndo("Dropped “\(task.title)”") { [weak self] in
+      await self?.restoreTask(task)
+    }
+  }
+
+  func bookCatchUp(_ catchUp: CatchUp) async {
+    let id = UUID().uuidString
+    await planFocusBlock(title: catchUp.title, start: catchUp.start, minutes: Int(Slipping.catchUpMinutes), goalId: catchUp.goalId, id: id)
+    offerUndo("Booked 30 min for \(catchUp.title)") { [weak self] in
+      await self?.removeFocusBlocks(ids: [id])
+    }
+  }
+
+  func skipCatchUp(_ catchUp: CatchUp, now: Date = Date()) {
+    snoozeAttention(id: "catch-up-\(catchUp.goalId)", until: WeeklyReview.nextMonday(after: now), now: now)
+  }
+
+  func slippingFirstSeen(_ items: [SlippingTask], now: Date = Date()) -> [String: Date] {
+    var seen = UserDefaults.standard.dictionary(forKey: Self.slippingFirstSeenKey) as? [String: Double] ?? [:]
+    for item in items where seen[item.id] == nil {
+      seen[item.id] = now.timeIntervalSince1970
+    }
+    let live = Set(items.map(\.id))
+    seen = seen.filter { live.contains($0.key) }
+    UserDefaults.standard.set(seen, forKey: Self.slippingFirstSeenKey)
+    return seen.mapValues { Date(timeIntervalSince1970: $0) }
+  }
+}

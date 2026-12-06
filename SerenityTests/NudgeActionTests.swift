@@ -83,6 +83,16 @@ final class NudgeActionTests: XCTestCase {
     XCTAssertFalse(state.tasks.contains { $0.id == item.taskID })
   }
 
+  func testDroppingASlippingTaskCanBeUndone() async throws {
+    let state = await makeState()
+    _ = await state.createTask(title: "Update invoice template", priority: .medium, dueDate: Date(), tags: [], subtaskTitles: [], id: "inv")
+    let task = try XCTUnwrap(state.tasks.first { $0.id == "inv" })
+    await state.dropSlippingTask(SlippingTask(task: task, moves: 3, since: Date()))
+    XCTAssertFalse(state.tasks.contains { $0.id == "inv" })
+    await state.performUndo()
+    XCTAssertTrue(state.tasks.contains { $0.id == "inv" })
+  }
+
   func testMeetingFollowUpTagsWhatIsSavedAndThenClears() async throws {
     let state = await makeState()
     let start = Date().addingTimeInterval(-3_600)

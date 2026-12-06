@@ -138,3 +138,73 @@ struct TodaySuggestedCard: View {
     .padding(.vertical, 6)
   }
 }
+
+/// Today's "Slipping": a task that keeps moving, or a goal behind pace mid-week, each with its next step.
+struct TodaySlippingCard: View {
+  @EnvironmentObject private var appState: AppState
+  var compact = false
+  let onSplit: (TaskEntity) -> Void
+
+  var body: some View {
+    let tasks = appState.slippingTasks()
+    let goals = appState.catchUps()
+    if !tasks.isEmpty || !goals.isEmpty {
+        VStack(alignment: .leading, spacing: 12) {
+          Text(compact ? "SLIPPING" : "Slipping")
+            .font(compact ? .system(size: 11, weight: .semibold) : SerenityType.scaledSystem(size: 17, weight: .semibold))
+            .tracking(compact ? 0.9 : 0)
+            .foregroundStyle(compact ? SerenityPalette.attention : SerenityPalette.textPrimary)
+            .accessibilityAddTraits(.isHeader)
+          ForEach(tasks.prefix(compact ? 1 : 3)) { item in
+            block(
+              title: item.task.title,
+              reason: "Moved \(item.moves) times since \(item.since.formatted(.dateTime.day().month(.abbreviated))).",
+              actions: [
+                ("Split it", false, {
+                  appState.splitSlippingTask(item)
+                  onSplit(item.task)
+                }),
+                ("Book 45 min", true, { Task { await appState.bookSlippingFocus(item) } }),
+                (compact ? "Drop" : "Drop it", false, { Task { await appState.dropSlippingTask(item) } }),
+              ]
+            )
+          }
+          ForEach(goals.prefix(compact ? 1 : 2)) { goal in
+            block(
+              title: goal.title,
+              reason: goal.reason,
+              actions: [
+                ("Book 30 min tonight", true, { Task { await appState.bookCatchUp(goal) } }),
+                ("Not now", false, { appState.skipCatchUp(goal) }),
+              ]
+            )
+          }
+        }
+        .padding(compact ? 16 : 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(SerenityPalette.panelBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(SerenityPalette.thinBorder, lineWidth: 1))
+    }
+  }
+
+  private func block(title: String, reason: String, actions: [(String, Bool, () -> Void)]) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title)
+          .font(SerenityType.bodyMedium)
+          .fixedSize(horizontal: false, vertical: true)
+        Text(reason)
+          .font(SerenityType.scaledSystem(size: 13))
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      HStack(spacing: 6) {
+        ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
+          Button(action.0, action: action.2)
+            .buttonStyle(SerenityPillButtonStyle(selected: action.1))
+            .hoverCursor(.pointingHand)
+        }
+      }
+    }
+  }
+}

@@ -112,6 +112,12 @@ struct NudgeSettingsView: View {
             }
           )
         )
+        divider
+        row(
+          "Slipping",
+          detail: "A task moved three times, or a goal falling behind pace.",
+          isOn: binding(\.slipping)
+        )
       }
 
       group("When to stay quiet", note: nil) {

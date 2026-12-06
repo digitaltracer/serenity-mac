@@ -4,7 +4,7 @@
 
 **Design canvas:** https://claude.ai/artifact/5ssFWCWL8FRvBdB2G7U2xG
 
-Status: ideas agreed on 2026-12-06. Phase 1 built on 2026-12-06 (items 1–5 and Settings › Nudges); items 6–9 built the same day. This file is the place to plan them further.
+Status: ideas agreed on 2026-12-06. Phase 1 built on 2026-12-06 (items 1–5 and Settings › Nudges); items 6–10 built the same day; only the Later items remain. This file is the place to plan them further.
 
 ---
 
@@ -79,10 +79,10 @@ Decided (2026-12-06): suggestions live as a JSON list in the iCloud key-value st
 - **Builds on:** Slack proposals and their review inbox, GitHub integration, the `/github` capture command's task drafting.
 - **Decided:** both stay: Suggested shows Slack's new-task proposals, and an answer in either place settles both. GitHub (open review requests, and pull requests assigned to you that someone else opened) is polled by the Mac every 15 minutes with the existing token. At most 30 items, none older than two weeks. Accepting makes a task with the same id on any device, so it can't be made twice; Add task and Dismiss both have Undo.
 
-### 10. Spotting things that are slipping
+### 10. Spotting things that are slipping ✓ built
 - **What:** a task moved three or more times asks: split it, give it a focus block, or drop it? A goal behind pace mid-week suggests a catch-up block instead of only showing a red bar.
 - **Builds on:** reschedule history (check what is recorded today), goal pace, the Wednesday check-in, item 6 for booking blocks.
-- **Questions:** where the move count comes from if it isn't stored yet.
+- **Decided:** the move count comes from the due-date changes every task already logs (calendar events never count). Split it opens the task and rests the card for a week; Book 45 min takes the next free slot today or tomorrow; Drop it deletes with Undo. Goals behind pace show Wednesday to Friday with Book 30 min tonight (first free half hour 7–10 PM) or Not now (until Monday). Off by default; a nudge comes once, at 9:30 on the first day a task slips.
 
 ## Later
 

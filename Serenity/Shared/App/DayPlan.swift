@@ -254,3 +254,76 @@ enum DayPlanner {
     return moves
   }
 }
+
+struct SlippingTask: Identifiable, Equatable {
+  let task: TaskEntity
+  let moves: Int
+  let since: Date
+
+  var id: String { task.id }
+}
+
+struct CatchUp: Identifiable, Equatable {
+  let goalId: String
+  let title: String
+  let reason: String
+  let start: Date
+
+  var id: String { goalId }
+}
+
+/// Things quietly falling behind: a task that keeps moving, a goal behind pace mid-week.
+enum Slipping {
+  static let moveThreshold = 3
+  static let catchUpMinutes: Double = 30
+
+  /// Open tasks whose date has changed three or more times, most moved first; calendar events never count.
+  static func tasks(_ tasks: [TaskEntity]) -> [SlippingTask] {
+    tasks.compactMap { task -> SlippingTask? in
+      guard !task.completed, !WeeklyRecap.isCalendarEvent(task) else { return nil }
+      let moves = WeeklyRecap.dueMoves(task)
+      guard moves.count >= moveThreshold, let first = moves.first else { return nil }
+      return SlippingTask(task: task, moves: moves.count, since: first)
+    }
+    .sorted { ($0.moves, $0.since) > ($1.moves, $1.since) }
+  }
+
+  /// Wednesday to Friday, when there is still time to catch up this week.
+  static func isMidWeek(_ now: Date, calendar: Calendar = .current) -> Bool {
+    (4...6).contains(calendar.component(.weekday, from: now))
+  }
+
+  /// The first free half hour between 7 and 10 in the evening.
+  static func eveningSlot(on day: Date, now: Date, tasks: [TaskEntity], focusBlocks: [FocusBlockEntity], calendar: Calendar = .current) -> Date? {
+    guard let open = calendar.date(bySettingHour: 19, minute: 0, second: 0, of: day),
+          let close = calendar.date(bySettingHour: 22, minute: 0, second: 0, of: day)
+    else { return nil }
+    let quarter: TimeInterval = 15 * 60
+    let start = max(open, Date(timeIntervalSince1970: (now.timeIntervalSince1970 / quarter).rounded(.up) * quarter))
+    guard start < close else { return nil }
+    let busy = DayPlanner.busy(on: day, tasks: tasks, focusBlocks: focusBlocks, calendar: calendar).map(\.interval)
+    return FreeTime.windows(busy: busy, within: DateInterval(start: start, end: close), minimum: catchUpMinutes * 60).first?.start
+  }
+
+  static func catchUps(
+    reports: [GoalReport],
+    now: Date,
+    tasks: [TaskEntity],
+    focusBlocks: [FocusBlockEntity],
+    calendar: Calendar = .current
+  ) -> [CatchUp] {
+    guard isMidWeek(now, calendar: calendar),
+          let slot = eveningSlot(on: now, now: now, tasks: tasks, focusBlocks: focusBlocks, calendar: calendar)
+    else { return [] }
+    return reports.compactMap { report -> CatchUp? in
+      guard report.goal.status == .active, report.kind != .area, !report.isPaused, case .behind = report.pace else { return nil }
+      let booked = focusBlocks.contains { $0.goalId == report.goal.id && $0.status != .done && $0.end > now }
+      guard !booked else { return nil }
+      var reason = "\(report.statusLabel) an even pace"
+      if let end = report.windowEnd, let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: end).day, days > 0 {
+        reason += ", with \(days) day\(days == 1 ? "" : "s") left"
+      }
+      return CatchUp(goalId: report.goal.id, title: report.goal.title, reason: reason + ".", start: slot)
+    }
+  }
+}

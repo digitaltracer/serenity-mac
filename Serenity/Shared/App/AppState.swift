@@ -526,6 +526,13 @@ final class AppState: ObservableObject {
     }
   }
 
+  /// Hides a Today card until `day` without an Undo, for when the card's own action already has one.
+  func hideAttention(id: String, until day: Date, now: Date = Date()) {
+    var next = Snooze.pruned(snoozedAttention, on: now)
+    next[id] = RoutineDay.key(for: Calendar.current.startOfDay(for: day))
+    saveSnoozedAttention(next)
+  }
+
   private func saveSnoozedAttention(_ value: [String: String]) {
     snoozedAttention = value
     SettingsSyncCoordinator.shared.setSyncable(value.isEmpty ? nil : value, forKey: Self.snoozedAttentionKey)

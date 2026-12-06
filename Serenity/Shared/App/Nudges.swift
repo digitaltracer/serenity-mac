@@ -40,6 +40,7 @@ struct NudgePreferences: Codable, Equatable {
   var meetingFollowUps = false
   var standupReady = false
   var suggestedTasks = false
+  var slipping = false
   var quietStart = ClockTime(hour: 22, minute: 0)
   var quietEnd = ClockTime(hour: 7, minute: 0)
   var quieterWeekends = true
@@ -58,6 +59,7 @@ struct NudgePreferences: Codable, Equatable {
     meetingFollowUps = try container.decodeIfPresent(Bool.self, forKey: .meetingFollowUps) ?? defaults.meetingFollowUps
     standupReady = try container.decodeIfPresent(Bool.self, forKey: .standupReady) ?? defaults.standupReady
     suggestedTasks = try container.decodeIfPresent(Bool.self, forKey: .suggestedTasks) ?? defaults.suggestedTasks
+    slipping = try container.decodeIfPresent(Bool.self, forKey: .slipping) ?? defaults.slipping
     quietStart = try container.decodeIfPresent(ClockTime.self, forKey: .quietStart) ?? defaults.quietStart
     quietEnd = try container.decodeIfPresent(ClockTime.self, forKey: .quietEnd) ?? defaults.quietEnd
     quieterWeekends = try container.decodeIfPresent(Bool.self, forKey: .quieterWeekends) ?? defaults.quieterWeekends
@@ -78,7 +80,7 @@ struct NudgePreferences: Codable, Equatable {
   }
 
   var anyEnabled: Bool {
-    morningBrief.enabled || routinesAtRisk || eveningShutdown.enabled || journal.enabled || planDay.enabled || meetingFollowUps || standupReady || suggestedTasks
+    morningBrief.enabled || routinesAtRisk || eveningShutdown.enabled || journal.enabled || planDay.enabled || meetingFollowUps || standupReady || suggestedTasks || slipping
   }
 }
 
@@ -100,6 +102,7 @@ enum NudgePlan {
     case followUp = "follow-up"
     case standup
     case suggested
+    case slipping
     case undoMove = "undo-move"
     case undoBook = "undo-book"
   }
@@ -576,6 +579,29 @@ enum NudgePlan {
       title: recent.count == 1 ? "Suggested: \(recent[0].title)" : "\(recent.count) suggestions for you",
       body: recent.count == 1 ? recent[0].place : recent.prefix(3).map(\.title).joined(separator: " · "),
       userInfo: [Info.kind: Kind.suggested.rawValue]
+    )
+  }
+
+  // MARK: Slipping
+
+  /// One tap the first time a task starts slipping on this device, at the next 9:30 on a working day.
+  static func slippingNudge(_ items: [SlippingTask], firstSeen: [String: Date], _ context: Context) -> NotifiableOccurrence? {
+    guard context.preferences.slipping else { return nil }
+    let calendar = context.calendar
+    let fresh = items.filter { firstSeen[$0.id].map { context.now.timeIntervalSince($0) < 24 * 3_600 } ?? false }
+    guard let newest = fresh.compactMap({ firstSeen[$0.id] }).max(),
+          var fire = calendar.date(bySettingHour: 9, minute: 30, second: 0, of: newest)
+    else { return nil }
+    if fire < newest { fire = calendar.date(byAdding: .day, value: 1, to: fire) ?? fire }
+    if context.preferences.quieterWeekends && calendar.isDateInWeekend(fire) { return nil }
+    let first = fresh.first { firstSeen[$0.id] == newest } ?? fresh[0]
+    let since = first.since.formatted(dateStyle(context).day().month(.abbreviated))
+    return NotifiableOccurrence(
+      id: "\(prefix)slipping:\(StableHash.hex(fresh.map(\.id).sorted().joined(separator: ",")))",
+      fireDate: fire,
+      title: fresh.count == 1 ? "\(first.task.title) keeps moving" : "\(fresh.count) tasks keep moving",
+      body: fresh.count == 1 ? "Moved \(first.moves) times since \(since). Split it, give it a focus block, or drop it?" : fresh.prefix(3).map(\.task.title).joined(separator: " · "),
+      userInfo: [Info.kind: Kind.slipping.rawValue]
     )
   }
 

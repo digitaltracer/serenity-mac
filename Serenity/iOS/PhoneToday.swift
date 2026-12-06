@@ -80,6 +80,7 @@ struct PhoneRowDivider: View {
 
 struct PhoneTodayView: View {
   @EnvironmentObject private var appState: AppState
+  @State private var splittingTask: TaskEditorDraft?
   @State private var standupPending = 0
   @State private var showFullPlan = false
 
@@ -112,6 +113,7 @@ struct PhoneTodayView: View {
             FocusProposalsCard(proposals: proposals, compact: true)
           }
           TodaySuggestedCard(compact: true)
+          TodaySlippingCard(compact: true) { splittingTask = TaskEditorDraft(task: $0) }
           ForEach(order(now), id: \.self) { card in
             cardView(card, now: now)
           }
@@ -123,6 +125,10 @@ struct PhoneTodayView: View {
       }
       .scrollDismissesKeyboard(.interactively)
       .refreshable { await appState.refreshCoreWorkflowData() }
+    }
+    .sheet(item: $splittingTask) { draft in
+      PhoneTaskEditorSheet(draft: draft)
+        .environmentObject(appState)
     }
     .onAppear {
       Task { await appState.refreshCoreWorkflowData() }
