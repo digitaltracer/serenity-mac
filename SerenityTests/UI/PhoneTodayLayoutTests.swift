@@ -102,3 +102,39 @@ final class PhoneTodayLayoutTests: XCTestCase {
     XCTAssertEqual(PhoneFocusRing.fraction(for: block, now: start.addingTimeInterval(5400)), 0.5, accuracy: 0.001)
   }
 }
+
+final class PhoneFocusLiveActivityRuleTests: XCTestCase {
+  private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+  private func block(status: FocusBlockStatus = .running, minutes: Double = 50, openEnded: Bool = false, startedAt: Date? = nil) -> FocusBlockEntity {
+    var block = FocusBlockEntity(
+      id: "b", title: "Focus", start: start, end: start.addingTimeInterval(minutes * 60), goalId: nil, taskIds: [],
+      status: status, startedAt: startedAt ?? start, finishedAt: nil, loggedMinutes: 0, createdAt: start, updatedAt: start,
+      isOpenEnded: openEnded
+    )
+    if status == .planned { block.startedAt = nil }
+    return block
+  }
+
+  func testShowsOnlyWhileTheSessionIsRunningInsideItsTime() {
+    XCTAssertFalse(PhoneFocusLiveActivityRule.shows(nil, now: start))
+    XCTAssertFalse(PhoneFocusLiveActivityRule.shows(block(status: .planned), now: start), "Not before it starts")
+    XCTAssertTrue(PhoneFocusLiveActivityRule.shows(block(), now: start.addingTimeInterval(60)))
+    XCTAssertFalse(PhoneFocusLiveActivityRule.shows(block(), now: start.addingTimeInterval(51 * 60)), "Not after its time is up")
+    XCTAssertFalse(PhoneFocusLiveActivityRule.shows(block(status: .done), now: start.addingTimeInterval(60)), "Not after it is finished")
+  }
+
+  func testAForgottenSessionComesDownAfterEightHours() {
+    let late = start.addingTimeInterval(PhoneFocusLiveActivityRule.maximumAge + 1)
+    XCTAssertFalse(PhoneFocusLiveActivityRule.shows(block(openEnded: true), now: late))
+    XCTAssertFalse(PhoneFocusLiveActivityRule.shows(block(status: .paused), now: late))
+    XCTAssertTrue(PhoneFocusLiveActivityRule.shows(block(openEnded: true), now: start.addingTimeInterval(3 * 3600)))
+  }
+
+  func testEndDateIsThePlannedEndForATimedSessionAndTheCapOtherwise() {
+    let now = start.addingTimeInterval(600)
+    XCTAssertEqual(PhoneFocusLiveActivityRule.endDate(for: block(), now: now), start.addingTimeInterval(50 * 60))
+    XCTAssertEqual(PhoneFocusLiveActivityRule.endDate(for: block(openEnded: true), now: now), start.addingTimeInterval(PhoneFocusLiveActivityRule.maximumAge))
+    XCTAssertEqual(PhoneFocusLiveActivityRule.endDate(for: block(status: .paused), now: now), start.addingTimeInterval(PhoneFocusLiveActivityRule.maximumAge))
+  }
+}

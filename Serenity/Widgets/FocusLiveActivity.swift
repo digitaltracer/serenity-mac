@@ -6,7 +6,7 @@ import WidgetKit
 struct SerenityFocusLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: FocusActivityAttributes.self) { context in
-      FocusLockScreenView(blockID: context.attributes.blockID, state: context.state)
+      FocusLockScreenView(blockID: context.attributes.blockID, state: context.state, isStale: context.isStale)
         .activityBackgroundTint(WidgetPalette.background)
         .activitySystemActionForegroundColor(.white)
         .widgetURL(WidgetLinks.focus)
@@ -52,14 +52,16 @@ struct SerenityFocusLiveActivity: Widget {
 private struct FocusLockScreenView: View {
   let blockID: String
   let state: FocusActivityAttributes.ContentState
+  /// Past the planned end while the app was asleep; it comes down when the app next runs.
+  let isStale: Bool
 
   var body: some View {
     let focus = state.focus(id: blockID)
     VStack(alignment: .leading, spacing: 10) {
       HStack {
-        Text(focus.isPaused ? "Paused" : "Focus session")
+        Text(isStale ? "Time's up" : (focus.isPaused ? "Paused" : "Focus session"))
           .font(.caption.weight(.semibold))
-          .foregroundStyle(focus.isPaused ? WidgetPalette.attention : WidgetPalette.accent)
+          .foregroundStyle(isStale || focus.isPaused ? WidgetPalette.attention : WidgetPalette.accent)
         Spacer()
         if let end = focus.endsAt {
           Text("ends \(end.formatted(date: .omitted, time: .shortened))")

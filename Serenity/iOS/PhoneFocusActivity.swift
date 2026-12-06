@@ -13,36 +13,54 @@ final class PhoneFocusActivityController {
   private var tracked: FocusBlockEntity?
   private var lastState: FocusActivityAttributes.ContentState?
   private var askedForNotifications = false
+  private var endTimer: Task<Void, Never>?
 
   func sync(_ appState: AppState, now: Date = Date()) {
+    // Until the sessions load, "nothing running" is unknown, not true.
+    guard appState.coreWorkflowState == .ready else { return }
     let previous = tracked
     let block = appState.activeFocusBlock
     tracked = block
 
-    guard let block else {
+    if let previous, previous.id != block?.id {
+      Task { await notifications.cancel(identifiers: [FocusEndSummary.timesUpIdentifier(blockID: previous.id)]) }
+      if block == nil { announceFinish(of: previous, appState: appState) }
+    }
+
+    guard let block, PhoneFocusLiveActivityRule.shows(block, now: now) else {
       endAll()
       lastState = nil
-      if let previous {
-        Task { await notifications.cancel(identifiers: [FocusEndSummary.timesUpIdentifier(blockID: previous.id)]) }
-        announceFinish(of: previous, appState: appState)
-      }
+      endTimer?.cancel()
+      endTimer = nil
       return
     }
 
-    if let previous, previous.id != block.id {
-      Task { await notifications.cancel(identifiers: [FocusEndSummary.timesUpIdentifier(blockID: previous.id)]) }
-    }
     let focus = PhoneWidgetSnapshotBuilder.focus(block, caption: appState.phoneFocusCaption(block), now: now)
     let state = FocusActivityAttributes.ContentState(focus)
     guard state != lastState || previous?.id != block.id else { return }
     lastState = state
     show(blockID: block.id, state: state)
     scheduleTimesUp(block, focus: focus)
+    scheduleEnd(block, appState: appState, now: now)
+  }
+
+  /// Takes the activity down at the planned end while the app is running; otherwise it goes stale
+  /// then and comes down the next time the app wakes.
+  private func scheduleEnd(_ block: FocusBlockEntity, appState: AppState, now: Date) {
+    endTimer?.cancel()
+    guard let end = PhoneFocusLiveActivityRule.endDate(for: block, now: now) else { return }
+    let delay = max(end.timeIntervalSince(now), 0) + 1
+    endTimer = Task { [weak self, weak appState] in
+      try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+      guard !Task.isCancelled, let self, let appState else { return }
+      self.lastState = nil
+      self.sync(appState)
+    }
   }
 
   private func show(blockID: String, state: FocusActivityAttributes.ContentState) {
     guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-    let content = ActivityContent(state: state, staleDate: state.endsAt.map { $0.addingTimeInterval(60 * 60) })
+    let content = ActivityContent(state: state, staleDate: state.endsAt)
     let existing = Activity<FocusActivityAttributes>.activities
     for activity in existing where activity.attributes.blockID != blockID {
       Task { await activity.end(nil, dismissalPolicy: .immediate) }

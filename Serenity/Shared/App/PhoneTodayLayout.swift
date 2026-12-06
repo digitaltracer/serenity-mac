@@ -84,3 +84,25 @@ enum PhoneFocusRing {
     Int((block.activeSeconds(at: now) / 60).rounded(.down))
   }
 }
+
+/// The Lock Screen and Dynamic Island show a session only while it is in progress: started, not
+/// finished, inside its planned time and not forgotten. Apple's guidance is to end a Live Activity
+/// as soon as its task is over, and the system caps one at eight hours.
+enum PhoneFocusLiveActivityRule {
+  static let maximumAge: TimeInterval = 8 * 60 * 60
+
+  static func shows(_ block: FocusBlockEntity?, now: Date) -> Bool {
+    guard let block, block.isActive, let startedAt = block.startedAt else { return false }
+    guard now.timeIntervalSince(startedAt) < maximumAge else { return false }
+    if block.isOpenEnded || block.status == .paused { return true }
+    return FocusBlockTiming.remainingSeconds(for: block, now: now) > 0
+  }
+
+  /// When a shown activity should come down if nothing else changes first.
+  static func endDate(for block: FocusBlockEntity, now: Date) -> Date? {
+    guard let startedAt = block.startedAt else { return nil }
+    let cap = startedAt.addingTimeInterval(maximumAge)
+    guard block.status == .running, !block.isOpenEnded else { return cap }
+    return min(cap, now.addingTimeInterval(max(FocusBlockTiming.remainingSeconds(for: block, now: now), 0)))
+  }
+}
