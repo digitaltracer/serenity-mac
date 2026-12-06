@@ -252,7 +252,7 @@ enum TodayBriefing {
         id: "task-\(task.id)",
         title: task.title,
         start: due,
-        end: due.addingTimeInterval(defaultTaskMinutes * 60),
+        end: CalendarEventInfo.storedEnd(of: task).flatMap { $0 > due ? $0 : nil } ?? due.addingTimeInterval(defaultTaskMinutes * 60),
         kind: task.tags.contains(calendarTag) ? .calendar : .task,
         isDone: task.completed
       ))

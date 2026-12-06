@@ -16346,8 +16346,18 @@ struct TodayPlanPanel: View {
     }
   }
 
-  private var focusButtons: some View {
+  private func focusButtons(now: Date) -> some View {
     HStack(spacing: 8) {
+      if !appState.showsDayPlan(now: now) {
+        Button {
+          appState.planMyDay(now: now)
+        } label: {
+          Label("Plan my day", systemImage: "wand.and.stars")
+        }
+        .buttonStyle(SerenitySecondaryButtonStyle())
+        .hoverCursor(.pointingHand)
+      }
+
       Button {
         showPlanFocus = true
       } label: {
@@ -16373,6 +16383,8 @@ struct TodayPlanPanel: View {
 
   private func content(now: Date) -> some View {
     let plan = TodayBriefing.planItems(tasks: appState.unsnoozedTasks, focusBlocks: appState.focusBlocks(on: now), day: now, now: now)
+    let proposals = appState.focusProposals(now: now)
+    let moves = appState.focusMoves(now: now)
     let hours = hourRange(for: plan.timed, now: now)
 
     return VStack(alignment: .leading, spacing: 14) {
@@ -16381,22 +16393,33 @@ struct TodayPlanPanel: View {
           Text("Plan")
             .font(SerenityType.scaledSystem(size: 17, weight: .semibold))
           Spacer(minLength: 8)
-          focusButtons
+          focusButtons(now: now)
         }
         VStack(alignment: .leading, spacing: 10) {
           Text("Plan")
             .font(SerenityType.scaledSystem(size: 17, weight: .semibold))
-          focusButtons
+          focusButtons(now: now)
         }
       }
 
-      if plan.timed.isEmpty {
+      ForEach(moves) { move in
+        FocusMoveCard(move: move)
+      }
+      if !proposals.isEmpty {
+        FocusProposalsCard(proposals: proposals)
+      } else if appState.dayPlanRequestedDay == RoutineDay.key(for: Calendar.current.startOfDay(for: now)) {
+        Text("No room for another focus block before 6 PM, or nothing open to focus on.")
+          .font(SerenityType.body)
+          .foregroundStyle(SerenityPalette.textSecondary)
+      }
+
+      if plan.timed.isEmpty && proposals.isEmpty {
         Text("Nothing has a time yet. Calendar events, timed tasks and focus blocks show up here.")
           .font(SerenityType.body)
           .foregroundStyle(SerenityPalette.textSecondary)
           .padding(.vertical, 8)
       } else {
-        grid(plan.timed, hours: hours, now: now)
+        grid(plan.timed, ghosts: proposals, hours: hours, now: now)
         legend
       }
 
@@ -16471,7 +16494,7 @@ struct TodayPlanPanel: View {
     return CGFloat(value) * hourHeight
   }
 
-  private func grid(_ items: [PlanItem], hours: ClosedRange<Int>, now: Date) -> some View {
+  private func grid(_ items: [PlanItem], ghosts: [FocusProposal], hours: ClosedRange<Int>, now: Date) -> some View {
     let height = CGFloat(hours.upperBound - hours.lowerBound) * hourHeight
 
     return GeometryReader { proxy in
@@ -16498,6 +16521,15 @@ struct TodayPlanPanel: View {
               height: max(offset(for: item.end, hours: hours) - offset(for: item.start, hours: hours) - 2, 24)
             )
             .offset(x: labelWidth + width * CGFloat(item.column), y: offset(for: item.start, hours: hours) + 1)
+        }
+
+        ForEach(ghosts) { proposal in
+          GhostFocusBlock(proposal: proposal)
+            .frame(
+              width: max(lane - 4, 40),
+              height: max(offset(for: proposal.end, hours: hours) - offset(for: proposal.start, hours: hours) - 2, 24)
+            )
+            .offset(x: labelWidth, y: offset(for: proposal.start, hours: hours) + 1)
         }
 
         if Calendar.current.isDateInToday(now), offset(for: now, hours: hours) >= 0, offset(for: now, hours: hours) <= height {

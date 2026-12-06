@@ -104,6 +104,13 @@ struct PhoneTodayView: View {
           if let preview = appState.pendingAIQuickCapturePreview {
             AIQuickCapturePreviewCard(preview: preview)
           }
+          ForEach(appState.focusMoves(now: now)) { move in
+            FocusMoveCard(move: move)
+          }
+          let proposals = appState.focusProposals(now: now)
+          if !proposals.isEmpty {
+            FocusProposalsCard(proposals: proposals, compact: true)
+          }
           ForEach(order(now), id: \.self) { card in
             cardView(card, now: now)
           }
@@ -649,7 +656,12 @@ private struct PhoneNextUpCard: View {
 
     PhoneCard(padding: EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16)) {
       PhoneCardHeader(title: "Next up") {
-        PhoneLinkButton(title: "Full plan", action: onFullPlan)
+        HStack(spacing: 14) {
+          if !appState.showsDayPlan(now: now) {
+            PhoneLinkButton(title: "Plan my day") { appState.planMyDay(now: now) }
+          }
+          PhoneLinkButton(title: "Full plan", action: onFullPlan)
+        }
       }
       if nextUp.rows.first?.isNow != true {
         nowLine

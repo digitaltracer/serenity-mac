@@ -67,6 +67,15 @@ struct NudgeSettingsView: View {
         )
       }
 
+      group("Work", note: "Off until you turn them on") {
+        row(
+          "Plan my day",
+          detail: "Proposes focus blocks in the gaps between meetings, and taps you when a booked one starts. You book them.",
+          isOn: binding(\.planDay.enabled),
+          time: binding(\.planDay.time)
+        )
+      }
+
       group("When to stay quiet", note: nil) {
         settingRow("Quiet hours", detail: "Nothing between these times; what's due waits until morning.", stacksWhenCompact: true) {
           HStack(spacing: 6) {

@@ -36,6 +36,7 @@ struct NudgePreferences: Codable, Equatable {
   var routinesAtRisk = true
   var eveningShutdown = Timed(enabled: true, time: ClockTime(hour: 18, minute: 0))
   var journal = Timed(enabled: false, time: ClockTime(hour: 21, minute: 30))
+  var planDay = Timed(enabled: false, time: ClockTime(hour: 8, minute: 30))
   var quietStart = ClockTime(hour: 22, minute: 0)
   var quietEnd = ClockTime(hour: 7, minute: 0)
   var quieterWeekends = true
@@ -50,6 +51,7 @@ struct NudgePreferences: Codable, Equatable {
     routinesAtRisk = try container.decodeIfPresent(Bool.self, forKey: .routinesAtRisk) ?? defaults.routinesAtRisk
     eveningShutdown = try container.decodeIfPresent(Timed.self, forKey: .eveningShutdown) ?? defaults.eveningShutdown
     journal = try container.decodeIfPresent(Timed.self, forKey: .journal) ?? defaults.journal
+    planDay = try container.decodeIfPresent(Timed.self, forKey: .planDay) ?? defaults.planDay
     quietStart = try container.decodeIfPresent(ClockTime.self, forKey: .quietStart) ?? defaults.quietStart
     quietEnd = try container.decodeIfPresent(ClockTime.self, forKey: .quietEnd) ?? defaults.quietEnd
     quieterWeekends = try container.decodeIfPresent(Bool.self, forKey: .quieterWeekends) ?? defaults.quieterWeekends
@@ -70,7 +72,7 @@ struct NudgePreferences: Codable, Equatable {
   }
 
   var anyEnabled: Bool {
-    morningBrief.enabled || routinesAtRisk || eveningShutdown.enabled || journal.enabled
+    morningBrief.enabled || routinesAtRisk || eveningShutdown.enabled || journal.enabled || planDay.enabled
   }
 }
 
@@ -87,7 +89,10 @@ enum NudgePlan {
     case shutdown
     case journal
     case merged
+    case plan
+    case focus
     case undoMove = "undo-move"
+    case undoBook = "undo-book"
   }
 
   enum Category {
@@ -96,6 +101,8 @@ enum NudgePlan {
     static let shutdown = "serenity.shutdown"
     static let journal = "serenity.journal"
     static let undo = "serenity.undo"
+    static let plan = "serenity.plan"
+    static let focus = "serenity.focus"
   }
 
   enum Action {
@@ -108,6 +115,9 @@ enum NudgePlan {
     static let write = "write"
     static let notTonight = "not-tonight"
     static let undo = "undo"
+    static let book = "book"
+    static let start = "start"
+    static let notNow = "not-now"
   }
 
   enum Info {
@@ -127,6 +137,7 @@ enum NudgePlan {
     var journalEntries: [JournalEntryEntity]
     var focusBlocks: [FocusBlockEntity]
     var lastShutdownDay: String?
+    var planDismissedDay: String? = nil
     /// "routine:<id>:<day>" or "task:<id>" → when to remind again.
     var laterReminders: [String: Date] = [:]
     var calendar: Calendar = .current
@@ -153,6 +164,10 @@ enum NudgePlan {
       }
       if context.preferences.journal.enabled, let journal = journal(on: day, context) {
         result.append(journal)
+      }
+      if context.preferences.planDay.enabled, !weekendQuiet {
+        if let plan = planDay(on: day, context) { result.append(plan) }
+        result += focusStarts(on: day, context)
       }
     }
 
@@ -248,8 +263,11 @@ enum NudgePlan {
     var busy: [DateInterval] = []
     for task in context.tasks where !task.completed {
       guard let start = task.dueDate, calendar.isDate(start, inSameDayAs: day), isTimed(start, calendar: calendar) else { continue }
-      let minutes = WeeklyRecap.isCalendarEvent(task) ? WeeklyRecap.calendarEventMinutes : TodayBriefing.defaultTaskMinutes
-      busy.append(DateInterval(start: start, duration: minutes * 60))
+      if WeeklyRecap.isCalendarEvent(task), let end = CalendarEventInfo.end(of: task) {
+        busy.append(DateInterval(start: start, end: end))
+      } else {
+        busy.append(DateInterval(start: start, duration: TodayBriefing.defaultTaskMinutes * 60))
+      }
     }
     for block in context.focusBlocks where calendar.isDate(block.start, inSameDayAs: day) && block.end > block.start {
       busy.append(DateInterval(start: block.start, end: block.end))
@@ -392,6 +410,66 @@ enum NudgePlan {
       category: Category.journal,
       userInfo: [Info.kind: Kind.journal.rawValue, Info.day: key]
     )
+  }
+
+  // MARK: Plan my day
+
+  static func topThreeIDs(on day: Date, _ context: Context) -> [String] {
+    let tag = "top-\(RoutineDay.key(for: context.calendar.startOfDay(for: day), calendar: context.calendar))"
+    return context.tasks.filter { $0.tags.contains(tag) }.sorted { $0.createdAt < $1.createdAt }.map(\.id)
+  }
+
+  static func encode(_ proposals: [FocusProposal]) -> String {
+    proposals.map { "\($0.taskId)|\(Int($0.start.timeIntervalSince1970))|\(Int($0.end.timeIntervalSince1970))" }.joined(separator: ";")
+  }
+
+  static func decodeProposals(_ encoded: String?) -> [(taskId: String, interval: DateInterval)] {
+    (encoded ?? "").split(separator: ";").compactMap { item in
+      let parts = item.split(separator: "|").map(String.init)
+      guard parts.count == 3, let start = Double(parts[1]), let end = Double(parts[2]), end > start else { return nil }
+      return (parts[0], DateInterval(start: Date(timeIntervalSince1970: start), end: Date(timeIntervalSince1970: end)))
+    }
+  }
+
+  static func planDay(on day: Date, _ context: Context) -> NotifiableOccurrence? {
+    let calendar = context.calendar
+    let key = RoutineDay.key(for: day, calendar: calendar)
+    guard context.planDismissedDay != key, let fire = context.preferences.planDay.time.on(day, calendar: calendar) else { return nil }
+    let proposals = DayPlanner.proposals(
+      on: day, now: fire, tasks: context.tasks, focusBlocks: context.focusBlocks,
+      topThreeIDs: topThreeIDs(on: day, context), calendar: calendar
+    )
+    guard !proposals.isEmpty else { return nil }
+    let body: String
+    if proposals.count == 1 {
+      body = "Book \(timeRange(DateInterval(start: proposals[0].start, end: proposals[0].end), context)) for \(proposals[0].title)?"
+    } else {
+      let list = proposals.map { "\($0.title) \(timeRange(DateInterval(start: $0.start, end: $0.end), context))" }.joined(separator: ", ")
+      body = "\(list). Book \(proposals.count == 2 ? "both" : "all")?"
+    }
+    return NotifiableOccurrence(
+      id: "\(prefix)plan:\(key)",
+      fireDate: fire,
+      title: proposals.count == 1 ? "A focus block fits today" : "\(proposals.count) focus blocks fit today",
+      body: body,
+      category: Category.plan,
+      userInfo: [Info.kind: Kind.plan.rawValue, Info.day: key, Info.targets: encode(proposals)]
+    )
+  }
+
+  /// A booked block taps you when it starts, with Start and Not now.
+  static func focusStarts(on day: Date, _ context: Context) -> [NotifiableOccurrence] {
+    context.focusBlocks.compactMap { block in
+      guard block.status == .planned, context.calendar.isDate(block.start, inSameDayAs: day), block.end > block.start else { return nil }
+      return NotifiableOccurrence(
+        id: "\(prefix)focus:\(block.id)",
+        fireDate: block.start,
+        title: block.title == "Focus" ? "Focus block" : "Focus: \(block.title)",
+        body: "\(timeRange(DateInterval(start: block.start, end: block.end), context)). Start now?",
+        category: Category.focus,
+        userInfo: [Info.kind: Kind.focus.rawValue, Info.target: block.id]
+      )
+    }
   }
 
   // MARK: Later and snooze

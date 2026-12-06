@@ -30,6 +30,8 @@ final class NudgeResponder: NSObject, UNUserNotificationCenterDelegate, @uncheck
       category(C.shutdown, [action(A.moveAll, "Move all to tomorrow")]),
       category(C.journal, [action(A.write, "Write", options: .foreground), action(A.notTonight, "Not tonight")]),
       category(C.undo, [action(A.undo, "Undo")]),
+      category(C.plan, [action(A.book, "Book")]),
+      category(C.focus, [action(A.start, "Start", options: .foreground), action(A.notNow, "Not now")]),
     ]
   }
 

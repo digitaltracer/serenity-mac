@@ -27,6 +27,7 @@ extension AppState {
       journalEntries: journalEntries,
       focusBlocks: focusBlocks,
       lastShutdownDay: lastShutdownDay,
+      planDismissedDay: dayPlanDismissedDay,
       laterReminders: nudgeLaterReminders
     )
   }
@@ -80,8 +81,13 @@ extension AppState {
       openNudge(kind: kind, info: info)
     case NudgePlan.Action.write:
       openJournalComposer()
-    case UNNotificationDismissActionIdentifier, NudgePlan.Action.notTonight:
+    case UNNotificationDismissActionIdentifier, NudgePlan.Action.notTonight, NudgePlan.Action.notNow:
       return
+    case NudgePlan.Action.start:
+      await prepareForBackgroundWork()
+      setSection(.home)
+      await startFocusBlock(id: info[NudgePlan.Info.target] ?? "")
+      activateForNudge()
     default:
       await prepareForBackgroundWork()
       await performNudgeAction(action, kind: kind, info: info)
@@ -157,6 +163,19 @@ extension AppState {
       await moveTasksToTomorrow(ids: ids, now: now)
     case (.undoMove, NudgePlan.Action.undo):
       await restoreDueDates(info[NudgePlan.Info.restore])
+    case (.plan, NudgePlan.Action.book):
+      let ids = await bookFocus(NudgePlan.decodeProposals(info[NudgePlan.Info.targets]), now: now)
+      guard !ids.isEmpty else { return }
+      await SystemNotificationCenter().postNow(NotifiableOccurrence(
+        id: "undo:\(UUID().uuidString)",
+        fireDate: now,
+        title: ids.count == 1 ? "Booked 1 focus block" : "Booked \(ids.count) focus blocks",
+        body: "Undo takes them off today's plan.",
+        category: NudgePlan.Category.undo,
+        userInfo: [NudgePlan.Info.kind: NudgePlan.Kind.undoBook.rawValue, NudgePlan.Info.restore: ids.joined(separator: ",")]
+      ))
+    case (.undoBook, NudgePlan.Action.undo):
+      await removeFocusBlocks(ids: (info[NudgePlan.Info.restore] ?? "").split(separator: ",").map(String.init))
     default:
       break
     }

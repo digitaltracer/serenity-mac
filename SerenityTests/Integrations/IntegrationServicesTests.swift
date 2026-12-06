@@ -116,9 +116,74 @@ final class IntegrationServicesTests: XCTestCase {
     )
 
     XCTAssertEqual(payload.importedCount, 1)
-    XCTAssertEqual(payload.tasks.count, 1)
-    XCTAssertEqual(payload.tasks.first?.title, "Calendar Event Two")
+    XCTAssertEqual(payload.tasks.map(\.title), ["Calendar Event Two", "Existing"], "the existing event keeps its title and only takes the new time")
+    XCTAssertNotNil(payload.tasks.last?.dueDate)
     XCTAssertEqual(payload.project?.name, "Google Calendar")
+  }
+}
+
+extension IntegrationServicesTests {
+  func testGoogleCalendarSyncKeepsEndAndAttendeesAndFollowsMoves() async throws {
+    let store = KeychainSecretStore(service: "test.integrations", backend: InMemorySecretStorageBackend())
+    let service = GoogleIntegrationService(
+      secretStore: store,
+      requestHandler: { request in
+        let payload = #"""
+        {
+          "items": [
+            {
+              "id": "new", "status": "confirmed", "summary": "Design sync",
+              "start": { "dateTime": "2026-12-07T13:00:00Z" }, "end": { "dateTime": "2026-12-07T14:00:00Z" },
+              "attendees": [{ "self": true }, {}, {}, { "resource": true }]
+            },
+            {
+              "id": "moved", "status": "confirmed", "summary": "Planning",
+              "start": { "dateTime": "2026-12-07T15:00:00Z" }, "end": { "dateTime": "2026-12-07T15:30:00Z" }
+            },
+            {
+              "id": "gone", "status": "cancelled", "summary": "Retro",
+              "start": { "dateTime": "2026-12-07T16:00:00Z" }
+            },
+            {
+              "id": "same", "status": "confirmed", "summary": "Same",
+              "start": { "dateTime": "2026-12-07T09:00:00Z" }, "end": { "dateTime": "2026-12-07T09:30:00Z" }
+            }
+          ]
+        }
+        """#.data(using: .utf8)!
+        return (payload, HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+      }
+    )
+    _ = try await service.connectWithToken(accessToken: "a", refreshToken: nil, expiresAt: nil, userEmail: nil)
+
+    func existing(_ id: String, title: String, start: Date, tags: [String] = []) -> TaskEntity {
+      TaskEntity(id: "google-event-\(id)", title: title, description: nil, completed: false, completedAt: nil, priority: .medium, dueDate: start, projectId: nil, tags: ["google-calendar", "google-event-\(id)"] + tags, createdAt: Date(), updatedAt: Date(), subtasks: [], recurring: nil, userId: nil)
+    }
+    let iso = ISO8601DateFormatter()
+    let sameStart = iso.date(from: "2026-12-07T09:00:00Z")!
+    let payload = try await service.syncCalendarTasks(
+      existingTasks: [
+        existing("moved", title: "My name for it", start: iso.date(from: "2026-12-07T11:00:00Z")!),
+        existing("gone", title: "Retro", start: iso.date(from: "2026-12-07T16:00:00Z")!),
+        existing("same", title: "Same", start: sameStart, tags: CalendarEventInfo.tags(end: iso.date(from: "2026-12-07T09:30:00Z"), otherAttendees: 0)),
+      ],
+      existingProjects: []
+    )
+
+    let byID = Dictionary(uniqueKeysWithValues: payload.tasks.map { ($0.id, $0) })
+    XCTAssertEqual(payload.importedCount, 1)
+    XCTAssertNil(byID["google-event-same"], "an unchanged event isn't saved again")
+
+    let fresh = try XCTUnwrap(byID["google-event-new"])
+    XCTAssertEqual(CalendarEventInfo.end(of: fresh), iso.date(from: "2026-12-07T14:00:00Z"))
+    XCTAssertEqual(CalendarEventInfo.otherAttendees(of: fresh), 2, "you and the room don't count")
+
+    let moved = try XCTUnwrap(byID["google-event-moved"])
+    XCTAssertEqual(moved.title, "My name for it")
+    XCTAssertEqual(moved.dueDate, iso.date(from: "2026-12-07T15:00:00Z"))
+    XCTAssertEqual(CalendarEventInfo.end(of: moved), iso.date(from: "2026-12-07T15:30:00Z"))
+
+    XCTAssertEqual(byID["google-event-gone"]?.completed, true)
   }
 }
 

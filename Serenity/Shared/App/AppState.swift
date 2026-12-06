@@ -201,6 +201,9 @@ final class AppState: ObservableObject {
   @Published var notificationsDenied = false
   /// Set by the journal nudge; the journal opens an empty composer and clears it.
   @Published var journalComposeRequested = false
+  /// The day "Plan my day" was asked for on this device, which shows proposals even with the nudge off.
+  @Published var dayPlanRequestedDay: String?
+  @Published var dayPlanDismissedDay: String? = UserDefaults.standard.string(forKey: AppState.dayPlanDismissedKey)
   @Published var isGlobalSearchPresented = false
   @Published var isHelpCenterPresented = false
   /// The phone's More sheet, opened from Today.
@@ -269,6 +272,7 @@ final class AppState: ObservableObject {
   private var slackMessageReader: SlackMessageReader?
   private var slackRepositories: GRDBSlackRepositorySet?
   private var slackPollTask: Task<Void, Never>?
+  private var calendarRefreshTask: Task<Void, Never>?
   private var slackSyncInFlight: Task<IntegrationSyncOutcome?, Never>?
   private let aiWorkflowService: AIWorkflowService
   private let notificationCenter: NotificationCenterAdapter = SystemNotificationCenter()
@@ -368,6 +372,10 @@ final class AppState: ObservableObject {
     }
     if keys.contains(NudgePreferences.defaultsKey) {
       reloadNudgePreferences()
+    }
+    if keys.contains(Self.dayPlanDismissedKey) {
+      dayPlanDismissedDay = UserDefaults.standard.string(forKey: Self.dayPlanDismissedKey)
+      syncTaskNotifications()
     }
     if keys.contains(Self.snoozedAttentionKey) {
       snoozedAttention = UserDefaults.standard.dictionary(forKey: Self.snoozedAttentionKey) as? [String: String] ?? [:]
@@ -1122,6 +1130,7 @@ final class AppState: ObservableObject {
     } catch {
       googleIntegrationState.lastError = error.localizedDescription
     }
+    restartCalendarRefresh()
 
     slackConfigured = slackIntegrationService.isConfigured
 
@@ -1229,6 +1238,7 @@ final class AppState: ObservableObject {
   func setGoogleIntegrationSyncEnabled(_ enabled: Bool) async {
     googleIntegrationState.syncEnabled = enabled
     UserDefaults.standard.set(enabled, forKey: Self.googleSyncEnabledDefaultsKey)
+    restartCalendarRefresh()
     await refreshIntegrationDiagnostics()
   }
 
@@ -1286,38 +1296,8 @@ final class AppState: ObservableObject {
       integrationSyncInProgress = false
     }
 
-    if googleIntegrationState.connected && googleIntegrationState.syncEnabled {
-      do {
-        let payload = try await googleIntegrationService.syncCalendarTasks(
-          existingTasks: tasks,
-          existingProjects: projects
-        )
-        if let project = payload.project {
-          try await saveProject(project)
-        }
-        for task in payload.tasks {
-          try await saveTask(task)
-        }
-        googleIntegrationState.lastSyncAt = Date()
-        googleIntegrationState.lastError = nil
-        outcomes.append(
-          IntegrationSyncOutcome(
-            provider: .google,
-            importedTasks: payload.importedCount,
-            detail: "Imported \(payload.importedCount) Google calendar task(s)"
-          )
-        )
-      } catch {
-        googleIntegrationState.lastError = error.localizedDescription
-        outcomes.append(
-          IntegrationSyncOutcome(
-            provider: .google,
-            importedTasks: 0,
-            detail: "Google Calendar failed: \(error.localizedDescription)",
-            failed: true
-          )
-        )
-      }
+    if let outcome = await syncGoogleCalendar() {
+      outcomes.append(outcome)
     }
 
     if githubIntegrationState.syncEnabled && !githubIntegrationState.tokens.isEmpty {
@@ -1446,6 +1426,56 @@ final class AppState: ObservableObject {
 
   /// Polls only while the app is running — a quit Mac app checks nothing, which
   /// is why the Integrations row says so rather than leaving it to be guessed.
+  @discardableResult
+  func syncGoogleCalendar() async -> IntegrationSyncOutcome? {
+    guard googleIntegrationState.connected && googleIntegrationState.syncEnabled else { return nil }
+    do {
+      let payload = try await googleIntegrationService.syncCalendarTasks(
+        existingTasks: tasks,
+        existingProjects: projects
+      )
+      if let project = payload.project {
+        try await saveProject(project)
+      }
+      for task in payload.tasks {
+        try await saveTask(task)
+      }
+      googleIntegrationState.lastSyncAt = Date()
+      googleIntegrationState.lastError = nil
+      return IntegrationSyncOutcome(
+        provider: .google,
+        importedTasks: payload.importedCount,
+        detail: "Imported \(payload.importedCount) Google calendar task(s)"
+      )
+    } catch {
+      googleIntegrationState.lastError = error.localizedDescription
+      return IntegrationSyncOutcome(
+        provider: .google,
+        importedTasks: 0,
+        detail: "Google Calendar failed: \(error.localizedDescription)",
+        failed: true
+      )
+    }
+  }
+
+  /// The Mac re-reads the calendar every 15 minutes so a moved meeting re-plans focus without a manual sync.
+  func restartCalendarRefresh() {
+    calendarRefreshTask?.cancel()
+    calendarRefreshTask = nil
+    #if os(macOS)
+    guard !Self.isRunningUnderXCTest, googleIntegrationState.connected, googleIntegrationState.syncEnabled else { return }
+    calendarRefreshTask = Task { [weak self] in
+      while !Task.isCancelled {
+        if self?.googleIntegrationState.lastSyncAt.map({ Date().timeIntervalSince($0) > 10 * 60 }) ?? true,
+           await self?.syncGoogleCalendar()?.failed == false {
+          await self?.refreshCoreWorkflowData()
+        }
+        try? await Task.sleep(nanoseconds: 15 * 60 * 1_000_000_000)
+      }
+    }
+    #endif
+  }
+
   func restartSlackPolling() {
     slackPollTask?.cancel()
     slackPollTask = nil
@@ -3910,7 +3940,7 @@ final class AppState: ObservableObject {
     }
   }
 
-  private func mutateLocalData(
+  func mutateLocalData(
     failureTitle: String,
     _ change: (GRDBCoreRepositorySet) throws -> Void
   ) async {
@@ -4334,7 +4364,7 @@ final class AppState: ObservableObject {
     await persistGoal(goal, failureTitle: "Failed to update goal")
   }
 
-  private func removeFocusBlocks(ids: [String]) async {
+  func removeFocusBlocks(ids: [String]) async {
     let present = ids.filter { id in focusBlocks.contains { $0.id == id } }
     guard !present.isEmpty else { return }
     await mutateLocalData(failureTitle: "Failed to remove focus blocks") { repositories in

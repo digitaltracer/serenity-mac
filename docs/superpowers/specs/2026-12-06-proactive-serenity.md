@@ -4,7 +4,7 @@
 
 **Design canvas:** https://claude.ai/artifact/5ssFWCWL8FRvBdB2G7U2xG
 
-Status: ideas agreed on 2026-12-06. Phase 1 built on 2026-12-06 (items 1–5 and Settings › Nudges). This file is the place to plan them further.
+Status: ideas agreed on 2026-12-06. Phase 1 built on 2026-12-06 (items 1–5 and Settings › Nudges); item 6 built the same day. This file is the place to plan them further.
 
 ---
 
@@ -57,11 +57,11 @@ Open question: suggestions that must appear on both devices need somewhere to li
 
 ## Phase 2: proactive features
 
-### 6. Focus time planned around your calendar
+### 6. Focus time planned around your calendar ✓ built (blocks stay in Serenity)
 - **What:** reads today's Google Calendar, finds the gaps, and proposes focus blocks for your top tasks: "Book 10:00–11:30 for Fix Known Lead tagging?" Book all with one tap, or adjust. Re-plans when a meeting moves into a booked block.
 - **Shows:** ghost blocks on Today's plan with Book / Dismiss; a "Plan my day" action.
 - **Builds on:** Today's plan (timed tasks, events, focus blocks laid out together), focus blocks, top three, goals linked to focus.
-- **Questions:** minimum block length; working hours; whether booked blocks are written to Google Calendar too (needs write scope) or stay in Serenity.
+- **Decided:** blocks of 45–90 minutes kept 15 minutes clear of anything else, between 9:00 and 18:00, at most three, longest stretches first. Booked blocks stay in Serenity (Google write waits on a decision). Event end times and attendee counts are now kept as tags on each event, moved events refresh, and the Mac re-reads the calendar every 15 minutes. The 8:30 nudge carries Book; a booked block taps you at its start with Start / Not now.
 
 ### 7. Meeting follow-ups
 - **What:** when a calendar event ends: "Anything from Design sync?" Hold to talk (or type); the items become tasks linked to the meeting.

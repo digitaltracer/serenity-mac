@@ -25,11 +25,13 @@ final class SettingsSyncCoordinator: @unchecked Sendable {
     "serenity.daily.lastShutdownDay",
     "serenity.today.snoozedAttention",
     NudgePreferences.defaultsKey,
+    "serenity.plan.dismissedDay",
   ]
 
   /// Day-key markers where the later day wins when both devices have one.
   static let laterValueWins: Set<String> = [
     "serenity.daily.lastShutdownDay",
+    "serenity.plan.dismissedDay",
   ]
 
   private let defaults: UserDefaults

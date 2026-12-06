@@ -246,12 +246,14 @@ final class GoogleIntegrationService {
         userId: nil
       )
 
-    let existingEventIDs = Set(
-      existingTasks
-        .flatMap(\.tags)
-        .filter { $0.hasPrefix("google-event-") }
-    )
+    var existingByEventTag: [String: TaskEntity] = [:]
+    for task in existingTasks {
+      for tag in task.tags where tag.hasPrefix("google-event-") {
+        existingByEventTag[tag] = task
+      }
+    }
 
+    var refreshed: [TaskEntity] = []
     let importedTasks = payload.items.compactMap { event -> TaskEntity? in
       guard let eventID = event.id,
             let title = event.summary,
@@ -261,11 +263,24 @@ final class GoogleIntegrationService {
       }
 
       let eventTag = "google-event-\(eventID)"
-      if existingEventIDs.contains(eventTag) {
+      let dueDate = event.start.parsedDate
+      let detailTags = CalendarEventInfo.tags(end: event.end?.parsedDate, otherAttendees: event.otherAttendeeCount)
+      if let existing = existingByEventTag[eventTag] {
+        // Only the time and attendees follow Google; a title or tick you changed here stays.
+        var updated = existing
+        updated.dueDate = dueDate
+        updated.tags = existing.tags.filter { !CalendarEventInfo.isDetailTag($0) } + detailTags
+        if event.status == "cancelled", !existing.completed {
+          updated.completed = true
+          updated.completedAt = now
+        }
+        if updated != existing {
+          updated.updatedAt = now
+          refreshed.append(updated)
+        }
         return nil
       }
 
-      let dueDate = event.start.parsedDate
       return TaskEntity(
         id: "google-event-\(eventID)",
         title: title,
@@ -275,7 +290,7 @@ final class GoogleIntegrationService {
         priority: .medium,
         dueDate: dueDate,
         projectId: project.id,
-        tags: ["google-calendar", eventTag],
+        tags: ["google-calendar", eventTag] + detailTags,
         createdAt: now,
         updatedAt: now,
         subtasks: [],
@@ -285,7 +300,7 @@ final class GoogleIntegrationService {
     }
 
     return GoogleCalendarSyncPayload(
-      tasks: importedTasks,
+      tasks: importedTasks + refreshed,
       project: existingProjects.contains(where: { $0.id == project.id }) ? nil : project,
       importedCount: importedTasks.count
     )
@@ -924,6 +939,23 @@ private struct GoogleCalendarEvent: Codable {
   let summary: String?
   let description: String?
   let start: GoogleCalendarEventDate
+  let end: GoogleCalendarEventDate?
+  let attendees: [GoogleCalendarAttendee]?
+
+  /// People other than you; meeting rooms and other resources don't count.
+  var otherAttendeeCount: Int {
+    (attendees ?? []).filter { $0.isSelf != true && $0.resource != true }.count
+  }
+}
+
+private struct GoogleCalendarAttendee: Codable {
+  let isSelf: Bool?
+  let resource: Bool?
+
+  enum CodingKeys: String, CodingKey {
+    case isSelf = "self"
+    case resource
+  }
 }
 
 private struct GoogleCalendarEventDate: Codable {
