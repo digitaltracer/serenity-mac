@@ -9647,6 +9647,16 @@ private struct SettingsSectionView: View {
           }
         }
       }
+
+      settingsField("Credits", help: nil) {
+        HStack(spacing: 6) {
+          Text(ExerciseLibrary.credit)
+            .font(SerenityType.body)
+            .foregroundStyle(SerenityPalette.textSecondary)
+          Link("Licence", destination: ExerciseLibrary.licenceURL)
+            .font(SerenityType.body)
+        }
+      }
     }
   }
 
@@ -14478,8 +14488,17 @@ private struct RoutinesSectionView: View {
   @State private var editorTarget: RoutineEditorTarget?
   @State private var showArchived = false
   @State private var highlightedRoutineID: String?
+  @State private var gymRoutineID: String?
 
   var body: some View {
+    if let gymRoutineID, appState.routine(id: gymRoutineID)?.isWorkout == true {
+      GymPageView(routineId: gymRoutineID) { self.gymRoutineID = nil }
+    } else {
+      routineList
+    }
+  }
+
+  @ViewBuilder private var routineList: some View {
     let summaries = appState.routineSummaries()
     let scheduledToday = summaries.filter(\.isScheduledToday)
     let notToday = summaries.filter { !$0.isScheduledToday }
@@ -14545,6 +14564,9 @@ private struct RoutinesSectionView: View {
             await appState.createRoutine(title: title, schedule: schedule, timeOfDay: timeOfDay)
           }
         }
+      }
+      .withKind { title, schedule, timeOfDay, kind in
+        Task { await appState.saveRoutine(target.routine, title: title, schedule: schedule, timeOfDay: timeOfDay, kind: kind) }
       }
     }
   }
@@ -14649,6 +14671,8 @@ private struct RoutinesSectionView: View {
       Task { await appState.setRoutineArchived(id: routine.id, archived: true) }
     case .delete:
       Task { await appState.deleteRoutine(id: routine.id) }
+    case .open:
+      gymRoutineID = routine.id
     }
   }
 }
@@ -14660,6 +14684,7 @@ private struct RoutineRow: View {
     case edit
     case archive
     case delete
+    case open
   }
 
   let summary: RoutineSummary
@@ -14682,10 +14707,27 @@ private struct RoutineRow: View {
       .accessibilityLabel(isDone ? "Mark \(summary.routine.title) not done today" : "Mark \(summary.routine.title) done today")
 
       VStack(alignment: .leading, spacing: 2) {
-        Text(summary.routine.title)
-          .font(SerenityType.bodyLarge.weight(.medium))
-          .foregroundStyle(SerenityPalette.textPrimary)
-          .lineLimit(2)
+        if summary.routine.isWorkout {
+          Button { perform(.open) } label: {
+            HStack(spacing: 4) {
+              Text(summary.routine.title)
+                .font(SerenityType.bodyLarge.weight(.medium))
+                .foregroundStyle(SerenityPalette.textPrimary)
+                .lineLimit(2)
+              Image(systemName: "chevron.right")
+                .font(SerenityType.scaledSystem(size: 10, weight: .semibold))
+                .foregroundStyle(SerenityPalette.textSecondary)
+            }
+          }
+          .buttonStyle(.plain)
+          .hoverCursor(.pointingHand)
+          .accessibilityHint("Opens sessions, history and progress")
+        } else {
+          Text(summary.routine.title)
+            .font(SerenityType.bodyLarge.weight(.medium))
+            .foregroundStyle(SerenityPalette.textPrimary)
+            .lineLimit(2)
+        }
         Text(detailText)
           .font(SerenityType.caption)
           .foregroundStyle(SerenityPalette.textSecondary)
@@ -14717,6 +14759,9 @@ private struct RoutineRow: View {
         if summary.isScheduledToday && summary.unit == .days {
           Button(isSkipped ? "Undo skip" : "Skip today") { perform(.toggleSkip) }
         }
+        if summary.routine.isWorkout {
+          Button("Sessions and history") { perform(.open) }
+        }
         Button("Edit") { perform(.edit) }
         Button("Archive") { perform(.archive) }
         Divider()
@@ -14738,7 +14783,7 @@ private struct RoutineRow: View {
   }
 
   private var detailText: String {
-    var parts = [summary.routine.schedule.title]
+    var parts = summary.routine.isWorkout ? ["Workout", summary.routine.schedule.title] : [summary.routine.schedule.title]
     if let progress = summary.weekProgress {
       parts.append("\(progress.done) of \(progress.target) this week")
     }
@@ -14775,18 +14820,22 @@ struct RoutineEditorSheet: View {
 
   let routine: RoutineEntity?
   let onSave: (String, RoutineSchedule, RoutineTimeOfDay) -> Void
+  /// Set by `withKind`: the editor then offers Routine or Workout and saves through this instead.
+  private var onSaveWithKind: ((String, RoutineSchedule, RoutineTimeOfDay, RoutineKind) -> Void)?
 
   @State private var title: String
   @State private var frequency: Frequency
   @State private var timesPerWeek: Int
   @State private var weekdays: Set<Int>
   @State private var timeOfDay: RoutineTimeOfDay
+  @State private var kind: RoutineKind
 
   init(routine: RoutineEntity?, onSave: @escaping (String, RoutineSchedule, RoutineTimeOfDay) -> Void) {
     self.routine = routine
     self.onSave = onSave
     _title = State(initialValue: routine?.title ?? "")
     _timeOfDay = State(initialValue: routine?.timeOfDay ?? .morning)
+    _kind = State(initialValue: routine?.kind ?? .standard)
     switch routine?.schedule ?? .daily {
     case .daily:
       _frequency = State(initialValue: .daily)
@@ -14816,6 +14865,12 @@ struct RoutineEditorSheet: View {
 
   private var canSave: Bool {
     !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (frequency != .weekdays || !weekdays.isEmpty)
+  }
+
+  func withKind(_ save: @escaping (String, RoutineSchedule, RoutineTimeOfDay, RoutineKind) -> Void) -> RoutineEditorSheet {
+    var copy = self
+    copy.onSaveWithKind = save
+    return copy
   }
 
   var body: some View {

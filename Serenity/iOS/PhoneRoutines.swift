@@ -11,6 +11,7 @@ struct PhoneRoutinesView: View {
   @EnvironmentObject private var appState: AppState
   @State private var openRowID: String?
   @State private var editorTarget: PhoneRoutineEditorTarget?
+  @State private var gymRoutineID: String?
 
   var body: some View {
     let summaries = appState.routineSummaries()
@@ -82,6 +83,12 @@ struct PhoneRoutinesView: View {
           }
         }
       }
+      .withKind { title, schedule, timeOfDay, kind in
+        Task { await appState.saveRoutine(target.routine, title: title, schedule: schedule, timeOfDay: timeOfDay, kind: kind) }
+      }
+    }
+    .navigationDestination(item: $gymRoutineID) { id in
+      PhoneGymView(routineId: id)
     }
   }
 
@@ -96,12 +103,25 @@ struct PhoneRoutinesView: View {
           }
         }
         VStack(alignment: .leading, spacing: 1) {
-          Text(summary.routine.title)
-            .font(.system(size: 15, weight: .medium))
-          Text(summary.phoneMeta)
+          HStack(spacing: 4) {
+            Text(summary.routine.title)
+              .font(.system(size: 15, weight: .medium))
+            if summary.routine.isWorkout {
+              Image(systemName: "chevron.right")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(SerenityPalette.textSecondary)
+            }
+          }
+          Text(summary.routine.isWorkout ? "Workout · \(summary.phoneMeta)" : summary.phoneMeta)
             .font(.system(size: 13))
             .foregroundStyle(SerenityPalette.textSecondary)
         }
+        .contentShape(Rectangle())
+        .onTapGesture {
+          if summary.routine.isWorkout { gymRoutineID = summary.routine.id }
+        }
+        .accessibilityAddTraits(summary.routine.isWorkout ? .isButton : [])
+        .accessibilityHint(summary.routine.isWorkout ? "Opens sessions and history" : "")
         Spacer(minLength: 6)
         VStack(alignment: .trailing, spacing: 1) {
           Text(skipped ? "skipped" : summary.streakLabel)

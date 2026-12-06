@@ -714,14 +714,16 @@ final class GRDBRoutineRepository: CoreRoutineRepository {
   func save(_ routine: RoutineEntity, in db: Database) throws {
     try db.execute(
       sql: """
-      INSERT INTO routines (id, title, schedule_json, time_of_day, archived, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO routines (id, title, schedule_json, time_of_day, archived, created_at, updated_at, kind, plan_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(id) DO UPDATE SET
         title = excluded.title,
         schedule_json = excluded.schedule_json,
         time_of_day = excluded.time_of_day,
         archived = excluded.archived,
-        updated_at = excluded.updated_at;
+        updated_at = excluded.updated_at,
+        kind = excluded.kind,
+        plan_json = excluded.plan_json;
       """,
       arguments: [
         routine.id,
@@ -731,6 +733,8 @@ final class GRDBRoutineRepository: CoreRoutineRepository {
         routine.archived ? 1 : 0,
         CoreRepositoryCodec.encodeDate(routine.createdAt),
         CoreRepositoryCodec.encodeDate(routine.updatedAt),
+        routine.kind == .standard ? nil : routine.kind.rawValue,
+        try routine.plan.map { try WorkoutCodec.encode($0) },
       ]
     )
   }
@@ -753,7 +757,9 @@ final class GRDBRoutineRepository: CoreRoutineRepository {
       timeOfDay: RoutineTimeOfDay(rawValue: (row["time_of_day"] as String?) ?? "") ?? .anytime,
       archived: (row["archived"] as Int? ?? 0) == 1,
       createdAt: try CoreRepositoryCodec.decodeDate(row["created_at"]),
-      updatedAt: try CoreRepositoryCodec.decodeDate(row["updated_at"])
+      updatedAt: try CoreRepositoryCodec.decodeDate(row["updated_at"]),
+      kind: RoutineKind(rawValue: (row["kind"] as String?) ?? "") ?? .standard,
+      plan: WorkoutCodec.decodePlan(row["plan_json"])
     )
   }
 }
@@ -943,6 +949,7 @@ struct GRDBCoreRepositorySet {
   let routineChecks: SyncAwareRoutineCheckRepository
   let focusBlocks: SyncAwareFocusBlockRepository
   let weeklyReviews: SyncAwareWeeklyReviewRepository
+  let workouts: SyncAwareWorkoutRepository
   let pendingSyncChanges: PendingSyncChangeStore
   let cloudSyncState: CloudSyncStateStore
   let cloudSyncRecords: GRDBCloudSyncRecordStore
@@ -985,6 +992,10 @@ struct GRDBCoreRepositorySet {
       ),
       weeklyReviews: SyncAwareWeeklyReviewRepository(
         underlying: GRDBWeeklyReviewRepository(dbQueue: dbQueue),
+        pendingStore: pendingStore
+      ),
+      workouts: SyncAwareWorkoutRepository(
+        underlying: GRDBWorkoutRepository(dbQueue: dbQueue),
         pendingStore: pendingStore
       ),
       pendingSyncChanges: pendingStore,

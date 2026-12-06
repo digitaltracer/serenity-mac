@@ -45,6 +45,9 @@ struct CloudSyncInitialExporter {
     for review in try coreRepositories.weeklyReviews.fetchAll() {
       try pendingStore.enqueue(entityType: SyncEntityType.weeklyReview, entityId: review.id, operation: .upsert)
     }
+    for workout in try coreRepositories.workouts.fetchAll() {
+      try pendingStore.enqueue(entityType: SyncEntityType.workout, entityId: workout.id, operation: .upsert)
+    }
     for standup in try aiRepositories.standups.fetchAll(limit: Int.max) {
       try pendingStore.enqueue(entityType: SyncEntityType.standup, entityId: standup.id, operation: .upsert)
     }

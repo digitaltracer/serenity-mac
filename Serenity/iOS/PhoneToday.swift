@@ -844,6 +844,7 @@ extension AppState {
 
 private struct PhoneRoutinesCard: View {
   @EnvironmentObject private var appState: AppState
+  @ObservedObject private var healthLink = PhoneHealthLink.shared
   let now: Date
 
   var body: some View {
@@ -856,6 +857,10 @@ private struct PhoneRoutinesCard: View {
           appState.setSection(.routines)
         }
       }
+      if healthLink.notice != nil {
+        PhoneRowDivider()
+        PhoneWatchTickBanner()
+      }
       if summaries.isEmpty {
         Text("No routines today.")
           .font(SerenityType.body)
@@ -867,15 +872,18 @@ private struct PhoneRoutinesCard: View {
         PhoneRoutineRow(summary: summary)
       }
     }
+    .phoneHealthRefresh(appState)
   }
 }
 
 struct PhoneRoutineRow: View {
   @EnvironmentObject private var appState: AppState
   let summary: RoutineSummary
+  @State private var workoutRequest: PhoneWorkoutRequest?
 
   var body: some View {
     let done = summary.today == .done
+    let workout = summary.routine.isWorkout
     HStack(spacing: 6) {
       PhoneTick(isOn: done, round: true, label: done ? "Mark \(summary.routine.title) not done today" : "Mark \(summary.routine.title) done today") {
         Task { await appState.toggleRoutineDone(id: summary.routine.id) }
@@ -884,21 +892,47 @@ struct PhoneRoutineRow: View {
         Text(summary.routine.title)
           .font(.system(size: 15, weight: .medium))
           .lineLimit(1)
-        Text(summary.phoneMeta)
+        Text(workout ? workoutMeta : summary.phoneMeta)
           .font(.system(size: 13))
           .foregroundStyle(SerenityPalette.textSecondary)
           .lineLimit(1)
       }
       .padding(.vertical, 8)
       Spacer(minLength: 4)
-      PhoneRoutineDots(marks: summary.lastSevenDays)
-      Text(summary.streakLabel)
-        .font(.system(size: 13, weight: .medium))
-        .monospacedDigit()
-        .foregroundStyle(summary.streak == 0 && summary.wasReset ? SerenityPalette.attention : SerenityPalette.textPrimary)
-        .frame(minWidth: 54, alignment: .trailing)
+      if workout, let title = startTitle {
+        Button(title) { workoutRequest = appState.phoneWorkoutRequest(routineId: summary.routine.id) }
+          .font(.system(size: 13.5, weight: .semibold))
+          .foregroundStyle(SerenityPalette.primaryActionForeground)
+          .padding(.horizontal, 13)
+          .frame(minHeight: 34)
+          .background(SerenityPalette.primaryActionBackground, in: Capsule())
+          .frame(minHeight: 44)
+          .buttonStyle(.plain)
+          .accessibilityLabel("\(title) \(summary.routine.title)")
+      } else {
+        if !workout { PhoneRoutineDots(marks: summary.lastSevenDays) }
+        Text(workout ? (summary.weekProgress.map { "\($0.done) of \($0.target)" } ?? summary.streakLabel) : summary.streakLabel)
+          .font(.system(size: 13, weight: .medium))
+          .monospacedDigit()
+          .foregroundStyle(summary.streak == 0 && summary.wasReset ? SerenityPalette.attention : SerenityPalette.textPrimary)
+          .frame(minWidth: 54, alignment: .trailing)
+      }
     }
     .frame(minHeight: 56)
+    .phoneWorkoutLauncher($workoutRequest)
+  }
+
+  /// Start until ticked; Resume while a logged workout is open.
+  private var startTitle: String? {
+    let today = appState.todayWorkout(routineId: summary.routine.id)
+    if let today, today.hasSets, !today.isFinished { return "Resume" }
+    return summary.today == .done ? nil : "Start"
+  }
+
+  private var workoutMeta: String {
+    if let line = appState.workoutRowSummary(routineId: summary.routine.id) { return line }
+    if let progress = summary.weekProgress { return "\(progress.done) of \(progress.target) this week" }
+    return summary.phoneMeta
   }
 }
 

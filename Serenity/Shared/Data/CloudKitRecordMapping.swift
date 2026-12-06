@@ -382,6 +382,8 @@ struct RoutineSyncRecordKind: SyncRecordKind {
     record["archived"] = (routine.archived ? 1 : 0) as CKRecordValue
     record["createdAt"] = routine.createdAt as CKRecordValue
     record["updatedAt"] = routine.updatedAt as CKRecordValue
+    record["kind"] = (routine.kind == .standard ? nil : routine.kind.rawValue) as CKRecordValue?
+    record["planJSON"] = try routine.plan.map { try WorkoutCodec.encode($0) } as CKRecordValue?
   }
 
   static func decode(_ record: CKRecord) throws -> RoutineEntity {
@@ -392,7 +394,9 @@ struct RoutineSyncRecordKind: SyncRecordKind {
       timeOfDay: (record["timeOfDay"] as? String).flatMap(RoutineTimeOfDay.init(rawValue:)) ?? .anytime,
       archived: (record["archived"] as? Int ?? 0) != 0,
       createdAt: try requireField(record, "createdAt"),
-      updatedAt: try requireField(record, "updatedAt")
+      updatedAt: try requireField(record, "updatedAt"),
+      kind: (record["kind"] as? String).flatMap(RoutineKind.init(rawValue:)) ?? .standard,
+      plan: WorkoutCodec.decodePlan(record["planJSON"] as? String)
     )
   }
 }

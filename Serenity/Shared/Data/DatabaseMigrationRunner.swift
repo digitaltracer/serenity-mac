@@ -115,7 +115,7 @@ actor DatabaseMigrationRunner {
     }
   }
 
-  private static let migrations: [DatabaseMigration] = [
+  static let migrations: [DatabaseMigration] = [
     DatabaseMigration(
       identifier: "20260214_001_core_entities",
       statements: [
@@ -1129,6 +1129,31 @@ actor DatabaseMigrationRunner {
         "DELETE FROM cloud_sync_record_metadata WHERE entity_type IN ('AIInsight', 'AIRecap', 'Summary');",
         "DELETE FROM cloud_sync_apply_failures WHERE entity_type IN ('AIInsight', 'AIRecap', 'Summary');",
         "INSERT OR REPLACE INTO app_metadata (key, value) VALUES ('schema_version', '20');",
+      ]
+    ),
+    DatabaseMigration(
+      identifier: "20261129_023_workouts",
+      statements: [
+        "ALTER TABLE routines ADD COLUMN kind TEXT;",
+        "ALTER TABLE routines ADD COLUMN plan_json TEXT;",
+        // No foreign key: iCloud can deliver a workout before its routine.
+        """
+        CREATE TABLE IF NOT EXISTS workouts (
+          id TEXT PRIMARY KEY,
+          routine_id TEXT NOT NULL,
+          day TEXT NOT NULL,
+          session_id TEXT,
+          session_name TEXT,
+          started_at TEXT,
+          ended_at TEXT,
+          note TEXT NOT NULL DEFAULT '',
+          payload_json TEXT NOT NULL DEFAULT '{}',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        """,
+        "CREATE INDEX IF NOT EXISTS idx_workouts_routine_day ON workouts(routine_id, day);",
+        "INSERT OR REPLACE INTO app_metadata (key, value) VALUES ('schema_version', '21');",
       ]
     ),
   ]

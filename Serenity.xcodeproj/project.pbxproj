@@ -171,6 +171,22 @@
 		A000000000000000000001B5 /* PhoneFocusActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001B4 /* PhoneFocusActivity.swift */; };
 		A000000000000000000001B8 /* SerenityTourUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001B7 /* SerenityTourUITests.swift */; };
 		A000000000000000000001C5 /* PhoneInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001C4 /* PhoneInbox.swift */; };
+		A000000000000000000001C7 /* WorkoutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001C6 /* WorkoutStore.swift */; };
+		A000000000000000000001C8 /* WorkoutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001C6 /* WorkoutStore.swift */; };
+		A000000000000000000001CA /* WorkoutLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001C9 /* WorkoutLogic.swift */; };
+		A000000000000000000001CB /* WorkoutLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001C9 /* WorkoutLogic.swift */; };
+		A000000000000000000001CD /* AppState+Workouts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001CC /* AppState+Workouts.swift */; };
+		A000000000000000000001CE /* AppState+Workouts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001CC /* AppState+Workouts.swift */; };
+		A000000000000000000001D0 /* ExerciseLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001CF /* ExerciseLibrary.swift */; };
+		A000000000000000000001D1 /* ExerciseLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001CF /* ExerciseLibrary.swift */; };
+		A000000000000000000001D3 /* WorkoutSharedViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001D2 /* WorkoutSharedViews.swift */; };
+		A000000000000000000001D4 /* WorkoutSharedViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001D2 /* WorkoutSharedViews.swift */; };
+		A000000000000000000001D6 /* PhoneWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001D5 /* PhoneWorkout.swift */; };
+		A000000000000000000001D8 /* PhoneGym.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001D7 /* PhoneGym.swift */; };
+		A000000000000000000001DC /* GymPageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001DB /* GymPageViews.swift */; };
+		A000000000000000000001DD /* GymPageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001DB /* GymPageViews.swift */; };
+		A000000000000000000001DF /* HealthKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A000000000000000000001DE /* HealthKit.framework */; };
+		A000000000000000000001E1 /* PhoneHealth.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E0 /* PhoneHealth.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -326,6 +342,16 @@
 		A000000000000000000001B7 /* SerenityTourUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerenityTourUITests.swift; sourceTree = "<group>"; };
 		A000000000000000000001B9 /* SerenityUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SerenityUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A000000000000000000001C4 /* PhoneInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneInbox.swift; sourceTree = "<group>"; };
+		A000000000000000000001C6 /* WorkoutStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutStore.swift; sourceTree = "<group>"; };
+		A000000000000000000001C9 /* WorkoutLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutLogic.swift; sourceTree = "<group>"; };
+		A000000000000000000001CC /* AppState+Workouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Workouts.swift"; sourceTree = "<group>"; };
+		A000000000000000000001CF /* ExerciseLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseLibrary.swift; sourceTree = "<group>"; };
+		A000000000000000000001D2 /* WorkoutSharedViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSharedViews.swift; sourceTree = "<group>"; };
+		A000000000000000000001D5 /* PhoneWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneWorkout.swift; sourceTree = "<group>"; };
+		A000000000000000000001D7 /* PhoneGym.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneGym.swift; sourceTree = "<group>"; };
+		A000000000000000000001DB /* GymPageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymPageViews.swift; sourceTree = "<group>"; };
+		A000000000000000000001DE /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = System/Library/Frameworks/HealthKit.framework; sourceTree = SDKROOT; };
+		A000000000000000000001E0 /* PhoneHealth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneHealth.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -343,6 +369,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A000000000000000000001DF /* HealthKit.framework in Frameworks */,
 				A00000000000000000000078 /* GRDB in Frameworks */,
 				A000000000000000000000C1 /* GoogleSignIn in Frameworks */,
 				A00000000000000000000079 /* PostgresNIO in Frameworks */,
@@ -369,6 +396,7 @@
 		A00000000000000000000002 = {
 			isa = PBXGroup;
 			children = (
+				A000000000000000000001DE /* HealthKit.framework */,
 				A00000000000000000000004 /* Serenity */,
 				A000000000000000000001B6 /* SerenityUITests */,
 				A0000000000000000000014F /* SerenityMCP */,
@@ -419,6 +447,10 @@
 		A00000000000000000000006 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				A000000000000000000001DB /* GymPageViews.swift */,
+				A000000000000000000001CF /* ExerciseLibrary.swift */,
+				A000000000000000000001CC /* AppState+Workouts.swift */,
+				A000000000000000000001C9 /* WorkoutLogic.swift */,
 				A000000000000000000001B2 /* FocusEndSummary.swift */,
 				A00000000000000000000193 /* PhoneWidgetSnapshotBuilder.swift */,
 				A00000000000000000000191 /* PhoneWidgetModel.swift */,
@@ -473,6 +505,7 @@
 		A00000000000000000000009 /* Data */ = {
 			isa = PBXGroup;
 			children = (
+				A000000000000000000001C6 /* WorkoutStore.swift */,
 				A00000000000000000000027 /* AIEntities.swift */,
 				A00000000000000000000028 /* AIRepositories.swift */,
 				A00000000000000000000029 /* BackendConfigurationStore.swift */,
@@ -524,6 +557,7 @@
 		A0000000000000000000000C /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				A000000000000000000001D2 /* WorkoutSharedViews.swift */,
 				A00000000000000000000039 /* SerenityDesignSystem.swift */,
 			);
 			path = UI;
@@ -544,6 +578,9 @@
 		A0000000000000000000000E /* iOS */ = {
 			isa = PBXGroup;
 			children = (
+				A000000000000000000001E0 /* PhoneHealth.swift */,
+				A000000000000000000001D7 /* PhoneGym.swift */,
+				A000000000000000000001D5 /* PhoneWorkout.swift */,
 				A000000000000000000001C4 /* PhoneInbox.swift */,
 				A000000000000000000001B4 /* PhoneFocusActivity.swift */,
 				A00000000000000000000195 /* PhoneWidgetBridge.swift */,
@@ -811,6 +848,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A000000000000000000001DC /* GymPageViews.swift in Sources */,
+				A000000000000000000001D3 /* WorkoutSharedViews.swift in Sources */,
+				A000000000000000000001D0 /* ExerciseLibrary.swift in Sources */,
+				A000000000000000000001CD /* AppState+Workouts.swift in Sources */,
+				A000000000000000000001CA /* WorkoutLogic.swift in Sources */,
+				A000000000000000000001C7 /* WorkoutStore.swift in Sources */,
 				A0000000000000000000018F /* AICredentialSync.swift in Sources */,
 				A00000000000000000000184 /* PhoneLists.swift in Sources */,
 				A0000000000000000000017F /* PhoneTodayLayout.swift in Sources */,
@@ -884,6 +927,15 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A000000000000000000001E1 /* PhoneHealth.swift in Sources */,
+				A000000000000000000001DD /* GymPageViews.swift in Sources */,
+				A000000000000000000001D8 /* PhoneGym.swift in Sources */,
+				A000000000000000000001D6 /* PhoneWorkout.swift in Sources */,
+				A000000000000000000001D4 /* WorkoutSharedViews.swift in Sources */,
+				A000000000000000000001D1 /* ExerciseLibrary.swift in Sources */,
+				A000000000000000000001CE /* AppState+Workouts.swift in Sources */,
+				A000000000000000000001CB /* WorkoutLogic.swift in Sources */,
+				A000000000000000000001C8 /* WorkoutStore.swift in Sources */,
 				A000000000000000000001C5 /* PhoneInbox.swift in Sources */,
 				A000000000000000000001B5 /* PhoneFocusActivity.swift in Sources */,
 				A000000000000000000001B3 /* FocusEndSummary.swift in Sources */,

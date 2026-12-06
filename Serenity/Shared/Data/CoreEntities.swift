@@ -533,6 +533,11 @@ public enum RoutineSchedule: Codable, Equatable, Sendable {
   case weekdays([Int])
 }
 
+public enum RoutineKind: String, Codable, Sendable, CaseIterable {
+  case standard
+  case workout
+}
+
 public struct RoutineEntity: Identifiable, Equatable, Sendable {
   public var id: String
   public var title: String
@@ -541,6 +546,9 @@ public struct RoutineEntity: Identifiable, Equatable, Sendable {
   public var archived: Bool
   public var createdAt: Date
   public var updatedAt: Date
+  public var kind: RoutineKind
+  /// A workout routine's sessions; nil for other routines.
+  public var plan: WorkoutPlan?
 
   public init(
     id: String,
@@ -549,7 +557,9 @@ public struct RoutineEntity: Identifiable, Equatable, Sendable {
     timeOfDay: RoutineTimeOfDay,
     archived: Bool,
     createdAt: Date,
-    updatedAt: Date
+    updatedAt: Date,
+    kind: RoutineKind = .standard,
+    plan: WorkoutPlan? = nil
   ) {
     self.id = id
     self.title = title
@@ -558,7 +568,11 @@ public struct RoutineEntity: Identifiable, Equatable, Sendable {
     self.archived = archived
     self.createdAt = createdAt
     self.updatedAt = updatedAt
+    self.kind = kind
+    self.plan = plan
   }
+
+  public var isWorkout: Bool { kind == .workout }
 }
 
 public enum RoutineCheckStatus: String, Codable, Sendable {

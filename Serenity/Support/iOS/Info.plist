@@ -43,6 +43,8 @@
   </array>
   <key>NSSupportsLiveActivities</key>
   <true/>
+  <key>NSHealthShareUsageDescription</key>
+  <string>Serenity reads your strength and HIIT workouts, heart rate and active energy so a Watch workout can tick your gym routine and show its numbers.</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>Serenity records voice captures so they can be transcribed into tasks, journal entries and check-ins.</string>
   <key>NSSpeechRecognitionUsageDescription</key>

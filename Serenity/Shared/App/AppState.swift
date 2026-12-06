@@ -163,6 +163,7 @@ final class AppState: ObservableObject {
   @Published var focusBlocks: [FocusBlockEntity] = []
   /// Newest week first.
   @Published var weeklyReviews: [WeeklyReviewEntity] = []
+  @Published var workouts: [WorkoutEntity] = []
   /// Per device, like Claude's journal switch: off keeps every part of the journal out of reviews.
   @Published var reviewUsesJournal = UserDefaults.standard.bool(forKey: AppState.reviewUsesJournalKey) {
     didSet { UserDefaults.standard.set(reviewUsesJournal, forKey: Self.reviewUsesJournalKey) }
@@ -2942,6 +2943,7 @@ final class AppState: ObservableObject {
       routineChecks = loadedRoutines.checks
       focusBlocks = loadedRoutines.focusBlocks
       weeklyReviews = try await fetchWeeklyReviews()
+      workouts = try await fetchWorkouts()
 
       selectedTaskIDs = selectedTaskIDs.filter { id in tasks.contains(where: { $0.id == id }) }
       rebuildGlobalSearchIndex()
@@ -3801,6 +3803,7 @@ final class AppState: ObservableObject {
   func deleteRoutine(id: String) async {
     await mutateLocalData(failureTitle: "Failed to delete routine") { repositories in
       try repositories.routineChecks.deleteAll(routineId: id)
+      try repositories.workouts.deleteAll(routineId: id)
       try repositories.routines.delete(id: id)
     }
   }
@@ -3855,6 +3858,7 @@ final class AppState: ObservableObject {
       routines = try repositories.routines.fetchAll()
       routineChecks = try repositories.routineChecks.fetchAll()
       focusBlocks = try repositories.focusBlocks.fetchAll()
+      workouts = try repositories.workouts.fetchAll()
       triggerICloudSync()
     } catch {
       showError(title: failureTitle, message: error.localizedDescription)
@@ -5090,7 +5094,7 @@ final class AppState: ObservableObject {
     globalSearchDocuments = documents
   }
 
-  private func requireSQLiteCoreRepositories() async throws -> GRDBCoreRepositorySet {
+  func requireSQLiteCoreRepositories() async throws -> GRDBCoreRepositorySet {
     if let sqliteCoreRepositories {
       return sqliteCoreRepositories
     }
@@ -5159,6 +5163,7 @@ final class AppState: ObservableObject {
         RoutineCheckSyncRecordKind(repository: repositories.routineChecks),
         FocusBlockSyncRecordKind(repository: repositories.focusBlocks),
         WeeklyReviewSyncRecordKind(repository: repositories.weeklyReviews),
+        WorkoutSyncRecordKind(repository: repositories.workouts),
         StandupSyncRecordKind(repository: standupRepository),
       ],
       stateUpdate: { [weak self] state in
@@ -5198,6 +5203,7 @@ final class AppState: ObservableObject {
       SyncEntityType.routineCheck,
       SyncEntityType.focusBlock,
       SyncEntityType.weeklyReview,
+      SyncEntityType.workout,
     ]
     if !entityTypes.isDisjoint(with: core) {
       await refreshCoreWorkflowData()

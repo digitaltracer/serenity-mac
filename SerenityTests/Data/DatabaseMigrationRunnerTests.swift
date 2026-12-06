@@ -10,7 +10,7 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
 
     let summary = try await runner.bootstrapDatabase(at: databaseURL)
 
-    XCTAssertEqual(summary.appliedMigrations.count, 21)
+    XCTAssertEqual(summary.appliedMigrations.count, 22)
     XCTAssertTrue(summary.skippedMigrations.isEmpty)
 
     let dbQueue = try DatabaseQueue(path: databaseURL.path)
@@ -29,6 +29,7 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
     XCTAssertTrue(tables.contains("app_metadata"))
     XCTAssertTrue(tables.contains("secure_settings"))
     XCTAssertTrue(tables.contains("weekly_reviews"))
+    XCTAssertTrue(tables.contains("workouts"))
     XCTAssertFalse(tables.contains("ai_insights"))
     XCTAssertFalse(tables.contains("ai_recaps"))
     XCTAssertTrue(tables.contains("ai_usage"))
@@ -71,7 +72,7 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
     let secondRun = try await runner.bootstrapDatabase(at: databaseURL)
 
     XCTAssertTrue(secondRun.appliedMigrations.isEmpty)
-    XCTAssertEqual(secondRun.skippedMigrations.count, 21)
+    XCTAssertEqual(secondRun.skippedMigrations.count, 22)
   }
 
   func testNvidiaIsAcceptedByEveryProviderConstrainedTable() async throws {
@@ -212,6 +213,7 @@ final class DatabaseMigrationRunnerTests: XCTestCase {
         "20261116_020_weekly_reviews",
         "20261127_021_transcription_usage",
         "20261127_022_drop_retired_ai_tables",
+        "20261129_023_workouts",
       ]
     )
 

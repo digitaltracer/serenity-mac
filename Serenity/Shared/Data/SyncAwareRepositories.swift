@@ -14,6 +14,7 @@ enum SyncEntityType {
   static let routineCheck = "RoutineCheck"
   static let focusBlock = "FocusBlock"
   static let weeklyReview = "WeeklyReview"
+  static let workout = "Workout"
 }
 
 /// Wraps a `CoreTaskRepository` so every successful save/delete pushes a
