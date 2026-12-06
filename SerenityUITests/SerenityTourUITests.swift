@@ -43,6 +43,41 @@ final class SerenityTourUITests: XCTestCase {
     sleep(1)
   }
 
+  /// Screenshots of the main screens for the README; changes nothing in the app's data.
+  func testReadmeScreens() throws {
+    guard ProcessInfo.processInfo.environment["SERENITY_TOUR"] != nil else {
+      throw XCTSkip("set TEST_RUNNER_SERENITY_TOUR=1")
+    }
+    app = XCUIApplication()
+    app.launch()
+    XCTAssertTrue(app.buttons["Today"].firstMatch.waitForExistence(timeout: 40))
+    sleep(2)
+    for _ in 0..<3 where app.navigationBars.buttons.firstMatch.exists {
+      app.navigationBars.buttons.firstMatch.tap()
+      sleep(1)
+    }
+    tab("Today")
+    for _ in 0..<3 { app.swipeDown() }
+    shot("today")
+    app.swipeUp()
+    shot("today-more")
+    for (name, title) in [("tasks", "Tasks"), ("goals", "Goals"), ("journal", "Journal")] {
+      tab(title)
+      sleep(1)
+      shot(name)
+    }
+    tab("Today")
+    for _ in 0..<3 { app.swipeDown() }
+    if tap(app.buttons["More: routines, stand-up, weekly review, settings"].firstMatch, "More") {
+      sleep(1)
+      shot("more")
+      if tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Settings'")).firstMatch, "Settings", timeout: 5),
+         tap(app.buttons["Nudges"].firstMatch, "Nudges", timeout: 5) {
+        shot("nudges")
+      }
+    }
+  }
+
   /// Opens Settings › Nudges and keeps a screenshot of each part of it.
   func testNudgeSettings() throws {
     guard ProcessInfo.processInfo.environment["SERENITY_TOUR"] != nil else {
