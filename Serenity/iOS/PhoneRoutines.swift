@@ -20,33 +20,13 @@ struct PhoneRoutinesView: View {
 
     ScrollView {
       VStack(alignment: .leading, spacing: 14) {
-        HStack(alignment: .bottom) {
-          VStack(alignment: .leading, spacing: 2) {
-            Text("Routines")
-              .font(.system(size: 34, weight: .bold))
-              .accessibilityAddTraits(.isHeader)
-            Text("\(done) of \(today.count) done today")
-              .font(SerenityType.body)
-              .foregroundStyle(SerenityPalette.textSecondary)
-          }
-          Spacer()
-          Button {
-            editorTarget = PhoneRoutineEditorTarget(routine: nil)
-          } label: {
-            Image(systemName: "plus")
-              .font(.system(size: 17, weight: .semibold))
-              .foregroundStyle(SerenityPalette.textSecondary)
-              .frame(width: 44, height: 44)
-              .background(SerenityPalette.panelBackground, in: Circle())
-              .overlay(Circle().stroke(SerenityPalette.border, lineWidth: 1))
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel("New routine")
+        VStack(alignment: .leading, spacing: 2) {
+          Text("\(done) of \(today.count) done today")
+            .font(SerenityType.bodyMedium)
+          Text("Tick today only. A missed day resets the streak; a skip keeps it.")
+            .font(.system(size: 13))
+            .foregroundStyle(SerenityPalette.textSecondary)
         }
-
-        Text("Tick today only. A missed day resets the streak; a skip keeps it.")
-          .font(.system(size: 13))
-          .foregroundStyle(SerenityPalette.textSecondary)
 
         if summaries.isEmpty {
           Button("Add your first routine") { editorTarget = PhoneRoutineEditorTarget(routine: nil) }
@@ -76,6 +56,18 @@ struct PhoneRoutinesView: View {
       }
       .padding(.horizontal, 16)
       .padding(.vertical, 8)
+    }
+    // The title rides in the navigation bar beside the back button rather than in a second header.
+    .navigationTitle("Routines")
+    .toolbar {
+      ToolbarItem(placement: .primaryAction) {
+        Button {
+          editorTarget = PhoneRoutineEditorTarget(routine: nil)
+        } label: {
+          Image(systemName: "plus")
+        }
+        .accessibilityLabel("New routine")
+      }
     }
     .sheet(item: $editorTarget) { target in
       RoutineEditorSheet(routine: target.routine) { title, schedule, timeOfDay in

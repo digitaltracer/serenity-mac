@@ -774,6 +774,8 @@ struct SectionView: View {
   }
 
   let section: AppSection
+  /// False when a phone navigation bar already carries the title beside the back button.
+  var showsPageHeader = true
 
   @State private var editorDraft: TaskEditorDraft?
   @State private var pendingEditorAction: PendingEditorAction?
@@ -826,11 +828,13 @@ struct SectionView: View {
       let density = SerenityContentDensity.from(width: proxy.size.width)
 
       VStack(alignment: .leading, spacing: 0) {
-        pageHeader(density: density)
-          .padding(.top, Self.headerTopPadding(density))
-          .padding(.leading, density.contentPadding)
-          .padding(.trailing, density.contentPadding + trailingScrollbarGutter)
-          .padding(.bottom, Self.headerScrollGap)
+        if showsPageHeader {
+          pageHeader(density: density)
+            .padding(.top, Self.headerTopPadding(density))
+            .padding(.leading, density.contentPadding)
+            .padding(.trailing, density.contentPadding + trailingScrollbarGutter)
+            .padding(.bottom, Self.headerScrollGap)
+        }
 
         sectionScrollView(density: density) {
           VStack(alignment: .leading, spacing: density.sectionSpacing) {
@@ -858,7 +862,7 @@ struct SectionView: View {
             }
           }
           .frame(maxWidth: .infinity, alignment: .topLeading)
-          .padding(.top, density.pageHeaderSpacing + density.contentPadding - Self.headerScrollGap)
+          .padding(.top, showsPageHeader ? density.pageHeaderSpacing + density.contentPadding - Self.headerScrollGap : 8)
           .padding(.leading, density.contentPadding)
           .padding(.trailing, density.contentPadding + trailingScrollbarGutter)
           .padding(.bottom, density.contentBottomPadding)
@@ -2708,7 +2712,7 @@ struct IntegrationsSectionView: View {
 
   private func syncToggle(_ label: String, isOn: Binding<Bool>) -> some View {
     Toggle(label, isOn: isOn)
-      .toggleStyle(.switch)
+      .serenitySwitch()
       .labelsHidden()
   }
 
@@ -4138,7 +4142,7 @@ private struct ActionHubSectionView: View {
 
         HStack(spacing: 12) {
           Toggle("Due date", isOn: $includeDueDate)
-            .toggleStyle(.switch)
+            .serenitySwitch()
             .frame(maxWidth: 120, alignment: .leading)
 
           if includeDueDate {
@@ -4451,7 +4455,7 @@ private struct ActionHubSectionView: View {
           Text("Projects")
           Spacer()
           Toggle("Include archived", isOn: $appState.includeArchivedProjects)
-            .toggleStyle(.switch)
+            .serenitySwitch()
             .font(SerenityType.caption)
             .onChange(of: appState.includeArchivedProjects) { _, _ in
               Task {
@@ -5255,7 +5259,7 @@ private struct SerenityDateRangePicker: View {
           Text(title)
             .font(SerenityType.bodyMedium)
         }
-        .toggleStyle(.switch)
+        .serenitySwitch()
         .tint(SerenityPalette.accent)
         .onChange(of: isEnabled) { _, _ in onApply() }
       } else {
@@ -8407,7 +8411,7 @@ struct StandupSectionView: View {
           .font(SerenityType.caption)
           .foregroundStyle(SerenityPalette.textSecondary)
       }
-      .toggleStyle(.switch)
+      .serenitySwitch()
     }
     .padding(14)
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -8468,7 +8472,7 @@ struct StandupSectionView: View {
           .font(SerenityType.body)
           .foregroundStyle(SerenityPalette.textSecondary)
       }
-      .toggleStyle(.switch)
+      .serenitySwitch()
 
       HStack(spacing: 8) {
         Button(isEditingScript ? "Done editing" : "Edit wording myself") {
@@ -8604,7 +8608,7 @@ private struct StandupFormatSheet: View {
           .font(SerenityType.body)
           .foregroundStyle(SerenityPalette.textSecondary)
       }
-      .toggleStyle(.switch)
+      .serenitySwitch()
 
       HStack(spacing: 8) {
         Spacer(minLength: 0)
@@ -9622,7 +9626,7 @@ private struct SettingsSectionView: View {
               }
             )
           )
-          .toggleStyle(.switch)
+          .serenitySwitch()
 
           if appState.notificationsEnabled {
             Picker(
@@ -9688,7 +9692,7 @@ private struct SettingsSectionView: View {
     ) {
       VStack(alignment: .leading, spacing: 7) {
         Toggle("Use journal in weekly reviews", isOn: $appState.reviewUsesJournal)
-          .toggleStyle(.switch)
+          .serenitySwitch()
         Text("Off by default, and set on each device. When on, mood, tags, titles and text from your journal can shape and be quoted in findings, and go to your AI provider with the rest of the week.")
           .font(SerenityType.caption)
           .foregroundStyle(SerenityPalette.textSecondary)
@@ -9947,10 +9951,19 @@ private struct SettingsSectionView: View {
     }
   }
 
+  /// One row where five cards fit; on a phone they wrap into three columns instead of
+  /// widening the whole page past the screen edge.
   private var providerPickerRow: some View {
-    HStack(spacing: 10) {
-      ForEach(providerOptions, id: \.self) { provider in
-        providerPickerCard(provider)
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 10) {
+        ForEach(providerOptions, id: \.self) { provider in
+          providerPickerCard(provider)
+        }
+      }
+      LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
+        ForEach(providerOptions, id: \.self) { provider in
+          providerPickerCard(provider)
+        }
       }
     }
   }
@@ -10028,7 +10041,7 @@ private struct SettingsSectionView: View {
           Task { await appState.updateAICredentialEnabled(id: credential.id, enabled: enabled) }
         }
       ))
-      .toggleStyle(.switch)
+      .serenitySwitch()
       .labelsHidden()
 
       Button {
@@ -10432,7 +10445,7 @@ private struct SettingsSectionView: View {
             }
           )
         )
-        .toggleStyle(.switch)
+        .serenitySwitch()
 
         statusBanner(
           appState.statusMessage(for: appState.localLockStatus),
@@ -13970,7 +13983,7 @@ struct TaskEditorView: View {
                 .frame(maxWidth: .infinity)
 
                 Toggle("Due date", isOn: $draft.hasDueDate)
-                  .toggleStyle(.switch)
+                  .serenitySwitch()
               }
 
               if draft.hasDueDate {
@@ -14985,8 +14998,10 @@ enum FocusBlockTiming {
 
 struct TodayNeedsYouPanel: View {
   @EnvironmentObject private var appState: AppState
+  @Environment(\.serenityCompactLayout) private var compactLayout
   let standupPending: Int
   @State private var showSlackProposals = false
+  @State private var openRowID: String?
 
   var body: some View {
     let items = TodayBriefing.attentionItems(
@@ -15014,7 +15029,15 @@ struct TodayNeedsYouPanel: View {
       if !items.isEmpty {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 10)], alignment: .leading, spacing: 10) {
           ForEach(items) { item in
+#if os(iOS)
+            if compactLayout {
+              touchAttentionCard(item)
+            } else {
+              attentionCard(item)
+            }
+#else
             attentionCard(item)
+#endif
           }
         }
       }
@@ -15073,6 +15096,78 @@ struct TodayNeedsYouPanel: View {
         .stroke(item.isUrgent ? SerenityPalette.attention.opacity(0.18) : SerenityPalette.thinBorder, lineWidth: 1)
     )
   }
+
+#if os(iOS)
+  /// On a phone the whole card is the action, a chevron says it opens something, and Snooze
+  /// sits behind a left swipe (or a long press) instead of taking room on every card.
+  private func touchAttentionCard(_ item: AttentionItem) -> some View {
+    let tomorrow = Snooze.tomorrow()
+    let nextWeek = PhoneTaskList.nextWeek()
+    // A tap gesture rather than a Button: a Button claims the touch and the swipe never starts.
+    return HStack(alignment: .center, spacing: 12) {
+        Image(systemName: icon(for: item.destination))
+          .font(SerenityType.scaledSystem(size: 15, weight: .semibold))
+          .foregroundStyle(item.isUrgent ? SerenityPalette.attention : SerenityPalette.textSecondary)
+          .frame(width: 20)
+          .accessibilityHidden(true)
+
+        VStack(alignment: .leading, spacing: 3) {
+          Text(item.title)
+            .font(SerenityType.bodyMedium)
+            .foregroundStyle(SerenityPalette.textPrimary)
+            .multilineTextAlignment(.leading)
+          Text(item.reason)
+            .font(SerenityType.caption)
+            .foregroundStyle(SerenityPalette.textSecondary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+
+        Spacer(minLength: 8)
+
+        Image(systemName: "chevron.right")
+          .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
+          .foregroundStyle(SerenityPalette.textSecondary.opacity(0.6))
+          .accessibilityHidden(true)
+      }
+      .padding(14)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(item.isUrgent ? SerenityPalette.attention.opacity(0.08) : SerenityPalette.innerCardBackground)
+      .contentShape(Rectangle())
+      .onTapGesture {
+        guard openRowID == nil else {
+          openRowID = nil
+          return
+        }
+        open(item.destination)
+      }
+      .accessibilityElement(children: .combine)
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction { open(item.destination) }
+      .accessibilityHint(item.actionTitle)
+    .accessibilityAction(named: "Snooze until tomorrow") { appState.snoozeAttention(id: item.id, until: tomorrow) }
+    .accessibilityAction(named: "Snooze until next week") { appState.snoozeAttention(id: item.id, until: nextWeek) }
+    .serenitySwipeActions(rowID: item.id, openRowID: $openRowID, actions: [
+      SerenitySwipeAction(id: "tomorrow", title: "Tomorrow", systemImage: "moon.zzz", tint: SerenityPalette.accent) {
+        appState.snoozeAttention(id: item.id, until: tomorrow)
+      },
+      SerenitySwipeAction(id: "next-week", title: "Next week", systemImage: "calendar", tint: Color.gray) {
+        appState.snoozeAttention(id: item.id, until: nextWeek)
+      },
+    ])
+    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: 10, style: .continuous)
+        .stroke(item.isUrgent ? SerenityPalette.attention.opacity(0.18) : SerenityPalette.thinBorder, lineWidth: 1)
+        .allowsHitTesting(false)
+    )
+    .contextMenu {
+      Button(item.actionTitle) { open(item.destination) }
+      Button("Snooze until tomorrow") { appState.snoozeAttention(id: item.id, until: tomorrow) }
+      Button("Snooze until next week") { appState.snoozeAttention(id: item.id, until: nextWeek) }
+    }
+  }
+#endif
 
   private func icon(for destination: AttentionItem.Destination) -> String {
     switch destination {
@@ -16757,7 +16852,7 @@ private struct FocusLengthPicker: View {
             get: { minutes == nil },
             set: { minutes = $0 ? nil : (Int(text) ?? 50) }
           ))
-          .toggleStyle(.switch)
+          .serenitySwitch()
           .font(SerenityType.body)
         }
       }

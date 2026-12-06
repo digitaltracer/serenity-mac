@@ -231,6 +231,7 @@ struct PhoneJournalComposer: View {
               Label("From \(TodayBriefing.durationText(minutes: block.loggedMinutes)) of focus on \(block.title)", systemImage: "timer")
                 .font(SerenityType.body)
             }
+            .serenitySwitch()
           }
 
           VStack(alignment: .leading, spacing: 8) {

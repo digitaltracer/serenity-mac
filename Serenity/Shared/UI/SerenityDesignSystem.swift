@@ -1465,3 +1465,29 @@ extension View {
   }
 }
 #endif
+
+/// iOS 26's switch reads large in a phone layout, so the phone draws it at 80%; the Mac keeps the system switch.
+struct SerenityCompactSwitchStyle: ToggleStyle {
+  static let scale: CGFloat = 0.8
+
+  func makeBody(configuration: Configuration) -> some View {
+    LabeledContent {
+      Toggle(isOn: configuration.$isOn) { configuration.label }
+        .labelsHidden()
+        .toggleStyle(.switch)
+        .scaleEffect(Self.scale, anchor: .trailing)
+    } label: {
+      configuration.label
+    }
+  }
+}
+
+extension View {
+  func serenitySwitch() -> some View {
+#if os(iOS)
+    toggleStyle(SerenityCompactSwitchStyle())
+#else
+    toggleStyle(.switch)
+#endif
+  }
+}

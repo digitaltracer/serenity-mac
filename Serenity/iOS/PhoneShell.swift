@@ -96,7 +96,8 @@ struct SerenityPhoneTabShell: View {
               if pushed == .routines {
                 PhoneRoutinesView()
               } else {
-                SectionView(section: pushed)
+                SectionView(section: pushed, showsPageHeader: false)
+                  .navigationTitle(pushed.title)
               }
             }
           }
