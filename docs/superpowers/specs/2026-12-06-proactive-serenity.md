@@ -4,7 +4,7 @@
 
 **Design canvas:** https://claude.ai/artifact/5ssFWCWL8FRvBdB2G7U2xG
 
-Status: ideas agreed on 2026-12-06, nothing built. This file is the place to plan them further.
+Status: ideas agreed on 2026-12-06. Phase 1 built on 2026-12-06 (items 1–5 and Settings › Nudges). This file is the place to plan them further.
 
 ---
 
@@ -28,31 +28,31 @@ Open question: suggestions that must appear on both devices need somewhere to li
 
 ## Phase 1: small edits
 
-### 1. Routine nudges
+### 1. Routine nudges ✓ built
 - **What:** "Gym: 2 of 3 this week, 2 days left." at the routine's time of day.
 - **When:** only when the routine is at risk of missing its target this week (or not done today for daily routines), never as a daily alarm for routines already on track.
 - **Actions:** Done, Skip today, Later.
 - **Builds on:** the notification scheduler (written expecting habits as its second client), routine streaks and schedules, time of day on each routine.
-- **Questions:** what clock time does each time-of-day mean (morning 8:00? editable?); quiet on weekends?
+- **Decided:** morning 8:00, afternoon 1 PM, evening 5:30 PM, anytime noon (not editable yet). An N-a-week routine nudges once it has one day of slack or less, and not once the target can't be met. Routines still nudge on quieter weekends.
 
-### 2. Buttons on notifications
+### 2. Buttons on notifications ✓ built (Start on focus suggestions comes with item 6)
 - **What:** Done, Tomorrow, Snooze 1 h on task notifications; Done / Skip on routines; Start on focus suggestions.
 - **Why:** most nudges then never need the app opened.
 - **Builds on:** existing due-task notifications; snooze tags already exist for tasks.
-- **Questions:** notification actions run with the app in the background; check each action's write reaches iCloud before the app is suspended.
+- **Decided:** a button press loads data if needed, writes, then waits for an iCloud pass (up to 20 s) before telling the system it is done. Move all to tomorrow follows up with an Undo notification. Not yet seen live on a device.
 
-### 3. Morning brief notification
+### 3. Morning brief notification ✓ built
 - **What:** at a time you pick, the Today briefing sentence as a notification: "3 meetings, 2 tasks due, gym day. Free 10–12 for focus." Tap opens Today.
 - **Builds on:** Today briefing sentence, calendar events, routines due today, the free-window finder from item 6 when it exists.
-- **Questions:** default time; skip on days with nothing on?
+- **Decided:** 7:30 AM; skipped on a day with no meetings, tasks or routines; off on quieter weekends. The free window is the longest gap of an hour or more between 9:00 and 18:00.
 
-### 4. Evening shutdown nudge
+### 4. Evening shutdown nudge ✓ built
 - **What:** at 6 PM (editable), if the shutdown isn't done: "2 tasks left. Move them to tomorrow?" One button moves them; tapping opens the shutdown.
 - **Builds on:** the evening shutdown and its done marker (already synced through iCloud key-value store).
 
-### 5. Journal nudge
+### 5. Journal nudge ✓ built
 - **What:** an evening reminder to add an entry if none was written today: "Anything worth noting about today?" Tap opens the journal composer, empty. Nothing is pre-filled.
-- **When:** after the shutdown, or at a time you pick; off by default or on? (decide).
+- **When:** at a time you pick (9:30 PM), off by default.
 - **Builds on:** journal entries' dates.
 
 ## Phase 2: proactive features
@@ -97,9 +97,11 @@ Open question: suggestions that must appear on both devices need somewhere to li
 
 ---
 
-## Settings: Nudges
+## Settings: Nudges ✓ built
 
 One Settings tab to control all of this: each nudge with an on/off switch and its time, quiet hours, weekends off, and "merge into one notification". Defaults should be quiet: routine nudges, morning brief and shutdown on; the rest off until turned on.
+
+Built with a per-device "Show nudges on this Mac/iPhone" switch (not synced); everything else syncs through the iCloud key-value store. Work nudges get their rows as each is built.
 
 ## Suggested order
 

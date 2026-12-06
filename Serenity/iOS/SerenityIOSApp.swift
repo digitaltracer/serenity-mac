@@ -12,6 +12,7 @@ struct SerenityIOSApp: App {
   init() {
     SettingsSyncCoordinator.shared.start()
     let state = AppState()
+    NudgeResponder.shared.appState = state
     _appState = StateObject(wrappedValue: state)
     PhoneWidgetBridge.shared.start(state)
   }
@@ -44,6 +45,11 @@ struct SerenityIOSApp: App {
 /// Receives CloudKit silent pushes for the SerenityZone subscription on iOS.
 final class SerenityIOSAppDelegate: NSObject, UIApplicationDelegate {
   weak var appState: AppState?
+
+  func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+    NudgeResponder.shared.install()
+    return true
+  }
 
   func application(
     _ application: UIApplication,

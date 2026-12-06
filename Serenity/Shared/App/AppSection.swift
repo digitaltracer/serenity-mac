@@ -73,6 +73,7 @@ public enum AppSection: String, CaseIterable, Identifiable {
 
 public enum SettingsTab: String, CaseIterable, Identifiable, Equatable {
   case appearance
+  case nudges
   case aiProvider
   case costCenter
   case backend
@@ -84,10 +85,10 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Equatable {
 
   public static var allCases: [SettingsTab] {
     #if os(macOS)
-    [.appearance, .aiProvider, .claude, .costCenter, .appLock, .database]
+    [.appearance, .nudges, .aiProvider, .claude, .costCenter, .appLock, .database]
     #else
     // Cost Center and databases are managed on the Mac.
-    [.appearance, .aiProvider, .appLock]
+    [.appearance, .nudges, .aiProvider, .appLock]
     #endif
   }
 
@@ -97,6 +98,8 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Equatable {
     switch self {
     case .appearance:
       return "Appearance"
+    case .nudges:
+      return "Nudges"
     case .aiProvider:
       return "AI Provider"
     case .costCenter:
@@ -120,6 +123,8 @@ public enum SettingsTab: String, CaseIterable, Identifiable, Equatable {
     switch self {
     case .appearance:
       return "paintpalette"
+    case .nudges:
+      return "bell.badge"
     case .aiProvider:
       return "key.horizontal.fill"
     case .costCenter:

@@ -125,6 +125,7 @@ struct SerenityAppScene: View {
     await appState.refreshActiveBackendValidation()
     await appState.bootstrapLocalDatabaseIfNeeded()
     await appState.refreshCoreWorkflowData()
+    await appState.requestNudgePermissionIfNeeded()
     await appState.bootstrapIntegrations()
     await appState.bootstrapAIWorkflows()
     await appState.refreshDatabaseManagement()
@@ -5503,6 +5504,8 @@ private struct JournalSectionView: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    .onAppear(perform: consumeComposeRequest)
+    .onChange(of: appState.journalComposeRequested) { _, _ in consumeComposeRequest() }
     .sheet(item: $editingEntry) { entry in
       JournalEntryEditorView(entry: entry) { updatedTitle, updatedContent, updatedMood, updatedTags in
         Task {
@@ -5531,6 +5534,12 @@ private struct JournalSectionView: View {
   }
 
   // MARK: Composer
+
+  private func consumeComposeRequest() {
+    guard appState.journalComposeRequested else { return }
+    appState.journalComposeRequested = false
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { composerFocused = true }
+  }
 
   private var composer: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -10139,6 +10148,8 @@ private struct SettingsSectionView: View {
     switch selectedTab {
     case .appearance:
       appearancePanel
+    case .nudges:
+      NudgeSettingsView()
     case .aiProvider:
       ScrollViewReader { proxy in
         VStack(alignment: .leading, spacing: 18) {

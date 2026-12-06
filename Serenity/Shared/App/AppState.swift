@@ -196,6 +196,11 @@ final class AppState: ObservableObject {
   @Published var shouldFocusSectionSearch = false
   @Published var notificationsEnabled = false
   @Published var notificationLeadMinutes = 0
+  @Published var nudgePreferences = NudgePreferences.decode(UserDefaults.standard.string(forKey: NudgePreferences.defaultsKey))
+  @Published var showNudgesOnThisDevice = UserDefaults.standard.object(forKey: NudgePreferences.showOnThisDeviceKey) as? Bool ?? true
+  @Published var notificationsDenied = false
+  /// Set by the journal nudge; the journal opens an empty composer and clears it.
+  @Published var journalComposeRequested = false
   @Published var isGlobalSearchPresented = false
   @Published var isHelpCenterPresented = false
   /// The phone's More sheet, opened from Today.
@@ -359,6 +364,10 @@ final class AppState: ObservableObject {
     }
     if keys.contains(Self.lastShutdownDayKey) {
       lastShutdownDay = UserDefaults.standard.string(forKey: Self.lastShutdownDayKey)
+      syncTaskNotifications()
+    }
+    if keys.contains(NudgePreferences.defaultsKey) {
+      reloadNudgePreferences()
     }
     if keys.contains(Self.snoozedAttentionKey) {
       snoozedAttention = UserDefaults.standard.dictionary(forKey: Self.snoozedAttentionKey) as? [String: String] ?? [:]
@@ -2997,9 +3006,9 @@ final class AppState: ObservableObject {
       selectedTaskIDs = selectedTaskIDs.filter { id in tasks.contains(where: { $0.id == id }) }
       rebuildGlobalSearchIndex()
       setGlobalSearchQuery(globalSearchQuery)
-      syncTaskNotifications()
 
       coreWorkflowState = .ready
+      syncTaskNotifications()
       await refreshDatabaseManagement()
       await refreshIntegrationDiagnostics()
     } catch {
@@ -3015,16 +3024,26 @@ final class AppState: ObservableObject {
   /// pending, completing, deleting or rescheduling a task cancels its reminder
   /// without any explicit call at those sites.
   func syncTaskNotifications() {
-    // When reminders are off there is nothing to keep in sync; tearing down any
-    // leftovers is handled once, in `setNotificationsEnabled`.
-    guard notificationsEnabled else { return }
-
-    let occurrences = TaskNotificationPlan.occurrences(
-      for: tasks,
-      leadMinutes: notificationLeadMinutes
-    ) + WeeklyReview.reminderOccurrences(reviews: weeklyReviews, routines: routines, tasks: tasks, now: Date())
+    let now = Date()
+    var occurrences: [NotifiableOccurrence] = []
+    if notificationsEnabled {
+      occurrences += TaskNotificationPlan.occurrences(for: tasks, leadMinutes: notificationLeadMinutes)
+      occurrences += WeeklyReview.reminderOccurrences(reviews: weeklyReviews, routines: routines, tasks: tasks, now: now)
+    }
+    occurrences += plannedNudges(now: now)
+    let shaped = NudgeShaping.shape(occurrences, preferences: nudgePreferences, now: now)
     Task { [notificationScheduler] in
-      await notificationScheduler.reconcile(occurrences)
+      await notificationScheduler.reconcile(shaped)
+    }
+  }
+
+  /// Waits for a pass to finish, so a button pressed on a notification reaches iCloud before the app is suspended.
+  func syncICloudAndWait(timeout: TimeInterval = 20) async {
+    guard let engine = iCloudSyncEngine else { return }
+    await engine.sync()
+    let deadline = Date().addingTimeInterval(timeout)
+    while iCloudSyncState == .syncing, Date() < deadline {
+      try? await Task.sleep(nanoseconds: 250_000_000)
     }
   }
 
@@ -3032,9 +3051,7 @@ final class AppState: ObservableObject {
     guard enabled else {
       notificationsEnabled = false
       UserDefaults.standard.set(false, forKey: Self.notificationsEnabledDefaultsKey)
-      // Turning reminders off has to clear what is already queued, which the
-      // early-returning sync path deliberately will not do.
-      await notificationScheduler.reconcile([])
+      syncTaskNotifications()
       return
     }
 
@@ -3909,6 +3926,7 @@ final class AppState: ObservableObject {
       focusBlocks = try repositories.focusBlocks.fetchAll()
       workouts = try repositories.workouts.fetchAll()
       triggerICloudSync()
+      syncTaskNotifications()
     } catch {
       showError(title: failureTitle, message: error.localizedDescription)
     }
@@ -4027,6 +4045,7 @@ final class AppState: ObservableObject {
     let key = RoutineDay.key(for: RoutineDay.current(now: now))
     SettingsSyncCoordinator.shared.setSyncable(key, forKey: Self.lastShutdownDayKey)
     lastShutdownDay = key
+    syncTaskNotifications()
   }
 
   // MARK: Weekly review

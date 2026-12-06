@@ -5,10 +5,12 @@ import UserNotifications
 /// client; habit check-ins are the intended second, which is why nothing here
 /// mentions tasks.
 struct NotifiableOccurrence: Equatable, Identifiable {
-  let id: String
-  let fireDate: Date
+  var id: String
+  var fireDate: Date
   let title: String
   let body: String?
+  var category: String? = nil
+  var userInfo: [String: String] = [:]
 
   var isInFuture: Bool { fireDate > Date() }
 }
@@ -99,7 +101,9 @@ enum TaskNotificationPlan {
         id: identifierPrefix + task.id,
         fireDate: fireDate,
         title: task.title,
-        body: isDateOnly ? "Due today" : "Due \(dueDate.formatted(date: .omitted, time: .shortened))"
+        body: isDateOnly ? "Due today" : "Due \(dueDate.formatted(date: .omitted, time: .shortened))",
+        category: WeeklyRecap.isCalendarEvent(task) ? nil : NudgePlan.Category.task,
+        userInfo: [NudgePlan.Info.kind: NudgePlan.Kind.task.rawValue, NudgePlan.Info.target: task.id]
       )
     }
   }
@@ -112,7 +116,7 @@ struct SystemNotificationCenter: NotificationCenterAdapter {
   /// bundled app — which is exactly what the SwiftPM test runner is. Every entry
   /// point checks this so tests and previews degrade to a no-op rather than
   /// trapping.
-  private var isAvailable: Bool {
+  var isAvailable: Bool {
     Bundle.main.bundleURL.pathExtension == "app" && Bundle.main.bundleIdentifier != nil
   }
 
@@ -137,19 +141,15 @@ struct SystemNotificationCenter: NotificationCenterAdapter {
     return Set(
       requests
         .map(\.identifier)
-        .filter { $0.hasPrefix(TaskNotificationPlan.identifierPrefix) || $0.hasPrefix(WeeklyReview.reminderPrefix) }
+        .filter {
+          $0.hasPrefix(TaskNotificationPlan.identifierPrefix) || $0.hasPrefix(WeeklyReview.reminderPrefix) || $0.hasPrefix(NudgePlan.prefix)
+        }
     )
   }
 
   func schedule(_ occurrence: NotifiableOccurrence) async {
     guard isAvailable else { return }
-    let content = UNMutableNotificationContent()
-    content.title = occurrence.title
-    if let body = occurrence.body {
-      content.body = body
-    }
-    content.sound = .default
-
+    let content = Self.content(for: occurrence)
     let components = Calendar.current.dateComponents(
       [.year, .month, .day, .hour, .minute],
       from: occurrence.fireDate
@@ -158,6 +158,29 @@ struct SystemNotificationCenter: NotificationCenterAdapter {
     let request = UNNotificationRequest(identifier: occurrence.id, content: content, trigger: trigger)
 
     try? await UNUserNotificationCenter.current().add(request)
+  }
+
+  private static func content(for occurrence: NotifiableOccurrence) -> UNMutableNotificationContent {
+    let content = UNMutableNotificationContent()
+    content.title = occurrence.title
+    if let body = occurrence.body {
+      content.body = body
+    }
+    content.sound = .default
+    if let category = occurrence.category {
+      content.categoryIdentifier = category
+    }
+    content.userInfo = occurrence.userInfo
+    return content
+  }
+
+  /// Fires a notification with buttons straight away, such as the Undo after a move.
+  func postNow(_ occurrence: NotifiableOccurrence) async {
+    guard isAvailable else { return }
+    let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 1, repeats: false)
+    try? await UNUserNotificationCenter.current().add(
+      UNNotificationRequest(identifier: occurrence.id, content: Self.content(for: occurrence), trigger: trigger)
+    )
   }
 
   func cancel(identifiers: [String]) async {

@@ -78,11 +78,21 @@ struct PhoneJournalView: View {
     }
     .scrollDismissesKeyboard(.interactively)
     .refreshable { await appState.refreshCoreWorkflowData() }
-    .onAppear { Task { await appState.refreshCoreWorkflowData() } }
+    .onAppear {
+      consumeComposeRequest()
+      Task { await appState.refreshCoreWorkflowData() }
+    }
+    .onChange(of: appState.journalComposeRequested) { _, _ in consumeComposeRequest() }
     .sheet(item: $target) { target in
       PhoneJournalComposer(entry: target.entry)
         .environmentObject(appState)
     }
+  }
+
+  private func consumeComposeRequest() {
+    guard appState.journalComposeRequested else { return }
+    appState.journalComposeRequested = false
+    target = PhoneJournalTarget(entry: nil)
   }
 
   private var filtered: [JournalEntryEntity] {

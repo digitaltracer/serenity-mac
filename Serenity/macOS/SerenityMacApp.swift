@@ -11,7 +11,9 @@ struct SerenityMacApp: App {
   init() {
     DotEnv.loadIfPresent()
     SettingsSyncCoordinator.shared.start()
-    _appState = StateObject(wrappedValue: AppState())
+    let state = AppState()
+    NudgeResponder.shared.appState = state
+    _appState = StateObject(wrappedValue: state)
   }
 
   var body: some Scene {
@@ -91,6 +93,10 @@ struct SerenityMacApp: App {
 /// forwards them to AppState so the engine can pull deltas.
 final class SerenityMacAppDelegate: NSObject, NSApplicationDelegate {
   weak var appState: AppState?
+
+  func applicationWillFinishLaunching(_ notification: Notification) {
+    NudgeResponder.shared.install()
+  }
 
   func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
     Task { @MainActor in

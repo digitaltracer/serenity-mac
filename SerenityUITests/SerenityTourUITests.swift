@@ -43,6 +43,28 @@ final class SerenityTourUITests: XCTestCase {
     sleep(1)
   }
 
+  /// Opens Settings › Nudges and keeps a screenshot of each part of it.
+  func testNudgeSettings() throws {
+    guard ProcessInfo.processInfo.environment["SERENITY_TOUR"] != nil else {
+      throw XCTSkip("set TEST_RUNNER_SERENITY_TOUR=1")
+    }
+    app = XCUIApplication()
+    app.launch()
+    XCTAssertTrue(app.buttons["Today"].firstMatch.waitForExistence(timeout: 40))
+    sleep(2)
+    shot("launch")
+    let nudgesTab = app.buttons["Nudges"].firstMatch
+    if !nudgesTab.exists {
+      guard tap(app.buttons["More: routines, stand-up, weekly review, settings"].firstMatch, "More"),
+            tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Settings'")).firstMatch, "Settings", timeout: 5)
+      else { return }
+    }
+    guard tap(nudgesTab, "Nudges", timeout: 5) else { return }
+    shot("nudges-top")
+    app.swipeUp()
+    shot("nudges-bottom")
+  }
+
   /// Opens Settings › AI Provider, which refreshes week-old model lists, then refreshes one key by hand.
   func testModelRefresh() throws {
     guard ProcessInfo.processInfo.environment["SERENITY_TOUR"] != nil else {

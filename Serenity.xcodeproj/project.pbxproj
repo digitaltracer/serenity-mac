@@ -7,6 +7,14 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A000000000000000000001ED /* AppState+Nudges.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EB /* AppState+Nudges.swift */; };
+		A000000000000000000001EC /* AppState+Nudges.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EB /* AppState+Nudges.swift */; };
+		A000000000000000000001EA /* NudgeSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E8 /* NudgeSettingsView.swift */; };
+		A000000000000000000001E9 /* NudgeSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E8 /* NudgeSettingsView.swift */; };
+		A000000000000000000001E7 /* NudgeResponder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E5 /* NudgeResponder.swift */; };
+		A000000000000000000001E6 /* NudgeResponder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E5 /* NudgeResponder.swift */; };
+		A000000000000000000001E4 /* Nudges.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E2 /* Nudges.swift */; };
+		A000000000000000000001E3 /* Nudges.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E2 /* Nudges.swift */; };
 		A00000000000000000000076 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000072 /* GRDB */; };
 		A00000000000000000000077 /* PostgresNIO in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000073 /* PostgresNIO */; };
 		A00000000000000000000078 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000074 /* GRDB */; };
@@ -239,6 +247,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		A000000000000000000001EB /* AppState+Nudges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Nudges.swift"; sourceTree = "<group>"; };
+		A000000000000000000001E8 /* NudgeSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NudgeSettingsView.swift; sourceTree = "<group>"; };
+		A000000000000000000001E5 /* NudgeResponder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NudgeResponder.swift; sourceTree = "<group>"; };
+		A000000000000000000001E2 /* Nudges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Nudges.swift; sourceTree = "<group>"; };
 		A00000000000000000000020 /* AppLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLogger.swift; sourceTree = "<group>"; };
 		A00000000000000000000021 /* AppSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSection.swift; sourceTree = "<group>"; };
 		A00000000000000000000022 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
@@ -465,6 +477,10 @@
 				A00000000000000000000023 /* CoreWorkflowModels.swift */,
 				A00000000000000000000040 /* DotEnv.swift */,
 				A000000000000000000000FC /* NotificationScheduler.swift */,
+				A000000000000000000001EB /* AppState+Nudges.swift */,
+				A000000000000000000001E8 /* NudgeSettingsView.swift */,
+				A000000000000000000001E5 /* NudgeResponder.swift */,
+				A000000000000000000001E2 /* Nudges.swift */,
 				A000000000000000000000F9 /* QuickCaptureDateParser.swift */,
 				A000000000000000000000FF /* RecurrenceEngine.swift */,
 				A00000000000000000000139 /* RoutineStreaks.swift */,
@@ -848,6 +864,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A000000000000000000001EC /* AppState+Nudges.swift in Sources */,
+				A000000000000000000001E9 /* NudgeSettingsView.swift in Sources */,
+				A000000000000000000001E6 /* NudgeResponder.swift in Sources */,
+				A000000000000000000001E3 /* Nudges.swift in Sources */,
 				A000000000000000000001DC /* GymPageViews.swift in Sources */,
 				A000000000000000000001D3 /* WorkoutSharedViews.swift in Sources */,
 				A000000000000000000001D0 /* ExerciseLibrary.swift in Sources */,
@@ -927,6 +947,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A000000000000000000001ED /* AppState+Nudges.swift in Sources */,
+				A000000000000000000001EA /* NudgeSettingsView.swift in Sources */,
+				A000000000000000000001E7 /* NudgeResponder.swift in Sources */,
+				A000000000000000000001E4 /* Nudges.swift in Sources */,
 				A000000000000000000001E1 /* PhoneHealth.swift in Sources */,
 				A000000000000000000001DD /* GymPageViews.swift in Sources */,
 				A000000000000000000001D8 /* PhoneGym.swift in Sources */,
