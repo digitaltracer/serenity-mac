@@ -334,7 +334,9 @@ private struct GymPlanTab: View {
         VStack(alignment: .leading, spacing: 2) {
           Text(exercise.name)
             .font(SerenityType.scaledSystem(size: 15, weight: .semibold))
-          Text(ExerciseLibrary.shared.exercise(id: exercise.libraryId)?.detail ?? "Yours · no picture")
+          Group {
+            if let entry = ExerciseLibrary.shared.exercise(id: exercise.libraryId) { exerciseMusclesText(entry) } else { Text("Yours · no picture") }
+          }
             .font(SerenityType.scaledSystem(size: 12.5, weight: .regular))
             .foregroundStyle(SerenityPalette.textSecondary)
         }
@@ -352,8 +354,8 @@ private struct GymPlanTab: View {
           } label: { Text("Remove").frame(maxWidth: .infinity) }
             .buttonStyle(SerenitySecondaryButtonStyle())
         }
-        if ExerciseLibrary.shared.exercise(id: exercise.libraryId)?.drawing == true {
-          Text(ExerciseLibrary.credit)
+        ForEach(ExerciseLibrary.shared.exercise(id: exercise.libraryId)?.credits ?? [], id: \.self) { line in
+          Text(line)
             .font(SerenityType.scaledSystem(size: 10.5, weight: .regular))
             .foregroundStyle(SerenityPalette.textSecondary)
         }

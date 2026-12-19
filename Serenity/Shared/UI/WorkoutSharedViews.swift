@@ -29,8 +29,8 @@ final class ExerciseDrawingCache {
   }
 }
 
-/// The Everkinetic line drawing, easing between start and end positions. Without a drawing it
-/// shows a quiet dashed tile.
+/// The Everkinetic line drawing, easing between start and end positions, with a muscle map beside it in
+/// large tiles. Without a drawing the muscle map stands alone; with neither it shows a quiet dashed tile.
 struct ExerciseDrawingView: View {
   let libraryId: String?
   var size: CGFloat = 44
@@ -43,19 +43,34 @@ struct ExerciseDrawingView: View {
   @State private var showEnd = false
 
   var body: some View {
+    let entry = ExerciseLibrary.shared.exercise(id: libraryId)
     let frames = libraryId.flatMap { id -> (Image, Image)? in
       guard let start = ExerciseDrawingCache.shared.image(id: id, position: 1),
             let end = ExerciseDrawingCache.shared.image(id: id, position: 2) else { return nil }
       return (start, end)
     }
+    let highlight = entry.map(MuscleHighlight.init)
+    let side = min(size, height ?? size)
+    let large = side >= 120
+    let showsMap = highlight?.isEmpty == false && (frames == nil || large)
     let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     Group {
-      if let frames {
-        ZStack {
-          drawing(frames.0).opacity(showEnd ? 0 : 1)
-          drawing(frames.1).opacity(showEnd ? 1 : 0)
+      if frames != nil || showsMap {
+        HStack(spacing: 0) {
+          if let frames {
+            ZStack {
+              drawing(frames.0).opacity(showEnd ? 0 : 1)
+              drawing(frames.1).opacity(showEnd ? 1 : 0)
+            }
+            .padding(side * 0.1)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+          }
+          if showsMap, let highlight {
+            MuscleMapView(highlight: highlight, sides: large ? MuscleMap.Side.allCases : [MuscleMap.shared.bestSide(primary: highlight.primary)])
+              .padding(large ? side * 0.08 : side * 0.1)
+              .frame(maxWidth: frames == nil ? .infinity : nil, maxHeight: .infinity)
+          }
         }
-        .padding(min(size, height ?? size) * 0.1)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(SerenityPalette.innerCardBackground, in: shape)
         .clipShape(shape)
@@ -63,7 +78,7 @@ struct ExerciseDrawingView: View {
         .onChange(of: animated) { _, _ in startLoop() }
       } else {
         Image(systemName: emptySymbol)
-          .font(.system(size: min(size, height ?? size) * 0.38))
+          .font(.system(size: side * 0.38))
           .foregroundStyle(SerenityPalette.textSecondary)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .overlay(shape.strokeBorder(SerenityPalette.border, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
@@ -93,6 +108,77 @@ struct ExerciseDrawingView: View {
       showEnd = true
     }
   }
+}
+
+// MARK: - Muscle map
+
+/// Which outline regions an exercise works, from its muscle tags.
+struct MuscleHighlight: Equatable {
+  var primary: Set<String>
+  var secondary: Set<String>
+
+  init(_ exercise: LibraryExercise) {
+    primary = Set(exercise.muscles.flatMap(MuscleMap.regions(for:)))
+    secondary = Set(exercise.secondary.flatMap(MuscleMap.regions(for:))).subtracting(primary)
+  }
+
+  var isEmpty: Bool { primary.isEmpty && secondary.isEmpty }
+}
+
+enum MuscleColors {
+  static let primary = Color(red: 0.90, green: 0.28, blue: 0.24)
+  static let secondary = primary.opacity(0.45)
+  static let body = SerenityPalette.textPrimary.opacity(0.16)
+}
+
+/// Front and back body outlines with the worked muscles in red: bright for primary, dim for supporting.
+struct MuscleMapView: View {
+  let highlight: MuscleHighlight
+  var sides: [MuscleMap.Side] = MuscleMap.Side.allCases
+
+  private static let gap = 10.0
+
+  var body: some View {
+    let width = 100 * Double(sides.count) + Self.gap * Double(sides.count - 1)
+    Canvas { context, size in
+      let scale = min(size.width / width, size.height / 200)
+      let origin = CGPoint(x: (size.width - width * scale) / 2, y: (size.height - 200 * scale) / 2)
+      for (index, side) in sides.enumerated() {
+        let dx = Double(index) * (100 + Self.gap)
+        for shape in MuscleMap.shared.shapes(side) where shape.points.count >= 6 {
+          var path = Path()
+          for i in stride(from: 0, to: shape.points.count - 1, by: 2) {
+            let point = CGPoint(x: origin.x + (shape.points[i] + dx) * scale, y: origin.y + shape.points[i + 1] * scale)
+            i == 0 ? path.move(to: point) : path.addLine(to: point)
+          }
+          path.closeSubpath()
+          context.fill(path, with: .color(color(shape.region)))
+        }
+      }
+    }
+    .aspectRatio(width / 200, contentMode: .fit)
+    .accessibilityHidden(true)
+  }
+
+  private func color(_ region: String) -> Color {
+    if highlight.primary.contains(region) { return MuscleColors.primary }
+    if highlight.secondary.contains(region) { return MuscleColors.secondary }
+    return MuscleColors.body
+  }
+}
+
+/// "Chest · triceps, shoulders · Barbell" with the muscles in the map's colours.
+func exerciseMusclesText(_ exercise: LibraryExercise) -> Text {
+  let primary = exercise.muscles.enumerated().map { $0.offset == 0 ? $0.element : $0.element.lowercased() }
+  var text = Text(primary.joined(separator: ", ")).foregroundStyle(MuscleColors.primary).fontWeight(.semibold)
+  let supporting = exercise.secondary.prefix(2).map { $0.lowercased() }
+  if !supporting.isEmpty {
+    text = text + Text(" · ") + Text(supporting.joined(separator: ", ")).foregroundStyle(MuscleColors.primary.opacity(0.75))
+  }
+  if let gear = exercise.equipment.first {
+    text = text + Text(" · \(gear)")
+  }
+  return text
 }
 
 // MARK: - Exercise picker
@@ -343,7 +429,8 @@ struct ExercisePickerView: View {
         + ownExercises.map { Row(key: $0.key.value, libraryId: nil, name: $0.name, detail: detail(nil, name: $0.name)) }
     }
     return list.filter { row in
-      let haystack = (row.name + " " + row.detail).lowercased()
+      let aliases = library.exercise(id: row.libraryId)?.aliases ?? []
+      let haystack = ([row.name, row.detail] + aliases).joined(separator: " ").lowercased()
       return words.allSatisfy { haystack.contains($0) }
     }
   }
@@ -387,9 +474,11 @@ struct ExerciseDetailView: View {
         VStack(alignment: .leading, spacing: 2) {
           Text(name)
             .font(.system(size: 21, weight: .semibold))
-          Text(entry?.detail ?? "Yours · no picture")
-            .font(.system(size: 12.5))
-            .foregroundStyle(SerenityPalette.textSecondary)
+          Group {
+            if let entry { exerciseMusclesText(entry) } else { Text("Yours · no picture") }
+          }
+          .font(.system(size: 12.5))
+          .foregroundStyle(SerenityPalette.textSecondary)
         }
         if let steps = entry?.steps, !steps.isEmpty {
           VStack(alignment: .leading, spacing: 4) {
@@ -425,8 +514,8 @@ struct ExerciseDetailView: View {
           .background(SerenityPalette.windowBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
           .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(SerenityPalette.border, lineWidth: 1))
         }
-        if entry?.drawing == true {
-          Text(ExerciseLibrary.credit)
+        ForEach(entry?.credits ?? [], id: \.self) { line in
+          Text(line)
             .font(.system(size: 11))
             .foregroundStyle(SerenityPalette.textSecondary)
         }

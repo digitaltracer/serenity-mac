@@ -297,16 +297,55 @@ final class WatchWorkoutMatchingTests: XCTestCase {
 }
 
 final class ExerciseLibraryTests: XCTestCase {
-  func testBundledLibraryLoadsWithDrawings() throws {
+  func testBundledLibraryMergesMoveKitWithEverkinetic() throws {
     let library = ExerciseLibrary.shared
-    XCTAssertEqual(library.exercises.count, 289)
-    XCTAssertEqual(library.exercises.filter(\.drawing).count, 269)
+    XCTAssertEqual(library.exercises.count, 837)
+    XCTAssertEqual(library.exercises.filter { $0.source == .movekit }.count, 697)
+    XCTAssertEqual(library.exercises.filter(\.drawing).count, 263)
+    let ids = library.exercises.flatMap { [$0.id] + $0.formerIds }
+    XCTAssertEqual(ids.count, Set(ids).count)
+
+    // A matched exercise keeps its Everkinetic id, drawing and steps under MoveKit's name.
     let bench = try XCTUnwrap(library.exercise(id: "0042"))
+    XCTAssertEqual(bench.name, "Barbell Bench Press")
     XCTAssertEqual(bench.muscles, ["Chest"])
+    XCTAssertFalse(bench.steps.isEmpty)
     XCTAssertNotNil(library.drawingData(id: "0042", position: 1))
     XCTAssertNotNil(library.drawingData(id: "0042", position: 2))
-    XCTAssertFalse(library.search("bench press").isEmpty)
+    XCTAssertEqual(bench.credits, [ExerciseLibrary.dataCredit, ExerciseLibrary.credit])
+
+    // A merged duplicate still resolves, drawing included.
+    XCTAssertEqual(library.exercise(id: "0010")?.id, "0033")
+    XCTAssertNotNil(library.drawingData(id: "0010", position: 1))
+
+    let swing = try XCTUnwrap(library.exercise(id: "mk-kettlebell-swing"))
+    XCTAssertFalse(swing.drawing)
+    XCTAssertNil(library.drawingData(id: swing.id, position: 1))
+    XCTAssertEqual(swing.credits, [ExerciseLibrary.dataCredit])
+
+    let neck = try XCTUnwrap(library.exercise(id: "0001"))
+    XCTAssertEqual(neck.source, .everkinetic)
+    XCTAssertEqual(neck.muscles, ["Trapezius"])
+    XCTAssertEqual(neck.credits, [ExerciseLibrary.credit])
+
+    XCTAssertTrue(library.search("bench press: barbell").contains { $0.id == "0042" })
     XCTAssertTrue(library.sameMuscles(as: "0018").allSatisfy { $0.muscles.contains("Shoulders") })
+    XCTAssertFalse(library.exercises.flatMap(\.steps).contains { $0.contains("<") })
+  }
+
+  func testEveryLibraryMuscleLightsTheMap() {
+    let map = MuscleMap.shared
+    XCTAssertFalse(map.front.isEmpty)
+    XCTAssertFalse(map.back.isEmpty)
+    let regions = Set((map.front + map.back).map(\.region))
+    let muscles = Set(ExerciseLibrary.shared.exercises.flatMap { $0.muscles + $0.secondary })
+    for muscle in muscles where muscle != "Tibialis" {
+      let lit = MuscleMap.regions(for: muscle)
+      XCTAssertFalse(lit.isEmpty, muscle)
+      XCTAssertTrue(Set(lit).isSubset(of: regions), muscle)
+    }
+    XCTAssertEqual(map.bestSide(primary: Set(MuscleMap.regions(for: "Hamstrings"))), .back)
+    XCTAssertEqual(map.bestSide(primary: Set(MuscleMap.regions(for: "Chest"))), .front)
   }
 }
 

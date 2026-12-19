@@ -1,0 +1,290 @@
+everkinetic_id,movekit_slug,everkinetic_name
+0001,,Static neck flexion and extension
+0002,seated-lateral-neck-flexion-hold,Static neck side flexion
+0003,selectorized-overhead-press-machine,Seated shoulder press machine
+0004,seated-barbell-military-press,Seated military press
+0005,dumbbell-shrug,Shoulder shrugs: dumbbell
+0006,arnold-press,Arnold press
+0007,barbell-front-raise,Front barbell raises
+0008,cable-front-raise,Front cable raises
+0009,cable-30-degree-shrug,Shoulder shrugs: cable
+0010,dumbbell-front-raise,Front raises
+0011,seated-barbell-military-press,Seated barbell shoulder press
+0012,dumbbell-seated-overhead-press,Dumbbell shoulder press
+0013,,Upright row: smith machine
+0014,barbell-upright-row,Upright barbell rows
+0015,cable-upright-row,Upright cable row
+0016,dumbbell-upright-row,Upright row: dumbbell
+0017,,Bent-over lateral cable raises
+0018,dumbbell-lateral-raise,Lateral dumbbell raises
+0019,,Ball wall circles
+0020,,Back fly's with exercise band
+0021,,Flat bench leg raises
+0022,,Smith machine rear deltoid row
+0023,,Lying rear lateral raise
+0024,,Rear deltoid row dumbbell
+0025,machine-seated-cable-row,Seated cable rows
+0026,underhand-barbell-row,Reverse grips bent over barbell rows
+0027,,Stationary abdominal draw in
+0028,barbell-rear-delt-row,Rear deltoid row barbell
+0029,machine-plate-loaded-t-bar-row,T-bar rows
+0030,barbell-shrug,Barbell shrugs
+0031,,Incline shoulder press dumbbell
+0032,dumbbell-rear-delt-fly,Bent over rear deltoid raise with head on bench
+0033,dumbbell-front-raise,Front dumbbell raise
+0034,,Internal cable rotation
+0035,,Seated rear lateral cable raise
+0037,dumbbell-lying-single-arm-rear-lateral-raise,Lying one arm rear lateral raise
+0038,single-arm-dumbbell-overhead-press,One arm dumbbell shoulder press
+0039,dumbbell-single-arm-upright-row,Upright row: dumbbell (one arm)
+0040,dumbbell-lateral-raise,Dumbbell raise
+0041,smith-machine-standing-shrugs,Shoulder shrugs: smith machine
+0042,barbell-bench-press,Bench press: barbell
+0043,barbell-incline-bench-press,Bench press: barbell (incline)
+0044,,Bench press: bands (incline)
+0045,barbell-pullover,Bent arm pullover
+0046,,Dumbbell bent arm pullover
+0047,machine-pec-fly,Butterfly machine
+0048,cable-pec-fly,Cable crossover
+0049,barbell-close-grip-bench-press,Bench press: barbell (close grip)
+0050,,Crossover with bands
+0051,decline-barbell-bench-press,Bench press: barbell (decline)
+0052,dumbbell-decline-bench-press,Bench press: dumbbell (decline)
+0053,dumbbell-decline-chest-fly,Decline dumbbell fly's
+0054,parralel-bar-dips,Chest dips
+0055,dumbbell-bench-press,Bench press: dumbbell
+0056,dumbbell-chest-fly,Dumbbell flys
+0057,cable-bench-chest-fly,Flat bench cable flys
+0058,,Barbell front raise and pullover
+0059,,"Bench press: dumbbell (incline, hammer grip)"
+0060,,Incline cable fly's
+0061,dumbbell-incline-bench-press,Bench press: dumbbell (incline)
+0062,dumbbell-incline-chest-fly,Incline dumbbell fly's
+0063,incline-dumbbell-fly-with-twist,Incline fly's with a twist
+0064,,Wide grip decline barbell pullover
+0066,machine-chest-press,Bench press: machine
+0067,,Barbell neck press
+0068,single-arm-dumbbell-bench-press,Bench press: dumbbell (one arm)
+0069,,Push up: bosu ball
+0070,,One arm barbell floor press
+0071,,One arm flat bench fly’s
+0072,,One armed biased push up
+0073,,Push up: close and wide hand
+0075,decline-push-up,Push up: bench (feet elevated)
+0076,stability-ball-feet-elevated-push-up,Push up: exercise ball
+0077,push-up,Push up: body weight
+0078,smith-machine-bench-press,Bench press: smith machine
+0079,dumbbell-pullover,Straight arm dumbbell pullover
+0080,dumbbell-incline-bench-press,Incline dumbbell press
+0081,smith-machine-incline-bench-press,Bench press: smith machine (incline)
+0082,wide-grip-barbell-bench-press,Bench press: barbell (wide grip)
+0083,,"Bench press: barbell (decline, wide grip)"
+0084,incline-machine-chest-press,Incline chest press
+0085,decline-machine-chest-press,Decline chest press
+0086,inverted-row,Body row
+0087,pull-ups,Pull ups
+0088,,Gironda sternum chins
+0089,chin-ups,Chin ups
+0090,,Narrow parallel grip chin-ups
+0091,,Wide grip chin up
+0092,straight-arm-lat-pulldown,Straight arm push down
+0093,,Pull down: underhand
+0094,,Upright band rows
+0095,,Pull down: underhand
+0096,neutral-grip-lat-pulldown,Pull down: v bar 
+0097,wide-grip-lat-pulldown,Pull down: wide bar (wide grip)
+0098,,Pullover on stability ball with weight
+0099,barbell-deadlift,Dead lifts: barbell
+0100,,Dead lifts: smith machine
+0101,,Good mornings: barbell
+0102,,Good mornings: smith machine
+0103,back-extension,Hyperextensions
+0104,,Back extension on stability ball
+0105,supermans,Supermans
+0107,dumbbell-deadlift,Dead lifts: dumbbell
+0109,glute-bridge,Bridging
+0111,,Body leg lifts
+0112,cable-kickback,One legged cable kickback
+0113,elbow-side-plank,Side plank
+0114,barbell-lunge,Lunges: barbell
+0115,dumbbell-alternating-forward-lunge,Lunges: dumbbell
+0116,,Flutter kicks
+0117,lying-leg-curl,Lying leg curl machine
+0118,barbell-romanian-deadlift,Romanian dead lift
+0119,seated-leg-curl,Seated leg curl
+0120,,Standing leg curls
+0121,dumbbell-walking-lunges,Lunges: dumbbell (walking)
+0122,barbell-squat,Barbell squat
+0123,machine-hack-squat,Hack squat: machine
+0124,smith-machine-squat,Squats: smith machine
+0125,barbell-hack-squat,Hack squat: barbell
+0126,,Smith machine hack squat
+0127,machine-leg-press,Leg press
+0128,barbell-reverse-lunge,Lunges: barbell (rear)
+0129,dumbbell-reverse-lunge,Lunges: dumbbell (rear)
+0130,dumbbell-squat,Squats: dumbbells
+0131,,Side squats: barbell
+0132,single-leg-barbell-squat,Single leg squat with barbell
+0133,barbell-box-squats,Squats: barbell (to bench)
+0134,,Step ups: barbell
+0135,,Hip adduction
+0136,,Squats: dumbbells (to bench)
+0137,dumbbell-step-up-low,Step ups: dumbbell
+0138,front-squat,Front squat with barbell
+0139,,Front squat to bench with barbells
+0140,,Iron cross: dumbbell
+0141,,Jefferson squats: barbell
+0142,machine-leg-extension,Leg extensions
+0143,,Narrow stance leg press
+0144,,Lying squat
+0145,,Narrow stance hack squats
+0146,,Narrow stance squat with barbell
+0147,single-leg-barbell-squat,One leg squat with barbell
+0148,,One arm snatch with barbell
+0150,,Dead lift: barbell (one arm side)
+0151,,Overhead squat with barbell
+0152,dumbbell-sumo-squat,Pile squat with dumbbell
+0154,,Speed squats: barbell
+0155,band-squat,Squats: exercise bands
+0156,machine-hip-abduction,Thigh abductor
+0157,machine-hip-adduction,Thigh adductor
+0158,,Weighted sissy squat with weight plate
+0160,,Wide stance squat with barbell
+0161,zercher-squat,Zecher squats
+0162,bench-dips,Bench dips
+0163,,Incline pushdown with cable
+0164,,Triceps extension: cable (incline)
+0165,,Lying tricep extension with cable
+0166,,One arm tricep extension with cable
+0168,,Decline close grip bench to skull crusher
+0169,dumbbell-decline-skullcrusher,Triceps extension: dumbbell (decline)
+0170,,Triceps extension: EZ bar barbell (decline)
+0171,machine-dips,Triceps dips: machine
+0172,,Triceps dips: body weight
+0173,single-arm-tricep-extension,Triceps extension: dumbbell (one arm)
+0174,,Triceps extension: barbell (incline)
+0175,jm-press,JM press
+0176,,Kneeling triceps concentration extension with cable
+0177,,Triceps extension: cable (kneeling)
+0178,,Triceps extension: cable (low)
+0179,,"Triceps extension: barbell (lying, close grip, behind the head)"
+0180,,Lying close grip triceps press to chin with barbell
+0181,dumbbell-skullcrusher,Triceps extension: dumbbell (lying)
+0182,,"Triceps extension: dumbbell (lying, across face)"
+0183,barbell-skullcrusher,Lying triceps press with barbell
+0184,dumbbell-skullcrusher,Triceps extension: dumbbell (lying two arm)
+0185,,Old school reverse extensions
+0186,,"Triceps extension: dumbbell (single arm, pronated)"
+0187,,"Triceps extension: dumbbell (single arm, supinated)"
+0188,diamond-push-ups,Close triceps pushup
+0189,reverse-grip-tricep-pushdown,Reverse grip triceps pushdown
+0190,reverse-grip-barbell-bench-press,Bench press: barbell (reverse triceps)
+0191,single-arm-tricep-extension,"Triceps extension: dumbbell (seated, one arm)"
+0192,,"Triceps extension: dumbbell (seated, two arm)"
+0193,,"Triceps extension: barbell (seated, overhead)"
+0194,dumbbell-seated-overhead-tricep-extension,Seated triceps press with dumbbell
+0195,smith-machine-close-grip-bench-press,Bench press: smith machine (close grip)
+0196,,"Triceps extension: dumbbell (bent-over, one arm)"
+0197,,"Triceps extension: dumbbell (bent-over, two arm)"
+0198,,Triceps extension: dumbbell (standing)
+0199,,"Triceps extension: cable (one arm, low-pulley)"
+0200,single-arm-tricep-extension,"Triceps extension: dumbbell (standing, one arm)"
+0201,,"Triceps extension: barbell (standing, overhead)"
+0202,,Triceps extension: towel (standing)
+0203,tate-press,Tate press with dumbbell
+0204,dumbbell-tricep-kickback,Triceps kickback with dumbbell
+0205,cable-bar-pushdown,Triceps pushdown: cable
+0206,cable-rope-pushdown,Triceps pushdown: cable (rope)
+0207,machine-cable-v-bar-push-downs,Triceps pushdown: cable (v-bar)
+0208,,Weighted ball side bend
+0209,,Triceps extension: dumbbell (incline)
+0210,machine-tricep-extension,Triceps extension: machine
+0211,barbell-curl,Biceps curl: barbell
+0212,cable-bar-curl,Standing biceps curl with cable
+0213,alternating-hammer-curl,Alternating hammer curl with dumbbell
+0214,dumbbell-incline-curl,Alternating incline curl with dumbbell
+0215,,Lying incline curl with barbell
+0216,cable-rope-hammer-curl,Hammer curls with rope and cable
+0217,,Preacher curl: cable
+0218,,Close grip EZ bar curl with barbell
+0219,close-grip-barbell-curl,Close grip standing biceps curls with barbell
+0220,dumbbell-concentration-curl,Concentration curls with dumbbell
+0221,cross-body-hammer-curl,Cross body hammer curl with dumbbell
+0222,barbell-drag-curl,Drag curl with barbell
+0223,dumbbell-curl,Alternating bicep curl with dumbbell
+0224,dumbbell-curl,Biceps curl: dumbbell
+0225,spider-curl,Prone incline biceps curl with dumbbell
+0226,,EZ bar curl with barbell
+0227,dumbbell-hammer-curl,Biceps curl: dumbbell (hammer)
+0228,,Flexor incline curls with dumbbell
+0229,,High cable curls
+0230,dumbbell-incline-curl,Incline biceps curl with dumbbell
+0231,,Incline inner biceps curl with dumbbell
+0232,,Lying bicep cable curl
+0233,,Lying close grip biceps curls with cable
+0234,,Lying high bench biceps curl with barbell
+0235,,Lying supine biceps curl with dumbbell
+0236,machine-preacher-curl,Preacher curl: machine
+0237,,Preacher curl: dumbbell (one arm)
+0238,,Overhead curl with cable
+0239,,Preacher curl: barbell
+0240,dumbbell-hammer-preacher-curl,Preacher curl: dumbbell (hammer)
+0241,,Reverse plate curls with weight
+0242,,Seated close grip concentration curls with barbell
+0243,seated-dumbbell-curl,Seated bicep curl with dumbbell
+0244,,Seated inner biceps curl with dumbbell
+0245,,Spider curl with barbell
+0246,,Standing inner biceps curl with dumbbell
+0247,,Standing one arm bicep curl with cable
+0248,dumbbell-single-arm-incline-bench-preacher-curl,Standing one arm curl over incline bench with dumbbell
+0249,dumbbell-preacher-curl,Preacher curl: dumbbell (two arm)
+0250,wide-grip-barbell-curl,Wide grip standing biceps curl with barbell
+0251,zottman-curl,Zottman curl with dumbbells
+0252,,Preacher curl: dumbbell (zottman)
+0253,machine-preacher-curl,Biceps curl: machine
+0254,,One arm bicep curl with olympic bar or barbell
+0255,,Biceps curl: stability ball with dumbbell (seated)
+0256,,Biceps curl: squat with dumbbell
+0257,,Biceps curl: dumbbell (reverse)
+0258,,One arm bicep concentration on stability ball with dumbbell
+0259,,Dead lift: barbell (biceps curl)
+0260,,Biceps curl: stability ball with dumbbell (overhead extension)
+0261,band-curl,Quick alternating biceps curls with band
+0262,,"Biceps curl: medicine balll (lunge, bowling motion)"
+0263,,Biceps curl: stability ball with dumbbell (leg raised)
+0264,,Lateral lunge with bicep curl with dumbbell
+0265,,Forward lunge with bicep curl using dumbbell
+0266,,"Step up: dumbbell (bicep curl, single leg balance)"
+0267,,Medicine ball biceps curl on stability ball
+0268,,Stork stance bicep curl with dumbbells
+0269,,Biceps curl: v-sit on dome with dumbbells
+0270,seated-ankle-circles,Ankle circles
+0271,,Balance board
+0272,,Seated calf raise with barbell
+0273,leg-press-calf-raise,Calves press on leg machine
+0274,,Calf raises with band
+0275,bodyweight-donkey-calf-raise,Donkey calf raises
+0276,,Seated one leg calf raise with dumbbell
+0277,,Knee circles
+0278,,Rocking standing calf raise with barbell
+0279,machine-seated-calf-raises,Seated calf raise using machine
+0280,,Smith machine reverse calf raises
+0281,,Standing barbell calf raise
+0282,standing-calf-raise-machine,Standing calf raises using machine
+0283,,Standing calf raise with dumbbell
+0284,bicycle-crunches,Air bike
+0285,,Ab rollout with barbell
+0286,,Ab rollout on knees with barbell
+0287,,Bent knee hip raise
+0288,,Seated ab crunch with cable
+0289,,Cross body crunch
+0290,,Crunches with legs on stability ball
+0291,crunches,Crunches
+0292,decline-crunch,Decline crunch
+0293,,Decline oblique crunch
+0294,dumbbell-side-bend,Side bend with dumbbell
+0295,,Stability ball abdominal crunch
+0296,,Exercise ball pull in
+0298,barbell-bent-over-row,Bent over row with barbell
+0300,cuban-press,Cuban dumbbell press
+0302,smith-machine-incline-bench-press,Bench press: smith machine (incline)

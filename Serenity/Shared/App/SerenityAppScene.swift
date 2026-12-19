@@ -10273,12 +10273,20 @@ private struct SettingsSectionView: View {
       }
 
       settingsField("Credits", help: nil) {
-        HStack(spacing: 6) {
-          Text(ExerciseLibrary.credit)
-            .font(SerenityType.body)
-            .foregroundStyle(SerenityPalette.textSecondary)
-          Link("Licence", destination: ExerciseLibrary.licenceURL)
-            .font(SerenityType.body)
+        VStack(alignment: .leading, spacing: 6) {
+          ForEach([
+            (ExerciseLibrary.dataCredit, ExerciseLibrary.dataLicenceURL),
+            (ExerciseLibrary.credit, ExerciseLibrary.licenceURL),
+            (ExerciseLibrary.muscleMapCredit, ExerciseLibrary.muscleMapLicenceURL),
+          ], id: \.0) { line, url in
+            HStack(spacing: 6) {
+              Text(line)
+                .font(SerenityType.body)
+                .foregroundStyle(SerenityPalette.textSecondary)
+              Link("Licence", destination: url)
+                .font(SerenityType.body)
+            }
+          }
         }
       }
     }
