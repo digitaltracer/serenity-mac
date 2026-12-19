@@ -78,45 +78,239 @@ struct PhoneRowDivider: View {
   }
 }
 
+/// Small tinted button sized to its label, inside a 44pt touch target: the main action in a card.
+struct PhoneTintedButton: View {
+  let title: String
+  var tint = SerenityPalette.accent
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Text(title)
+        .font(.system(size: 14, weight: .semibold))
+        .foregroundStyle(tint)
+        .lineLimit(1)
+        .padding(.horizontal, 14)
+        .frame(height: 32)
+        .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .fixedSize()
+  }
+}
+
+/// The alternative beside a tinted button: plain secondary text.
+struct PhonePlainButton: View {
+  let title: String
+  var tint = SerenityPalette.textSecondary
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Text(title)
+        .font(.system(size: 14, weight: tint == SerenityPalette.textSecondary ? .medium : .semibold))
+        .foregroundStyle(tint)
+        .lineLimit(1)
+        .padding(.horizontal, 10)
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .fixedSize()
+  }
+}
+
+/// A titled list: small grey heading, then one card of rows.
+struct PhoneTodayGroup<Trailing: View, Content: View>: View {
+  var title: String?
+  @ViewBuilder var trailing: Trailing
+  @ViewBuilder var content: Content
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      if let title {
+        HStack(alignment: .firstTextBaseline) {
+          Text(title)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(SerenityPalette.textSecondary)
+            .accessibilityAddTraits(.isHeader)
+          Spacer(minLength: 8)
+          trailing
+        }
+        .padding(.horizontal, 4)
+      }
+      VStack(alignment: .leading, spacing: 0) {
+        content
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(SerenityPalette.panelBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(SerenityPalette.border, lineWidth: 1))
+    }
+  }
+}
+
+extension PhoneTodayGroup where Trailing == EmptyView {
+  init(title: String? = nil, @ViewBuilder content: () -> Content) {
+    self.title = title
+    self.trailing = EmptyView()
+    self.content = content()
+  }
+}
+
+/// The lead card: amber eyebrow, a title, one sentence, and its actions.
+struct PhoneLeadCard<Actions: View>: View {
+  let eyebrow: String
+  let title: String
+  var line: String?
+  @ViewBuilder var actions: Actions
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text(eyebrow.uppercased())
+        .font(.system(size: 11, weight: .semibold))
+        .tracking(1.2)
+        .foregroundStyle(SerenityPalette.attention)
+      Text(title)
+        .font(.system(size: 20, weight: .semibold))
+        .fixedSize(horizontal: false, vertical: true)
+      if let line {
+        Text(line)
+          .font(.system(size: 14))
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      HStack(spacing: 6) {
+        actions
+      }
+    }
+    .padding(EdgeInsets(top: 18, leading: 18, bottom: 6, trailing: 18))
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(SerenityPalette.panelBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(SerenityPalette.border, lineWidth: 1))
+  }
+}
+
+/// One row in a list card: a title, optional detail, and whatever sits on the right.
+struct PhoneListRow<Leading: View, Trailing: View>: View {
+  let title: String
+  var detail: String?
+  var detailTint = SerenityPalette.textSecondary
+  @ViewBuilder var leading: Leading
+  @ViewBuilder var trailing: Trailing
+
+  var body: some View {
+    HStack(spacing: 12) {
+      leading
+      VStack(alignment: .leading, spacing: 1) {
+        Text(title)
+          .font(.system(size: 15, weight: .medium))
+          .foregroundStyle(SerenityPalette.textPrimary)
+          .lineLimit(2)
+        if let detail {
+          Text(detail)
+            .font(.system(size: 13))
+            .foregroundStyle(detailTint)
+            .lineLimit(2)
+        }
+      }
+      .padding(.vertical, 6)
+      Spacer(minLength: 4)
+      trailing
+    }
+    .padding(.leading, 14)
+    .padding(.trailing, 8)
+    .frame(minHeight: 52)
+    .contentShape(Rectangle())
+  }
+}
+
+/// A row that opens something: title, a count or note, and a chevron.
+struct PhoneLinkRow: View {
+  let title: String
+  var value: String?
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      PhoneListRow(title: title) {
+        EmptyView()
+      } trailing: {
+        if let value {
+          Text(value)
+            .font(.system(size: 13))
+            .foregroundStyle(SerenityPalette.textSecondary)
+            .lineLimit(1)
+        }
+        Image(systemName: "chevron.right")
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(SerenityPalette.textSecondary.opacity(0.7))
+          .frame(width: 22)
+          .accessibilityHidden(true)
+      }
+    }
+    .buttonStyle(.plain)
+  }
+}
+
+/// What a row in the Today lists stands for. Rows are built per state, then drawn by one renderer.
+enum PhoneTodayRow: Identifiable {
+  case carried(TaskEntity)
+  case task(TaskEntity, tomorrow: Bool)
+  case routine(RoutineSummary)
+  case watchBanner
+  case link(id: String, title: String, value: String?, action: () -> Void)
+  case attention(AttentionItem)
+  case proposals([FocusProposal])
+  case move(FocusMove)
+  case suggestion(Suggestion)
+  case slipping(SlippingTask)
+  case catchUp(CatchUp)
+  case goal(GoalReport)
+
+  var id: String {
+    switch self {
+    case .carried(let task): return "carried-\(task.id)"
+    case .task(let task, _): return "task-\(task.id)"
+    case .routine(let summary): return "routine-\(summary.id)"
+    case .watchBanner: return "watch-banner"
+    case .link(let id, _, _, _): return "link-\(id)"
+    case .attention(let item): return "attention-\(item.id)"
+    case .proposals: return "proposals"
+    case .move(let move): return "move-\(move.id)"
+    case .suggestion(let item): return "suggestion-\(item.id)"
+    case .slipping(let item): return "slipping-\(item.id)"
+    case .catchUp(let item): return "catchup-\(item.id)"
+    case .goal(let report): return "goal-\(report.id)"
+    }
+  }
+}
+
 struct PhoneTodayView: View {
   @EnvironmentObject private var appState: AppState
+  @ObservedObject private var healthLink = PhoneHealthLink.shared
   @State private var splittingTask: TaskEditorDraft?
   @State private var standupPending = 0
   @State private var showFullPlan = false
+  @State private var showStartFocus = false
+  @State private var showTopThreePicker = false
+  @State private var showSlackProposals = false
+  @State private var extrasExpanded = false
+  @State private var declinedFocusOffer: String?
+  @State private var openRowID: String?
 
   var body: some View {
     TimelineView(.periodic(from: .now, by: 60)) { context in
       let now = context.date
+      let phase = PhoneTodayLayout.phase(now: now, planned: isPlanned(now), hours: appState.dayHours)
       ScrollView {
         VStack(alignment: .leading, spacing: 14) {
           header(now)
-          Text(briefing(now))
-            .font(SerenityType.body)
-            .foregroundStyle(SerenityPalette.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-          if let progress = appState.captureCommandProgress {
-            Label(progress.message, systemImage: "hourglass")
-              .font(SerenityType.body)
-              .foregroundStyle(SerenityPalette.textSecondary)
-          }
-          if let preview = appState.pendingCaptureDraft {
-            CaptureDraftPreviewCard(preview: preview)
-          }
-          if let preview = appState.pendingAIQuickCapturePreview {
-            AIQuickCapturePreviewCard(preview: preview)
-          }
-          ForEach(appState.focusMoves(now: now)) { move in
-            FocusMoveCard(move: move)
-          }
-          let proposals = appState.focusProposals(now: now)
-          if !proposals.isEmpty {
-            FocusProposalsCard(proposals: proposals, compact: true)
-          }
-          TodaySuggestedCard(compact: true)
-          TodaySlippingCard(compact: true) { splittingTask = TaskEditorDraft(task: $0) }
-          ForEach(order(now), id: \.self) { card in
-            cardView(card, now: now)
-          }
+          lead(phase, now: now)
+          transientCards
+          groups(phase, now: now)
+          extrasGroup(phase, now: now)
           footer
         }
         .padding(.horizontal, 16)
@@ -125,6 +319,7 @@ struct PhoneTodayView: View {
       }
       .scrollDismissesKeyboard(.interactively)
       .refreshable { await appState.refreshCoreWorkflowData() }
+      .onChange(of: phase) { _, _ in extrasExpanded = false }
     }
     .sheet(item: $splittingTask) { draft in
       PhoneTaskEditorSheet(draft: draft)
@@ -153,33 +348,594 @@ struct PhoneTodayView: View {
       .environmentObject(appState)
       .presentationDragIndicator(.visible)
     }
+    .sheet(isPresented: $showStartFocus) {
+      NavigationStack {
+        ScrollView { FocusStartPopover().padding(16) }
+          .navigationTitle("Start focus")
+          .navigationBarTitleDisplayMode(.inline)
+      }
+      .environmentObject(appState)
+      .presentationDetents([.medium, .large])
+      .presentationDragIndicator(.visible)
+    }
+    .sheet(isPresented: $showTopThreePicker) {
+      PhoneTopThreePicker()
+        .environmentObject(appState)
+    }
+    .sheet(isPresented: $showSlackProposals) {
+      SlackProposalInboxView()
+        .environmentObject(appState)
+    }
   }
 
-  private func order(_ now: Date) -> [PhoneTodayCard] {
-    let routinesOpen = appState.routineSummaries(now: now).contains { $0.isScheduledToday && $0.today == nil }
-    let shutdownDue = TodayBriefing.shutdownDue(now: now, lastShutdownDay: appState.lastShutdownDay)
-    return PhoneTodayLayout.order(now: now, routinesOpen: routinesOpen, shutdownDue: shutdownDue)
+  // MARK: State
+
+  /// A top three is set, or Plan my day was used today.
+  private func isPlanned(_ now: Date) -> Bool {
+    let key = RoutineDay.key(for: Calendar.current.startOfDay(for: now))
+    return !appState.topThreeTasks(on: now).isEmpty || appState.dayPlanRequestedDay == key
+  }
+
+  // MARK: Lead
+
+  @ViewBuilder
+  private func lead(_ phase: PhoneTodayPhase, now: Date) -> some View {
+    if let block = appState.activeFocusBlock {
+      PhoneRunningFocusCard(block: block) { appState.isPhoneFocusPresented = true }
+    } else {
+      switch phase {
+      case .morning: morningLead(now)
+      case .day: dayLead(now)
+      case .evening: eveningLead(now)
+      }
+    }
+  }
+
+  private func timeText(_ date: Date) -> String {
+    date.formatted(date: .omitted, time: .shortened)
+  }
+
+  private func morningLead(_ now: Date) -> some View {
+    let plan = TodayBriefing.planItems(tasks: appState.unsnoozedTasks, focusBlocks: appState.focusBlocks(on: now), day: now, now: now)
+    let open = plan.untimed.filter { !$0.completed }.count
+    let timed = plan.timed.filter { $0.kind == .task && !$0.isDone }.count
+    return PhoneLeadCard(
+      eyebrow: "Start the day · \(timeText(now))",
+      title: "Set up today",
+      line: PhoneTodayLayout.morningLine(dueToday: open + timed, timed: timed)
+    ) {
+      PhoneTintedButton(title: "Plan my day") { appState.planMyDay(now: now) }
+      PhonePlainButton(title: "Pick top three") { showTopThreePicker = true }
+    }
   }
 
   @ViewBuilder
-  private func cardView(_ card: PhoneTodayCard, now: Date) -> some View {
-    switch card {
-    case .focus:
-      PhoneFocusCard(onOpen: { appState.isPhoneFocusPresented = true })
-    case .needsYou:
-      TodayNeedsYouPanel(standupPending: standupPending)
-    case .nextUp:
-      PhoneNextUpCard(now: now, onFullPlan: { showFullPlan = true })
-    case .topThree:
-      PhoneTopThreeCard()
-    case .routines:
-      PhoneRoutinesCard(now: now)
-    case .goals:
-      PhoneGoalsCard()
-    case .shutdown:
-      PhoneShutdownCard()
+  private func dayLead(_ now: Date) -> some View {
+    let plan = TodayBriefing.planItems(tasks: appState.unsnoozedTasks, focusBlocks: appState.focusBlocks(on: now), day: now, now: now)
+    if let next = PhoneNextUp.make(timed: plan.timed, untimed: [], now: now, limit: 1).rows.first {
+      nextLead(next, now: now)
+    } else {
+      PhoneLeadCard(eyebrow: "Next", title: "Nothing else has a time today") {
+        if !appState.showsDayPlan(now: now) {
+          PhoneTintedButton(title: "Plan my day") { appState.planMyDay(now: now) }
+          PhonePlainButton(title: "Start focus") { showStartFocus = true }
+        } else {
+          PhoneTintedButton(title: "Start focus") { showStartFocus = true }
+        }
+      }
     }
   }
+
+  @ViewBuilder
+  private func nextLead(_ next: PhoneNextUp.Row, now: Date) -> some View {
+    let item = next.item
+    let title = item.kind == .focus ? "Focus · \(item.title)" : item.title
+    let blockID = item.kind == .focus ? String(item.id.dropFirst("focus-".count)) : nil
+    let offer = blockID == nil && !next.isNow && declinedFocusOffer != item.id
+      ? PhoneTodayLayout.focusMinutes(now: now, before: item.start)
+      : nil
+    let minutesAway = max(Int(item.start.timeIntervalSince(now) / 60), 1)
+    let line = next.isNow
+      ? "Under way, until \(timeText(item.end))."
+      : "In \(TodayBriefing.durationText(minutes: Double(minutesAway))).\(offer == nil ? "" : " Room for one focus block before it.")"
+    PhoneLeadCard(
+      eyebrow: next.isNow ? "Now · until \(timeText(item.end))" : "Next · \(timeText(item.start))",
+      title: title,
+      line: line
+    ) {
+      if let blockID {
+        PhoneTintedButton(title: "Start now") {
+          Task {
+            await appState.startFocusBlock(id: blockID)
+            appState.isPhoneFocusPresented = true
+          }
+        }
+      } else if let offer {
+        PhoneTintedButton(title: "Start focus · \(offer) min") {
+          Task { await appState.startFocus(title: "", minutes: offer, goalId: nil, now: Date()) }
+        }
+        PhonePlainButton(title: "Not now") { declinedFocusOffer = item.id }
+      }
+    }
+  }
+
+  @ViewBuilder
+  private func eveningLead(_ now: Date) -> some View {
+    if appState.isShutdownDone {
+      PhoneLeadCard(eyebrow: "Your day · \(timeText(now))", title: "Day closed", line: "Tomorrow's top three are set.") {
+        PhonePlainButton(title: "Open again") { appState.isShutdownPresented = true }
+      }
+    } else {
+      let snapshot = PhoneDaySnapshot.make(
+        tasks: appState.tasks,
+        focusBlocks: appState.focusBlocks,
+        routines: appState.routineSummaries(now: now),
+        now: now
+      )
+      VStack(alignment: .leading, spacing: 12) {
+        Text("YOUR DAY · \(timeText(now).uppercased())")
+          .font(.system(size: 11, weight: .semibold))
+          .tracking(1.2)
+          .foregroundStyle(SerenityPalette.attention)
+        HStack(alignment: .top, spacing: 12) {
+          figure("\(snapshot.tasksDone)", snapshot.tasksDone == 1 ? "task done" : "tasks done")
+          figure(snapshot.focusText, "in focus")
+          figure(snapshot.routinesDue == 0 ? "None" : "\(snapshot.routinesDone) of \(snapshot.routinesDue)", "routines")
+        }
+      }
+      .padding(18)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(SerenityPalette.panelBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(SerenityPalette.border, lineWidth: 1))
+      .accessibilityElement(children: .combine)
+    }
+  }
+
+  private func figure(_ value: String, _ label: String) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(value)
+        .font(.system(size: 20, weight: .semibold))
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
+      Text(label)
+        .font(.system(size: 12))
+        .foregroundStyle(SerenityPalette.textSecondary)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  @ViewBuilder
+  private var transientCards: some View {
+    if let progress = appState.captureCommandProgress {
+      Label(progress.message, systemImage: "hourglass")
+        .font(SerenityType.body)
+        .foregroundStyle(SerenityPalette.textSecondary)
+    }
+    if let preview = appState.pendingCaptureDraft {
+      CaptureDraftPreviewCard(preview: preview)
+    }
+    if let preview = appState.pendingAIQuickCapturePreview {
+      AIQuickCapturePreviewCard(preview: preview)
+    }
+  }
+
+  // MARK: Named groups
+
+  @ViewBuilder
+  private func groups(_ phase: PhoneTodayPhase, now: Date) -> some View {
+    switch phase {
+    case .morning: morningGroups(now)
+    case .day: dayGroups(now)
+    case .evening: eveningGroups(now)
+    }
+  }
+
+  private func scheduledRoutines(_ now: Date) -> [RoutineSummary] {
+    appState.routineSummaries(now: now).filter(\.isScheduledToday)
+  }
+
+  private func routineRows(_ summaries: [RoutineSummary]) -> [PhoneTodayRow] {
+    (healthLink.notice != nil && !summaries.isEmpty ? [.watchBanner] : []) + summaries.map { .routine($0) }
+  }
+
+  private func attentionItems(_ now: Date) -> [AttentionItem] {
+    TodayBriefing.attentionItems(
+      inboxCount: appState.inboxTasks.count,
+      overdueCount: appState.overdueTasks.count,
+      goalReports: appState.goalReports(now: now),
+      routineSummaries: appState.routineSummaries(now: now),
+      pendingProposals: appState.slackProposals.filter { $0.status == .pending }.count,
+      standupPending: standupPending,
+      shutdownDue: TodayBriefing.shutdownDue(now: now, lastShutdownDay: appState.lastShutdownDay, hours: appState.dayHours),
+      weeklyReviewDue: appState.isWeeklyReviewDue,
+      inboxTitles: appState.inboxTasks.prefix(2).map(\.title)
+    ).filter { !appState.isAttentionSnoozed($0.id, now: now) }
+  }
+
+  @ViewBuilder
+  private func morningGroups(_ now: Date) -> some View {
+    let carried = appState.overdueTasks
+    if !carried.isEmpty {
+      PhoneTodayGroup(title: "Carried over from yesterday") {
+        rows(carried.map { .carried($0) })
+      }
+    }
+    let starts = morningRows(now)
+    if !starts.isEmpty {
+      PhoneTodayGroup { rows(starts) }
+        .phoneHealthRefresh(appState)
+    }
+  }
+
+  private func morningRows(_ now: Date) -> [PhoneTodayRow] {
+    let attention = attentionItems(now)
+    var starts: [PhoneTodayRow] = []
+    if attention.contains(where: { $0.id == "standup" }) {
+      starts.append(.link(id: "standup", title: "Stand-up", value: standupPending == 1 ? "1 thing" : "\(standupPending) things") {
+        appState.setSection(.standup)
+      })
+    }
+    if attention.contains(where: { $0.id == "weekly-review" }) {
+      starts.append(.link(id: "review", title: "Weekly review is ready", value: nil) { appState.setSection(.review) })
+    }
+    return starts + routineRows(scheduledRoutines(now))
+  }
+
+  @ViewBuilder
+  private func dayGroups(_ now: Date) -> some View {
+    let topThree = appState.topThreeTasks(on: now)
+    if !topThree.isEmpty {
+      PhoneTodayGroup(title: "Top three · \(topThree.filter(\.completed).count) of \(topThree.count)") {
+        rows(topThree.map { .task($0, tomorrow: false) })
+      }
+    }
+    PhoneTodayGroup { rows(dayRows(now)) }
+      .phoneHealthRefresh(appState)
+  }
+
+  private func dayRows(_ now: Date) -> [PhoneTodayRow] {
+    let overdue = appState.overdueTasks.count
+    var rows: [PhoneTodayRow] = [.link(id: "plan", title: "Today's plan", value: nil) { showFullPlan = true }]
+    if overdue > 0 {
+      rows.append(.link(id: "overdue", title: "Tasks past their date", value: "\(overdue)") {
+        appState.openActionHub(filter: .overdue)
+      })
+    }
+    // Before the early shutdown row (or while it is snoozed), closing the day still has a way in.
+    if !appState.isShutdownDone && !attentionItems(now).contains(where: { $0.id == "shutdown" }) {
+      rows.append(.link(id: "close-day", title: "Close the day", value: nil) { appState.isShutdownPresented = true })
+    }
+    return rows + routineRows(scheduledRoutines(now))
+  }
+
+  /// Settled at shutdown: anything past its date plus today's unfinished tasks.
+  private var stillOpen: [TaskEntity] {
+    appState.overdueTasks + appState.todayTasks.filter { !$0.completed }
+  }
+
+  @ViewBuilder
+  private func eveningGroups(_ now: Date) -> some View {
+    let open = stillOpen
+    if !open.isEmpty {
+      PhoneTodayGroup(title: "Tasks still open · \(open.count)") {
+        Button("Move all to tomorrow") { moveAllToTomorrow(open) }
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(SerenityPalette.accent)
+          .buttonStyle(.plain)
+          .frame(minHeight: 44)
+      } content: {
+        rows(open.map { .task($0, tomorrow: true) })
+      }
+    }
+    let unlogged = scheduledRoutines(now).filter { $0.today == nil }
+    if !unlogged.isEmpty {
+      PhoneTodayGroup(title: "Routines not logged · \(unlogged.count)") {
+        rows(routineRows(unlogged))
+      }
+      .phoneHealthRefresh(appState)
+    }
+    if !appState.isShutdownDone {
+      PhoneTodayGroup(title: "Finish the day") {
+        rows([
+          .link(id: "tomorrow-three", title: "Pick tomorrow's top three", value: nil) { appState.isShutdownPresented = true },
+          .link(id: "journal-line", title: "One line for the journal", value: wroteShutdownLine(now) ? "Written" : "Not written") {
+            appState.isShutdownPresented = true
+          },
+        ])
+      }
+    }
+  }
+
+  private func wroteShutdownLine(_ now: Date) -> Bool {
+    let dayStart = Calendar.current.date(byAdding: .hour, value: RoutineDay.rolloverHour, to: RoutineDay.current(now: now)) ?? now
+    return appState.journalEntries.contains { $0.tags.contains("shutdown") && $0.createdAt >= dayStart }
+  }
+
+  private func moveAllToTomorrow(_ tasks: [TaskEntity]) {
+    let calendar = Calendar.current
+    let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: Date())) ?? Date()
+    let previous = tasks.map { ($0.id, $0.dueDate) }
+    PhoneHaptics.tick()
+    Task {
+      for task in tasks { await appState.scheduleTask(id: task.id, on: tomorrow) }
+      appState.offerUndo(tasks.count == 1 ? "Moved 1 task to tomorrow" : "Moved \(tasks.count) tasks to tomorrow") { [weak appState] in
+        for (id, due) in previous {
+          await appState?.adjustTask(id: id) { $0.dueDate = due }
+        }
+      }
+    }
+  }
+
+  // MARK: Everything else, in one capped group
+
+  private func extraRows(_ phase: PhoneTodayPhase, now: Date) -> [PhoneTodayRow] {
+    typealias Urgency = PhoneTodayExtras.Urgency
+    var rows: [(PhoneTodayRow, Urgency)] = []
+    rows += appState.focusMoves(now: now).map { (.move($0), .clash) }
+
+    let attention = attentionItems(now)
+    let attentionGoalIDs = Set(attention.compactMap { item -> String? in
+      if case .goal(let id) = item.destination { return id }
+      return nil
+    })
+    for item in attention {
+      switch item.destination {
+      case .goal, .routine:
+        if case .routine(let id) = item.destination,
+           appState.routineSummaries(now: now).contains(where: { $0.routine.id == id && $0.isScheduledToday }) {
+          continue
+        }
+        rows.append((.attention(item), .behind))
+      case .inbox, .slackProposals:
+        rows.append((.attention(item), .waiting))
+      case .standup, .weeklyReview:
+        if phase != .morning { rows.append((.attention(item), .ready)) }
+      case .shutdown:
+        if phase != .evening { rows.append((.attention(item), .ready)) }
+      case .overdue:
+        continue
+      }
+    }
+
+    rows += appState.slippingTasks(now: now).map { (.slipping($0), .slipping) }
+    rows += appState.catchUps(now: now).map { (.catchUp($0), .slipping) }
+    let proposals = appState.focusProposals(now: now)
+    if !proposals.isEmpty { rows.append((.proposals(proposals), .offer)) }
+    rows += appState.pendingSuggestions.map { (.suggestion($0), .offer) }
+
+    if phase == .evening {
+      rows.append((.link(id: "plan", title: "Today's plan", value: nil) { showFullPlan = true }, .pace))
+    }
+    if phase == .day {
+      let goals = appState.goalReports(now: now)
+        .filter { $0.kind != .area && $0.goal.status == .active && !attentionGoalIDs.contains($0.id) }
+        .sorted { $0.fraction > $1.fraction }
+        .prefix(max(0, 3 - attentionGoalIDs.count))
+      rows += goals.map { (.goal($0), .pace) }
+    }
+    return PhoneTodayExtras.sorted(rows) { $0.1 }.map(\.0)
+  }
+
+  @ViewBuilder
+  private func extrasGroup(_ phase: PhoneTodayPhase, now: Date) -> some View {
+    let all = extraRows(phase, now: now)
+    if !all.isEmpty {
+      let visible = PhoneTodayExtras.visible(all, expanded: extrasExpanded)
+      PhoneTodayGroup {
+        rows(visible.shown)
+        if visible.hidden > 0 {
+          PhoneRowDivider()
+          Button {
+            withAnimation(.easeOut(duration: 0.2)) { extrasExpanded = true }
+          } label: {
+            PhoneListRow(title: "Show \(visible.hidden) more") {
+              EmptyView()
+            } trailing: {
+              Image(systemName: "chevron.down")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(SerenityPalette.textSecondary.opacity(0.7))
+                .frame(width: 22)
+                .accessibilityHidden(true)
+            }
+          }
+          .buttonStyle(.plain)
+        }
+      }
+    }
+  }
+
+  // MARK: Rows
+
+  private func rows(_ items: [PhoneTodayRow]) -> some View {
+    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+      if index > 0 { PhoneRowDivider() }
+      row(item)
+    }
+  }
+
+  @ViewBuilder
+  private func row(_ item: PhoneTodayRow) -> some View {
+    switch item {
+    case .carried(let task):
+      carriedRow(task)
+    case .task(let task, let tomorrow):
+      taskRow(task, tomorrow: tomorrow)
+    case .routine(let summary):
+      PhoneTodayRoutineRow(summary: summary)
+    case .watchBanner:
+      PhoneWatchTickBanner()
+        .padding(.horizontal, 14)
+    case .link(_, let title, let value, let action):
+      PhoneLinkRow(title: title, value: value, action: action)
+    case .attention(let attention):
+      attentionRow(attention)
+    case .proposals(let proposals):
+      PhoneChoiceRow(
+        title: proposals.count == 1 ? "A focus block fits today" : "\(proposals.count) focus blocks fit today",
+        detail: proposals.map { "\($0.title), \(DayPlanText.range($0.start, $0.end))" }.joined(separator: " · "),
+        primary: (DayPlanText.bookAll(proposals.count), { Task { await appState.bookFocus(proposals) } }),
+        choices: [PhoneChoice(title: "Not today") { appState.dismissDayPlan() }]
+      )
+    case .move(let move):
+      PhoneChoiceRow(
+        title: "\(move.meeting) now overlaps \(move.title)",
+        detail: "Move it to \(DayPlanText.range(move.to.start, move.to.end))?",
+        primary: ("Move", { Task { await appState.applyFocusMove(move) } }),
+        choices: [PhoneChoice(title: "Keep it where it is") { appState.keepFocusBlock(move) }]
+      )
+    case .suggestion(let suggestion):
+      PhoneChoiceRow(
+        title: suggestion.title,
+        detail: "\(suggestion.source == .slack ? "Slack" : "GitHub") · \(suggestion.place.components(separatedBy: " · ").first ?? suggestion.place)",
+        primary: ("Add", { Task { await appState.acceptSuggestion(suggestion) } }),
+        choices: [PhoneChoice(title: "Dismiss", role: .destructive) { Task { await appState.dismissSuggestion(suggestion) } }]
+      )
+    case .slipping(let slipping):
+      PhoneChoiceRow(
+        title: slipping.task.title,
+        detail: "Moved \(slipping.moves) times since \(slipping.since.formatted(.dateTime.day().month(.abbreviated)))",
+        detailTint: SerenityPalette.attention,
+        choices: [
+          PhoneChoice(title: "Split it") {
+            appState.splitSlippingTask(slipping)
+            splittingTask = TaskEditorDraft(task: slipping.task)
+          },
+          PhoneChoice(title: "Book 45 min") { Task { await appState.bookSlippingFocus(slipping) } },
+          PhoneChoice(title: "Drop it", role: .destructive) { Task { await appState.dropSlippingTask(slipping) } },
+        ]
+      )
+    case .catchUp(let catchUp):
+      PhoneChoiceRow(
+        title: catchUp.title,
+        detail: catchUp.reason,
+        detailTint: SerenityPalette.attention,
+        choices: [
+          PhoneChoice(title: "Book 30 min tonight") { Task { await appState.bookCatchUp(catchUp) } },
+          PhoneChoice(title: "Not now") { appState.skipCatchUp(catchUp) },
+        ]
+      )
+    case .goal(let report):
+      PhoneTodayGoalRow(report: report)
+    }
+  }
+
+  private func carriedRow(_ task: TaskEntity) -> some View {
+    let tomorrow = Snooze.tomorrow()
+    let nextWeek = PhoneTaskList.nextWeek()
+    return PhoneListRow(title: task.title, detail: appState.phoneTaskMeta(task)) {
+      EmptyView()
+    } trailing: {
+      PhonePlainButton(title: "Today", tint: SerenityPalette.accent) {
+        PhoneHaptics.tick()
+        Task { await appState.scheduleTask(id: task.id, on: Date()) }
+      }
+      Menu {
+        Button("Until tomorrow") { Task { await appState.snoozeTask(id: task.id, until: tomorrow) } }
+        Button("Until next week") { Task { await appState.snoozeTask(id: task.id, until: nextWeek) } }
+      } label: {
+        Text("Later")
+          .font(.system(size: 14, weight: .semibold))
+          .foregroundStyle(SerenityPalette.accent)
+          .padding(.horizontal, 10)
+          .frame(minHeight: 44)
+          .contentShape(Rectangle())
+      }
+      .accessibilityLabel("Snooze \(task.title)")
+    }
+  }
+
+  private func taskRow(_ task: TaskEntity, tomorrow: Bool) -> some View {
+    HStack(spacing: 2) {
+      PhoneTick(isOn: task.completed, label: task.completed ? "Mark incomplete: \(task.title)" : "Mark complete: \(task.title)") {
+        Task { await appState.toggleTaskCompletion(id: task.id) }
+      }
+      .padding(.leading, 14)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(task.title)
+          .font(.system(size: 15, weight: .medium))
+          .strikethrough(task.completed, color: SerenityPalette.textSecondary)
+          .foregroundStyle(task.completed ? SerenityPalette.textSecondary : SerenityPalette.textPrimary)
+          .lineLimit(2)
+        if let meta = appState.phoneTaskMeta(task) {
+          Text(meta)
+            .font(.system(size: 13))
+            .foregroundStyle(SerenityPalette.textSecondary)
+            .lineLimit(1)
+        }
+      }
+      .padding(.vertical, 6)
+      Spacer(minLength: 4)
+      if tomorrow {
+        PhonePlainButton(title: "Tomorrow", tint: SerenityPalette.accent) {
+          let calendar = Calendar.current
+          let day = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: Date())) ?? Date()
+          Task { await appState.scheduleTask(id: task.id, on: day) }
+        }
+        .padding(.trailing, 8)
+      }
+    }
+    .frame(minHeight: 52)
+  }
+
+  private func attentionRow(_ item: AttentionItem) -> some View {
+    let tomorrow = Snooze.tomorrow()
+    let nextWeek = PhoneTaskList.nextWeek()
+    return PhoneListRow(title: item.title, detail: item.reason, detailTint: item.isUrgent ? SerenityPalette.attention : SerenityPalette.textSecondary) {
+      EmptyView()
+    } trailing: {
+      Image(systemName: "chevron.right")
+        .font(.system(size: 13, weight: .semibold))
+        .foregroundStyle(SerenityPalette.textSecondary.opacity(0.7))
+        .frame(width: 22)
+        .accessibilityHidden(true)
+    }
+    .background(SerenityPalette.panelBackground)
+    .onTapGesture {
+      guard openRowID == nil else {
+        openRowID = nil
+        return
+      }
+      open(item.destination)
+    }
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(.isButton)
+    .accessibilityAction { open(item.destination) }
+    .accessibilityAction(named: "Snooze until tomorrow") { appState.snoozeAttention(id: item.id, until: tomorrow) }
+    .accessibilityAction(named: "Snooze until next week") { appState.snoozeAttention(id: item.id, until: nextWeek) }
+    .serenitySwipeActions(rowID: item.id, openRowID: $openRowID, actions: [
+      SerenitySwipeAction(id: "tomorrow", title: "Tomorrow", systemImage: "moon.zzz", tint: SerenityPalette.accent) {
+        appState.snoozeAttention(id: item.id, until: tomorrow)
+      },
+      SerenitySwipeAction(id: "next-week", title: "Next week", systemImage: "calendar", tint: Color.gray) {
+        appState.snoozeAttention(id: item.id, until: nextWeek)
+      },
+    ])
+    .contextMenu {
+      Button(item.actionTitle) { open(item.destination) }
+      Button("Snooze until tomorrow") { appState.snoozeAttention(id: item.id, until: tomorrow) }
+      Button("Snooze until next week") { appState.snoozeAttention(id: item.id, until: nextWeek) }
+    }
+  }
+
+  private func open(_ destination: AttentionItem.Destination) {
+    switch destination {
+    case .inbox: appState.isInboxTriagePresented = true
+    case .shutdown: appState.isShutdownPresented = true
+    case .weeklyReview: appState.setSection(.review)
+    case .overdue: appState.openActionHub(filter: .overdue)
+    case .slackProposals: showSlackProposals = true
+    case .goal(let id):
+      appState.focusedGoalID = id
+      appState.setSection(.goals)
+    case .routine(let id):
+      appState.focusedRoutineID = id
+      appState.setSection(.routines)
+    case .standup: appState.setSection(.standup)
+    }
+  }
+
+  // MARK: Header and footer
 
   private func header(_ now: Date) -> some View {
     HStack(alignment: .bottom, spacing: 12) {
@@ -213,21 +969,6 @@ struct PhoneTodayView: View {
     .accessibilityLabel(label)
   }
 
-  private func briefing(_ now: Date) -> String {
-    let blocks = appState.focusBlocks(on: now)
-    let plan = TodayBriefing.planItems(tasks: appState.unsnoozedTasks, focusBlocks: blocks, day: now)
-    let behind = appState.goalReports(now: now).first { report in
-      if case .behind = report.pace, report.goal.status == .active { return true }
-      return false
-    }
-    return TodayBriefing.sentence(
-      meetings: plan.timed.filter { $0.kind == .calendar }.count,
-      focusMinutes: blocks.filter { $0.status != .done }.reduce(0) { $0 + $1.plannedMinutes },
-      behindGoal: behind,
-      inboxCount: appState.inboxTasks.count
-    )
-  }
-
   @ViewBuilder
   private var footer: some View {
     switch appState.iCloudSyncState {
@@ -251,40 +992,220 @@ struct PhoneTodayView: View {
   }
 }
 
-// MARK: - Focus
+struct PhoneChoice {
+  let title: String
+  var role: ButtonRole?
+  let action: () -> Void
+}
 
-private struct PhoneFocusCard: View {
-  @EnvironmentObject private var appState: AppState
-  let onOpen: () -> Void
-  @State private var showStart = false
-  @State private var showPlan = false
+/// A plain row whose choices open from a tap; the likeliest one can sit on the row as a tinted button.
+struct PhoneChoiceRow: View {
+  let title: String
+  var detail: String?
+  var detailTint = SerenityPalette.textSecondary
+  var primary: (String, () -> Void)?
+  let choices: [PhoneChoice]
+  @State private var asking = false
 
   var body: some View {
-    Group {
-      if let block = appState.activeFocusBlock {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-          running(block, now: context.date)
-        }
-      } else if let planned = appState.plannedFocusBlockNearby() {
-        next(planned)
+    PhoneListRow(title: title, detail: detail, detailTint: detailTint) {
+      EmptyView()
+    } trailing: {
+      if let primary {
+        PhoneTintedButton(title: primary.0, action: primary.1)
       } else {
-        idle
+        Image(systemName: "chevron.right")
+          .font(.system(size: 13, weight: .semibold))
+          .foregroundStyle(SerenityPalette.textSecondary.opacity(0.7))
+          .frame(width: 22)
+          .accessibilityHidden(true)
       }
     }
-    .sheet(isPresented: $showStart) {
-      NavigationStack {
-        ScrollView { FocusStartPopover().padding(16) }
-          .navigationTitle("Start focus")
-          .navigationBarTitleDisplayMode(.inline)
+    .onTapGesture { asking = true }
+    .accessibilityElement(children: .contain)
+    .accessibilityAction(named: "More choices") { asking = true }
+    .confirmationDialog(title, isPresented: $asking, titleVisibility: .visible) {
+      if let primary {
+        Button(primary.0, action: primary.1)
       }
-      .environmentObject(appState)
-      .presentationDetents([.medium, .large])
-      .presentationDragIndicator(.visible)
+      ForEach(Array(choices.enumerated()), id: \.offset) { _, choice in
+        Button(choice.title, role: choice.role, action: choice.action)
+      }
+    } message: {
+      if let detail { Text(detail) }
     }
-    .sheet(isPresented: $showPlan) {
-      FocusPlanSheet(goals: appState.goals.filter { $0.status == .active }) { title, start, minutes, goalID in
-        Task { await appState.planFocusBlock(title: title, start: start, minutes: minutes, goalId: goalID) }
+  }
+}
+
+/// A routine on Today: a green repeat mark, never a checkbox, and a small green Start or Log.
+struct PhoneTodayRoutineRow: View {
+  @EnvironmentObject private var appState: AppState
+  let summary: RoutineSummary
+  @State private var workoutRequest: PhoneWorkoutRequest?
+
+  var body: some View {
+    let tint = SerenityPalette.routineAccent
+    PhoneListRow(title: summary.routine.title, detail: meta) {
+      Image(systemName: "repeat")
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundStyle(tint)
+        .frame(width: 20)
+        .accessibilityHidden(true)
+    } trailing: {
+      action(tint: tint)
+    }
+    .phoneWorkoutLauncher($workoutRequest)
+  }
+
+  @ViewBuilder
+  private func action(tint: Color) -> some View {
+    let title = summary.routine.title
+    if summary.routine.isWorkout, let start = startTitle {
+      PhoneTintedButton(title: start, tint: tint) {
+        workoutRequest = appState.phoneWorkoutRequest(routineId: summary.routine.id)
       }
+      .accessibilityLabel("\(start) \(title)")
+    } else if summary.today == .done {
+      PhonePlainButton(title: "Done", tint: tint) {
+        PhoneHaptics.tick()
+        Task { await appState.toggleRoutineDone(id: summary.routine.id) }
+      }
+      .accessibilityLabel("\(title) done today. Mark not done")
+    } else if summary.today == .skipped {
+      Text("Skipped")
+        .font(.system(size: 13))
+        .foregroundStyle(SerenityPalette.textSecondary)
+        .padding(.trailing, 10)
+    } else {
+      PhoneTintedButton(title: "Log", tint: tint) {
+        PhoneHaptics.tick()
+        Task { await appState.toggleRoutineDone(id: summary.routine.id) }
+      }
+      .accessibilityLabel("Log \(title) for today")
+    }
+  }
+
+  /// Start until ticked; Resume while a logged workout is open.
+  private var startTitle: String? {
+    let today = appState.todayWorkout(routineId: summary.routine.id)
+    if let today, today.hasSets, !today.isFinished { return "Resume" }
+    return summary.today == .done ? nil : "Start"
+  }
+
+  private var meta: String {
+    if summary.routine.isWorkout, let line = appState.workoutRowSummary(routineId: summary.routine.id) { return line }
+    if let progress = summary.weekProgress { return "\(progress.done) of \(progress.target) this week" }
+    return summary.streak > 0 ? "\(summary.streakLabel) streak" : summary.phoneMeta
+  }
+}
+
+/// A goal with its pace, and the one-tap log for goals logged by hand.
+struct PhoneTodayGoalRow: View {
+  @EnvironmentObject private var appState: AppState
+  let report: GoalReport
+
+  var body: some View {
+    Button {
+      appState.focusedGoalID = report.id
+      appState.setSection(.goals)
+    } label: {
+      PhoneListRow(title: report.goal.title, detail: report.statusLabel, detailTint: report.statusTint) {
+        EmptyView()
+      } trailing: {
+        if report.isManual, !report.needsSetup {
+          PhoneTintedButton(title: "+\(report.amountPhrase(quickAmount))") {
+            Task { await appState.phoneQuickLog(report, amount: quickAmount) }
+          }
+          .accessibilityLabel("Log \(report.amountPhrase(quickAmount)) for \(report.goal.title)")
+        }
+      }
+    }
+    .buttonStyle(.plain)
+  }
+
+  private var quickAmount: Double {
+    if report.logsByOne { return 1 }
+    let presets = report.logPresets
+    return presets.count > 1 ? presets[1] : (presets.first ?? 1)
+  }
+}
+
+/// Today's top three, picked from open tasks the way the evening shutdown picks tomorrow's.
+struct PhoneTopThreePicker: View {
+  @EnvironmentObject private var appState: AppState
+  @Environment(\.dismiss) private var dismiss
+  @State private var picks: [String] = []
+
+  var body: some View {
+    let candidates = appState.tasks
+      .filter { !$0.completed }
+      .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
+    NavigationStack {
+      List {
+        ForEach(candidates.prefix(12)) { task in
+          let picked = picks.contains(task.id)
+          Button {
+            PhoneHaptics.selection()
+            if let index = picks.firstIndex(of: task.id) {
+              picks.remove(at: index)
+            } else if picks.count < 3 {
+              picks.append(task.id)
+            }
+          } label: {
+            HStack(spacing: 12) {
+              SerenityCheckbox(isOn: picked, size: 22)
+              Text(task.title)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(SerenityPalette.textPrimary)
+                .lineLimit(2)
+              Spacer(minLength: 4)
+              if let due = task.dueDate {
+                Text(SerenityDateText.due(due))
+                  .font(.system(size: 13))
+                  .foregroundStyle(SerenityPalette.textSecondary)
+              }
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .disabled(!picked && picks.count >= 3)
+          .accessibilityAddTraits(picked ? [.isSelected] : [])
+        }
+      }
+      .navigationTitle("Today's top three")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button("Cancel") { dismiss() }
+        }
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Done") {
+            let chosen = picks
+            Task {
+              await appState.setTopThree(taskIDs: chosen, for: Date())
+              dismiss()
+            }
+          }
+        }
+      }
+    }
+    .presentationDragIndicator(.visible)
+    .onAppear { picks = appState.topThreeTasks().map(\.id) }
+  }
+}
+
+// MARK: - Focus
+
+/// The session under way, as Today's lead card.
+private struct PhoneRunningFocusCard: View {
+  @EnvironmentObject private var appState: AppState
+  let block: FocusBlockEntity
+  let onOpen: () -> Void
+
+  var body: some View {
+    TimelineView(.periodic(from: .now, by: 1)) { context in
+      running(block, now: context.date)
     }
   }
 
@@ -331,8 +1252,7 @@ private struct PhoneFocusCard: View {
           }
           .buttonStyle(SerenitySecondaryButtonStyle())
           Spacer(minLength: 0)
-          Button("Open", action: onOpen)
-            .buttonStyle(SerenityPrimaryButtonStyle())
+          PhoneTintedButton(title: "Open", action: onOpen)
             .accessibilityLabel("Open the focus session full screen")
         }
       }
@@ -341,65 +1261,6 @@ private struct PhoneFocusCard: View {
       RoundedRectangle(cornerRadius: 16, style: .continuous)
         .stroke(paused ? SerenityPalette.border : SerenityPalette.accent.opacity(0.6), lineWidth: 1.5)
     )
-  }
-
-  private func next(_ block: FocusBlockEntity) -> some View {
-    PhoneCard(padding: EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)) {
-      VStack(alignment: .leading, spacing: 12) {
-        HStack(alignment: .firstTextBaseline) {
-          Text("NEXT FOCUS")
-            .font(.system(size: 11, weight: .semibold))
-            .tracking(0.9)
-            .foregroundStyle(SerenityPalette.accent)
-          Spacer()
-          Text("\(block.start.formatted(date: .omitted, time: .shortened)) to \(block.end.formatted(date: .omitted, time: .shortened))")
-            .font(.system(size: 13))
-            .foregroundStyle(SerenityPalette.textSecondary)
-        }
-        VStack(alignment: .leading, spacing: 2) {
-          Text(block.title)
-            .font(.system(size: 20, weight: .semibold))
-          Text(appState.phoneFocusCaption(block))
-            .font(.system(size: 13))
-            .foregroundStyle(SerenityPalette.textSecondary)
-        }
-        HStack(spacing: 8) {
-          Button("Start now") {
-            Task {
-              await appState.startFocusBlock(id: block.id)
-              onOpen()
-            }
-          }
-          .buttonStyle(SerenityPrimaryButtonStyle())
-          .frame(maxWidth: .infinity)
-          Text(TodayBriefing.durationText(minutes: block.plannedMinutes))
-            .font(SerenityType.bodyMedium)
-            .foregroundStyle(SerenityPalette.textSecondary)
-            .padding(.horizontal, 12)
-            .accessibilityLabel("Length: \(TodayBriefing.durationText(minutes: block.plannedMinutes))")
-        }
-      }
-    }
-  }
-
-  private var idle: some View {
-    PhoneCard(padding: EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)) {
-      VStack(alignment: .leading, spacing: 12) {
-        Text("FOCUS")
-          .font(.system(size: 11, weight: .semibold))
-          .tracking(0.9)
-          .foregroundStyle(SerenityPalette.textSecondary)
-        Text("Nothing planned. Start a session now or book one for later.")
-          .font(SerenityType.body)
-          .foregroundStyle(SerenityPalette.textSecondary)
-        HStack(spacing: 8) {
-          Button("Start focus") { showStart = true }
-            .buttonStyle(SerenityPrimaryButtonStyle())
-          Button("Plan focus") { showPlan = true }
-            .buttonStyle(SerenitySecondaryButtonStyle())
-        }
-      }
-    }
   }
 }
 
@@ -650,141 +1511,6 @@ struct PhoneFocusScreen: View {
   }
 }
 
-// MARK: - Next up
-
-private struct PhoneNextUpCard: View {
-  @EnvironmentObject private var appState: AppState
-  let now: Date
-  let onFullPlan: () -> Void
-
-  var body: some View {
-    let plan = TodayBriefing.planItems(tasks: appState.unsnoozedTasks, focusBlocks: appState.focusBlocks(on: now), day: now, now: now)
-    let nextUp = PhoneNextUp.make(timed: plan.timed, untimed: plan.untimed, now: now)
-
-    PhoneCard(padding: EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16)) {
-      PhoneCardHeader(title: "Next up") {
-        HStack(spacing: 14) {
-          if !appState.showsDayPlan(now: now) {
-            PhoneLinkButton(title: "Plan my day") { appState.planMyDay(now: now) }
-          }
-          PhoneLinkButton(title: "Full plan", action: onFullPlan)
-        }
-      }
-      if nextUp.rows.first?.isNow != true {
-        nowLine
-      }
-      if nextUp.isEmpty {
-        Text("Nothing else has a time today.")
-          .font(SerenityType.body)
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .padding(.vertical, 12)
-      }
-      ForEach(nextUp.rows) { row in
-        PhoneRowDivider()
-        planRow(row)
-      }
-      if let later = nextUp.later {
-        PhoneRowDivider()
-        HStack(spacing: 10) {
-          Text("Later")
-            .font(.system(size: 13))
-            .foregroundStyle(SerenityPalette.textSecondary)
-            .frame(width: 48, alignment: .leading)
-          RoundedRectangle(cornerRadius: 3).stroke(SerenityPalette.textSecondary, lineWidth: 1.5).frame(width: 10, height: 10)
-          VStack(alignment: .leading, spacing: 1) {
-            Text(later.count == 1 ? "1 more today" : "\(later.count) more today")
-              .font(.system(size: 15, weight: .medium))
-            Text(later.titles.joined(separator: ", "))
-              .font(.system(size: 13))
-              .foregroundStyle(SerenityPalette.textSecondary)
-              .lineLimit(1)
-          }
-          Spacer(minLength: 0)
-        }
-        .frame(minHeight: 56)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onFullPlan)
-      }
-    }
-  }
-
-  private var nowLine: some View {
-    HStack(spacing: 8) {
-      Circle().fill(SerenityPalette.attention).frame(width: 8, height: 8)
-      Text("Now \(now.formatted(date: .omitted, time: .shortened))")
-        .font(.system(size: 11, weight: .semibold))
-        .foregroundStyle(SerenityPalette.attention)
-      Rectangle().fill(SerenityPalette.attention).frame(height: 1.5)
-    }
-    .padding(.bottom, 6)
-    .accessibilityElement(children: .combine)
-  }
-
-  private func planRow(_ row: PhoneNextUp.Row) -> some View {
-    let item = row.item
-    return HStack(spacing: 10) {
-      Text(row.isNow ? "Now" : item.start.formatted(.dateTime.hour().minute()))
-        .font(.system(size: 13, weight: row.isNow ? .semibold : .regular))
-        .monospacedDigit()
-        .foregroundStyle(row.isNow ? SerenityPalette.attention : SerenityPalette.textSecondary)
-        .frame(width: 48, alignment: .leading)
-      swatch(item.kind)
-      VStack(alignment: .leading, spacing: 1) {
-        Text(item.kind == .focus ? "Focus · \(item.title)" : item.title)
-          .font(.system(size: 15, weight: .medium))
-          .lineLimit(1)
-        Text(meta(item))
-          .font(.system(size: 13))
-          .foregroundStyle(SerenityPalette.textSecondary)
-      }
-      Spacer(minLength: 0)
-    }
-    .frame(minHeight: 56)
-    .accessibilityElement(children: .combine)
-  }
-
-  private func swatch(_ kind: PlanItem.Kind) -> some View {
-    RoundedRectangle(cornerRadius: 3, style: .continuous)
-      .fill(kind == .focus ? SerenityPalette.accent : (kind == .calendar ? SerenityPalette.textSecondary.opacity(0.55) : Color.clear))
-      .overlay(RoundedRectangle(cornerRadius: 3).stroke(kind == .task ? SerenityPalette.textSecondary : Color.clear, lineWidth: 1.5))
-      .frame(width: 10, height: 10)
-      .accessibilityHidden(true)
-  }
-
-  private func meta(_ item: PlanItem) -> String {
-    let length = TodayBriefing.durationText(minutes: item.end.timeIntervalSince(item.start) / 60)
-    switch item.kind {
-    case .calendar: return "\(length) · Calendar"
-    case .focus: return length
-    case .task: return "Task"
-    }
-  }
-}
-
-// MARK: - Top three
-
-private struct PhoneTopThreeCard: View {
-  @EnvironmentObject private var appState: AppState
-  @State private var openRowID: String?
-
-  var body: some View {
-    let tasks = appState.topThreeTasks()
-    if !tasks.isEmpty {
-      PhoneCard {
-        PhoneCardHeader(title: "Top three") {
-          Text("\(tasks.filter(\.completed).count) of \(tasks.count) done")
-            .font(.system(size: 13))
-            .foregroundStyle(SerenityPalette.textSecondary)
-        }
-        ForEach(tasks) { task in
-          PhoneRowDivider()
-          PhoneTaskRow(task: task, openRowID: $openRowID)
-        }
-      }
-    }
-  }
-}
-
 /// A task with a tick, its project, and swipe to tomorrow, next week or delete.
 struct PhoneTaskRow: View {
   @EnvironmentObject private var appState: AppState
@@ -861,100 +1587,6 @@ extension AppState {
 
 // MARK: - Routines
 
-private struct PhoneRoutinesCard: View {
-  @EnvironmentObject private var appState: AppState
-  @ObservedObject private var healthLink = PhoneHealthLink.shared
-  let now: Date
-
-  var body: some View {
-    let summaries = appState.routineSummaries(now: now).filter(\.isScheduledToday)
-    let done = summaries.filter { $0.today == .done }.count
-
-    PhoneCard(padding: EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16)) {
-      PhoneCardHeader(title: "Routines") {
-        PhoneLinkButton(title: summaries.isEmpty ? "All routines" : "\(done) of \(summaries.count) · All routines") {
-          appState.setSection(.routines)
-        }
-      }
-      if healthLink.notice != nil {
-        PhoneRowDivider()
-        PhoneWatchTickBanner()
-      }
-      if summaries.isEmpty {
-        Text("No routines today.")
-          .font(SerenityType.body)
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .padding(.bottom, 12)
-      }
-      ForEach(summaries) { summary in
-        PhoneRowDivider()
-        PhoneRoutineRow(summary: summary)
-      }
-    }
-    .phoneHealthRefresh(appState)
-  }
-}
-
-struct PhoneRoutineRow: View {
-  @EnvironmentObject private var appState: AppState
-  let summary: RoutineSummary
-  @State private var workoutRequest: PhoneWorkoutRequest?
-
-  var body: some View {
-    let done = summary.today == .done
-    let workout = summary.routine.isWorkout
-    HStack(spacing: 6) {
-      PhoneTick(isOn: done, round: true, label: done ? "Mark \(summary.routine.title) not done today" : "Mark \(summary.routine.title) done today") {
-        Task { await appState.toggleRoutineDone(id: summary.routine.id) }
-      }
-      VStack(alignment: .leading, spacing: 1) {
-        Text(summary.routine.title)
-          .font(.system(size: 15, weight: .medium))
-          .lineLimit(1)
-        Text(workout ? workoutMeta : summary.phoneMeta)
-          .font(.system(size: 13))
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .lineLimit(1)
-      }
-      .padding(.vertical, 8)
-      Spacer(minLength: 4)
-      if workout, let title = startTitle {
-        Button(title) { workoutRequest = appState.phoneWorkoutRequest(routineId: summary.routine.id) }
-          .font(.system(size: 13.5, weight: .semibold))
-          .foregroundStyle(SerenityPalette.primaryActionForeground)
-          .padding(.horizontal, 13)
-          .frame(minHeight: 34)
-          .background(SerenityPalette.primaryActionBackground, in: Capsule())
-          .frame(minHeight: 44)
-          .buttonStyle(.plain)
-          .accessibilityLabel("\(title) \(summary.routine.title)")
-      } else {
-        if !workout { PhoneRoutineDots(marks: summary.lastSevenDays) }
-        Text(workout ? (summary.weekProgress.map { "\($0.done) of \($0.target)" } ?? summary.streakLabel) : summary.streakLabel)
-          .font(.system(size: 13, weight: .medium))
-          .monospacedDigit()
-          .foregroundStyle(summary.streak == 0 && summary.wasReset ? SerenityPalette.attention : SerenityPalette.textPrimary)
-          .frame(minWidth: 54, alignment: .trailing)
-      }
-    }
-    .frame(minHeight: 56)
-    .phoneWorkoutLauncher($workoutRequest)
-  }
-
-  /// Start until ticked; Resume while a logged workout is open.
-  private var startTitle: String? {
-    let today = appState.todayWorkout(routineId: summary.routine.id)
-    if let today, today.hasSets, !today.isFinished { return "Resume" }
-    return summary.today == .done ? nil : "Start"
-  }
-
-  private var workoutMeta: String {
-    if let line = appState.workoutRowSummary(routineId: summary.routine.id) { return line }
-    if let progress = summary.weekProgress { return "\(progress.done) of \(progress.target) this week" }
-    return summary.phoneMeta
-  }
-}
-
 struct PhoneRoutineDots: View {
   let marks: [RoutineDayMark]
 
@@ -997,95 +1629,6 @@ extension RoutineSummary {
 
 // MARK: - Goals
 
-private struct PhoneGoalsCard: View {
-  @EnvironmentObject private var appState: AppState
-
-  var body: some View {
-    let reports = appState.goalReports()
-      .filter { $0.kind != .area && $0.goal.status == .active }
-      .sorted { lhs, rhs in
-        if lhs.needsAttention != rhs.needsAttention { return lhs.needsAttention }
-        return lhs.fraction > rhs.fraction
-      }
-      .prefix(3)
-
-    PhoneCard(padding: EdgeInsets(top: 4, leading: 16, bottom: 16, trailing: 16)) {
-      PhoneCardHeader(title: "Goals on pace") {
-        PhoneLinkButton(title: "All goals") { appState.setSection(.goals) }
-      }
-      if reports.isEmpty {
-        Text("Set a goal and its pace shows up here.")
-          .font(SerenityType.body)
-          .foregroundStyle(SerenityPalette.textSecondary)
-      }
-      VStack(alignment: .leading, spacing: 16) {
-        ForEach(Array(reports)) { report in
-          PhoneGoalPaceRow(report: report)
-        }
-      }
-    }
-  }
-}
-
-struct PhoneGoalPaceRow: View {
-  @EnvironmentObject private var appState: AppState
-  let report: GoalReport
-  var onLog: ((GoalReport) -> Void)?
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HStack(alignment: .firstTextBaseline, spacing: 8) {
-        Text(report.goal.title)
-          .font(.system(size: 15, weight: .medium))
-          .lineLimit(1)
-        Spacer(minLength: 6)
-        Text(report.statusLabel)
-          .font(.system(size: 13, weight: .medium))
-          .foregroundStyle(report.statusTint)
-      }
-      GoalPaceBar(fraction: report.fraction, expected: report.isPaused ? nil : report.expectedFraction, tint: report.statusTint)
-      HStack(alignment: .center, spacing: 8) {
-        Text(report.paceLine())
-          .font(.system(size: 13))
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .lineLimit(2)
-        Spacer(minLength: 6)
-        if report.isManual, !report.needsSetup {
-          quickLog
-        }
-      }
-    }
-    .contentShape(Rectangle())
-    .onTapGesture {
-      appState.focusedGoalID = report.id
-      appState.setSection(.goals)
-    }
-  }
-
-  private var quickAmount: Double {
-    if report.logsByOne { return 1 }
-    let presets = report.logPresets
-    return presets.count > 1 ? presets[1] : (presets.first ?? 1)
-  }
-
-  private var quickLog: some View {
-    Button("+\(report.amountPhrase(quickAmount))") {
-      if let onLog {
-        onLog(report)
-      } else {
-        Task { await appState.phoneQuickLog(report, amount: quickAmount) }
-      }
-    }
-    .font(.system(size: 14, weight: .medium))
-    .padding(.horizontal, 14)
-    .frame(minHeight: 44)
-    .background(SerenityPalette.panelBackgroundRaised, in: Capsule())
-    .overlay(Capsule().stroke(SerenityPalette.border, lineWidth: 1))
-    .buttonStyle(.plain)
-    .accessibilityLabel("Log \(report.amountPhrase(quickAmount)) for \(report.goal.title)")
-  }
-}
-
 extension AppState {
   /// Logs a check-in and offers Undo, which removes that one check-in.
   func phoneQuickLog(_ report: GoalReport, amount: Double, note: String? = nil) async {
@@ -1099,35 +1642,4 @@ extension AppState {
   }
 }
 
-// MARK: - Shutdown
-
-private struct PhoneShutdownCard: View {
-  @EnvironmentObject private var appState: AppState
-
-  var body: some View {
-    PhoneCard(padding: EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)) {
-      HStack(spacing: 12) {
-        Image(systemName: "moon")
-          .font(.system(size: 18))
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 2) {
-          Text(appState.isShutdownDone ? "Day closed" : "Evening shutdown")
-            .font(.system(size: 17, weight: .semibold))
-          Text(appState.isShutdownDone
-            ? "Tomorrow's top three are set."
-            : "Close loops, pick tomorrow's top three, one journal line")
-            .font(.system(size: 13))
-            .foregroundStyle(SerenityPalette.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        Spacer(minLength: 8)
-        Button(appState.isShutdownDone ? "Again" : "Start") {
-          appState.isShutdownPresented = true
-        }
-        .buttonStyle(SerenitySecondaryButtonStyle())
-      }
-    }
-  }
-}
 #endif

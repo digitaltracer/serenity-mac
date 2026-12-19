@@ -25,22 +25,75 @@ final class PhoneTodayLayoutTests: XCTestCase {
     )
   }
 
-  func testDaytimeKeepsTheDesignedOrder() {
-    let order = PhoneTodayLayout.order(now: date(9, 24), routinesOpen: true, shutdownDue: true, calendar: calendar)
-    XCTAssertEqual(order, [.focus, .needsYou, .nextUp, .topThree, .routines, .goals, .shutdown])
+  func testMorningRunsFromTheRolloverUntilOnePMOrUntilPlanned() {
+    XCTAssertEqual(PhoneTodayLayout.phase(now: date(3), planned: false, calendar: calendar), .morning)
+    XCTAssertEqual(PhoneTodayLayout.phase(now: date(12, 59), planned: false, calendar: calendar), .morning)
+    XCTAssertEqual(PhoneTodayLayout.phase(now: date(13), planned: false, calendar: calendar), .day)
+    XCTAssertEqual(PhoneTodayLayout.phase(now: date(8, 30), planned: true, calendar: calendar), .day)
   }
 
-  func testEveningPutsOpenRoutinesAndShutdownFirst() {
-    let order = PhoneTodayLayout.order(now: date(18, 5), routinesOpen: true, shutdownDue: true, calendar: calendar)
-    XCTAssertEqual(order, [.routines, .shutdown, .focus, .needsYou, .nextUp, .topThree, .goals])
+  func testEveningRunsFromSixUntilTheRolloverWhateverThePlan() {
+    XCTAssertEqual(PhoneTodayLayout.phase(now: date(17, 59), planned: true, calendar: calendar), .day)
+    XCTAssertEqual(PhoneTodayLayout.phase(now: date(18), planned: false, calendar: calendar), .evening)
+    XCTAssertEqual(PhoneTodayLayout.phase(now: date(2, 59, day: 17), planned: false, calendar: calendar), .evening)
+    XCTAssertEqual(PhoneTodayLayout.phase(now: date(3, day: 17), planned: false, calendar: calendar), .morning)
   }
 
-  func testEveningLeavesFinishedRoutinesAndADoneShutdownInPlace() {
-    let order = PhoneTodayLayout.order(now: date(21), routinesOpen: false, shutdownDue: false, calendar: calendar)
-    XCTAssertEqual(order, PhoneTodayLayout.dayOrder)
-    let routinesOnly = PhoneTodayLayout.order(now: date(21), routinesOpen: true, shutdownDue: false, calendar: calendar)
-    XCTAssertEqual(routinesOnly.first, .routines)
-    XCTAssertEqual(routinesOnly.last, .shutdown)
+  func testStatesFollowTheUsersDay() {
+    let hours = DayHours(start: ClockTime(hour: 7, minute: 0), end: ClockTime(hour: 16, minute: 30))
+    XCTAssertEqual(PhoneTodayLayout.phase(now: date(5), planned: false, hours: hours, calendar: calendar), .morning, "before the day starts is still morning")
+    XCTAssertEqual(PhoneTodayLayout.phase(now: date(10, 59), planned: false, hours: hours, calendar: calendar), .morning)
+    XCTAssertEqual(PhoneTodayLayout.phase(now: date(11), planned: false, hours: hours, calendar: calendar), .day)
+    XCTAssertEqual(PhoneTodayLayout.phase(now: date(8), planned: true, hours: hours, calendar: calendar), .day)
+    XCTAssertEqual(PhoneTodayLayout.phase(now: date(16, 29), planned: true, hours: hours, calendar: calendar), .day)
+    XCTAssertEqual(PhoneTodayLayout.phase(now: date(16, 30), planned: false, hours: hours, calendar: calendar), .evening)
+    XCTAssertEqual(PhoneTodayLayout.phase(now: date(2, day: 17), planned: false, hours: hours, calendar: calendar), .evening)
+  }
+
+  func testFocusOfferFitsTheGapBeforeTheNextThing() {
+    XCTAssertEqual(PhoneTodayLayout.focusMinutes(now: date(14, 15), before: date(15)), 40)
+    XCTAssertEqual(PhoneTodayLayout.focusMinutes(now: date(14, 47), before: date(15)), nil, "eight free minutes is too short")
+    XCTAssertEqual(PhoneTodayLayout.focusMinutes(now: date(8), before: date(15)), 240, "capped at the longest session")
+  }
+
+  func testMorningLineCountsWhatIsDueAndTimed() {
+    XCTAssertEqual(PhoneTodayLayout.morningLine(dueToday: 5, timed: 0), "Five tasks are due today and none has a time yet.")
+    XCTAssertEqual(PhoneTodayLayout.morningLine(dueToday: 3, timed: 1), "Three tasks are due today and one has a time.")
+    XCTAssertEqual(PhoneTodayLayout.morningLine(dueToday: 1, timed: 0), "One task is due today and it has no time yet.")
+    XCTAssertEqual(PhoneTodayLayout.morningLine(dueToday: 0, timed: 0), "Nothing is due today yet.")
+    XCTAssertEqual(PhoneTodayLayout.morningLine(dueToday: 12, timed: 4), "12 tasks are due today and four have a time.")
+  }
+
+  func testEveningSnapshotCountsTheRoutineDay() {
+    var doneToday = task("a", done: true)
+    doneToday.completedAt = date(10)
+    var doneYesterday = task("b", done: true)
+    doneYesterday.completedAt = date(23, day: 14)
+    let focus = FocusBlockEntity(
+      id: "f", title: "Focus", start: date(9), end: date(10), goalId: nil, taskIds: [], status: .done,
+      startedAt: date(9), finishedAt: date(10, 50), loggedMinutes: 110, createdAt: date(9), updatedAt: date(10, 50)
+    )
+    let snapshot = PhoneDaySnapshot.make(
+      tasks: [doneToday, doneYesterday, task("c")], focusBlocks: [focus], routines: [], now: date(21, 40), calendar: calendar
+    )
+    XCTAssertEqual(snapshot.tasksDone, 1)
+    XCTAssertEqual(snapshot.focusMinutes, 110)
+    XCTAssertEqual(snapshot.routinesDue, 0)
+    XCTAssertEqual(PhoneDaySnapshot(tasksDone: 0, focusMinutes: 110, routinesDone: 0, routinesDue: 0).focusText, "1h 50m")
+    XCTAssertEqual(PhoneDaySnapshot(tasksDone: 0, focusMinutes: 25, routinesDone: 0, routinesDue: 0).focusText, "25m")
+  }
+
+  func testExtraRowsSortByUrgencyAndCapAtFour() {
+    let rows: [(String, PhoneTodayExtras.Urgency)] = [
+      ("pace", .pace), ("inbox", .waiting), ("clash", .clash), ("goal", .behind), ("slack", .waiting), ("review", .ready),
+    ]
+    let sorted = PhoneTodayExtras.sorted(rows) { $0.1 }.map(\.0)
+    XCTAssertEqual(sorted, ["clash", "goal", "inbox", "slack", "review", "pace"])
+    let collapsed = PhoneTodayExtras.visible(sorted, expanded: false)
+    XCTAssertEqual(collapsed.shown, ["clash", "goal", "inbox", "slack"])
+    XCTAssertEqual(collapsed.hidden, 2)
+    XCTAssertEqual(PhoneTodayExtras.visible(sorted, expanded: true).hidden, 0)
+    XCTAssertEqual(PhoneTodayExtras.visible(Array(sorted.prefix(4)), expanded: false).hidden, 0)
   }
 
   func testEveningRunsPastMidnightUntilTheRollover() {
