@@ -164,6 +164,25 @@ The SwiftPM target still builds only the macOS executable. The iOS app target is
 
 ## Release
 
+### iOS TestFlight
+
+Run `scripts/release-testflight.sh` on a Mac signed in to the project's Apple
+Developer team with `GoogleAuth.local.xcconfig` configured. It archives the
+current checkout, including local edits, and uploads an internal-only build
+of Serenity and its widget. Xcode manages the build number.
+
+The Internal group has automatic distribution enabled for Xcode uploads.
+After processing, check [TestFlight](https://appstoreconnect.apple.com/teams/d5e5a6b5-0c69-4b45-ac9a-f1463ec9d0da/apps/6847762806/testflight/ios)
+for export compliance questions. The PostgreSQL client bundles NIOSSL.
+If a build stays at Ready to Test with no groups assigned, add it to a
+manual internal group under Builds. The first upload used this fallback.
+
+On iPhone, accept the invitation, install Serenity and enable Automatic
+Updates in TestFlight. TestFlight uses production CloudKit, so check
+schema changes before uploading.
+
+### macOS
+
 The macOS release helper mirrors the Pipeline release flow for a single app
 target:
 
