@@ -45,6 +45,8 @@
   <true/>
   <key>NSHealthShareUsageDescription</key>
   <string>Serenity reads your strength and HIIT workouts, heart rate and active energy so a Watch workout can tick your gym routine and show its numbers.</string>
+  <key>NSHealthUpdateUsageDescription</key>
+  <string>Serenity only reads workouts to track your gym routine. It does not add or change data in Apple Health.</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>Serenity records voice captures so they can be transcribed into tasks, journal entries and check-ins.</string>
   <key>NSSpeechRecognitionUsageDescription</key>
@@ -61,6 +63,13 @@
   <true/>
   <key>UILaunchScreen</key>
   <dict/>
+  <key>UISupportedInterfaceOrientations~ipad</key>
+  <array>
+    <string>UIInterfaceOrientationPortrait</string>
+    <string>UIInterfaceOrientationPortraitUpsideDown</string>
+    <string>UIInterfaceOrientationLandscapeLeft</string>
+    <string>UIInterfaceOrientationLandscapeRight</string>
+  </array>
   <key>UIApplicationSceneManifest</key>
   <dict>
     <key>UIApplicationSupportsMultipleScenes</key>
