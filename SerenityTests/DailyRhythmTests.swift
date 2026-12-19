@@ -38,6 +38,53 @@ final class DailyRhythmTests: XCTestCase {
     XCTAssertTrue(TodayBriefing.shutdownDue(now: date(12, 1), lastShutdownDay: "2026-11-10", calendar: calendar), "after midnight still belongs to the evening")
     XCTAssertFalse(TodayBriefing.shutdownDue(now: date(11, 18), lastShutdownDay: "2026-11-11", calendar: calendar))
   }
+
+  func testShutdownIsOfferedAnHourBeforeTheUsersDayEnds() {
+    let hours = DayHours(start: ClockTime(hour: 10, minute: 0), end: ClockTime(hour: 20, minute: 30))
+    let at = { (hour: Int, minute: Int) in self.calendar.date(byAdding: .minute, value: minute, to: self.date(11, hour))! }
+    XCTAssertFalse(TodayBriefing.shutdownDue(now: at(19, 29), lastShutdownDay: nil, hours: hours, calendar: calendar))
+    XCTAssertTrue(TodayBriefing.shutdownDue(now: at(19, 30), lastShutdownDay: nil, hours: hours, calendar: calendar))
+    XCTAssertFalse(TodayBriefing.shutdownDue(now: date(11, 17), lastShutdownDay: nil, hours: hours, calendar: calendar), "5 PM no longer counts")
+  }
+}
+
+final class DayHoursTests: XCTestCase {
+  private func time(_ hour: Int, _ minute: Int = 0) -> ClockTime { ClockTime(hour: hour, minute: minute) }
+
+  func testDefaultsToNineToSixWhenNothingIsStored() {
+    XCTAssertEqual(DayHours.decode(nil), DayHours(start: time(9), end: time(18)))
+    XCTAssertEqual(DayHours.decode("not json"), .standard)
+    let custom = DayHours(start: time(7, 30), end: time(16))
+    XCTAssertEqual(DayHours.decode(custom.encoded), custom)
+  }
+
+  func testTheOtherTimeMovesToKeepFiveHours() {
+    XCTAssertEqual(DayHours.corrected(start: time(14), end: time(18), editing: .start), DayHours(start: time(14), end: time(19)))
+    XCTAssertEqual(DayHours.corrected(start: time(9), end: time(12), editing: .end), DayHours(start: time(7), end: time(12)))
+    XCTAssertEqual(DayHours.corrected(start: time(8), end: time(18), editing: .start), DayHours(start: time(8), end: time(18)), "already far enough apart")
+  }
+
+  func testBothTimesStayInsideOneDay() {
+    XCTAssertEqual(DayHours.corrected(start: time(21), end: time(23), editing: .start), DayHours(start: time(18, 59), end: time(23, 59)))
+    XCTAssertEqual(DayHours.corrected(start: time(9), end: time(2), editing: .end), DayHours(start: time(0), end: time(5)))
+    XCTAssertEqual(DayHours.decode(DayHours(start: time(20), end: time(19)).encoded), DayHours(start: time(18, 59), end: time(23, 59)), "a bad stored pair is repaired")
+  }
+
+  func testTheSummaryRestatesTheUsersTimes() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    let locale = Locale(identifier: "en_US")
+    let lines = DayHours.standard.summary(locale: locale, calendar: calendar).map(\.when)
+    XCTAssertEqual(lines.map(normalized), ["Until 1:00 PM", "1:00 to 6:00 PM", "From 6:00 PM"])
+    let early = DayHours(start: time(7), end: time(16)).summary(locale: locale, calendar: calendar)
+    XCTAssertEqual(normalized(early[0].when), "Until 11:00 AM")
+    XCTAssertEqual(normalized(early[1].when), "11:00 AM to 4:00 PM")
+    XCTAssertTrue(normalized(early[1].what).contains("between 7:00 AM and 4:00 PM"))
+  }
+
+  private func normalized(_ text: String) -> String {
+    text.replacingOccurrences(of: "\u{202F}", with: " ")
+  }
 }
 
 final class SnoozeTests: XCTestCase {

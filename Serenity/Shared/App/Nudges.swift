@@ -21,6 +21,97 @@ struct ClockTime: Codable, Equatable, Hashable {
   }
 }
 
+extension ClockTime {
+  init(minutesFromMidnight minutes: Int) {
+    self.init(hour: minutes / 60, minute: minutes % 60)
+  }
+
+  /// "9:00 AM", or "09:00" where the locale uses a 24-hour clock.
+  func text(locale: Locale = .current, calendar: Calendar = .current) -> String {
+    let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).hour().minute()
+    return (on(calendar.startOfDay(for: Date()), calendar: calendar) ?? Date()).formatted(style)
+  }
+}
+
+/// When the user's day starts and ends: Today's states, where focus blocks may go, and when shutdown is offered.
+/// Synced like the nudge preferences, as one JSON string.
+struct DayHours: Codable, Equatable {
+  enum Edge {
+    case start
+    case end
+  }
+
+  static let defaultsKey = "serenity.day.hours"
+  static let standard = DayHours(start: ClockTime(hour: 9, minute: 0), end: ClockTime(hour: 18, minute: 0))
+  /// The end is at least this long after the start, so morning, day and evening all have room.
+  static let minimumLengthMinutes = 5 * 60
+  static let morningMinutes = 4 * 60
+  static let lastMinute = 23 * 60 + 59
+
+  var start: ClockTime
+  var end: ClockTime
+
+  /// Today stops helping you start four hours in.
+  var morningEnd: ClockTime { ClockTime(minutesFromMidnight: start.minutesFromMidnight + Self.morningMinutes) }
+  /// Closing the day is offered an hour before it ends.
+  var shutdownFrom: ClockTime { ClockTime(minutesFromMidnight: end.minutesFromMidnight - 60) }
+
+  /// The time not being edited moves to keep five hours between the two, both before midnight.
+  static func corrected(start: ClockTime, end: ClockTime, editing: Edge) -> DayHours {
+    var startMinutes = min(max(start.minutesFromMidnight, 0), lastMinute)
+    var endMinutes = min(max(end.minutesFromMidnight, 0), lastMinute)
+    guard endMinutes - startMinutes < minimumLengthMinutes else {
+      return DayHours(start: ClockTime(minutesFromMidnight: startMinutes), end: ClockTime(minutesFromMidnight: endMinutes))
+    }
+    switch editing {
+    case .start:
+      startMinutes = min(startMinutes, lastMinute - minimumLengthMinutes)
+      endMinutes = startMinutes + minimumLengthMinutes
+    case .end:
+      endMinutes = max(endMinutes, minimumLengthMinutes)
+      startMinutes = endMinutes - minimumLengthMinutes
+    }
+    return DayHours(start: ClockTime(minutesFromMidnight: startMinutes), end: ClockTime(minutesFromMidnight: endMinutes))
+  }
+
+  static func decode(_ stored: String?) -> DayHours {
+    guard let data = stored?.data(using: .utf8), let hours = try? JSONDecoder().decode(DayHours.self, from: data) else {
+      return .standard
+    }
+    return corrected(start: hours.start, end: hours.end, editing: .start)
+  }
+
+  var encoded: String {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    return (try? encoder.encode(self)).flatMap { String(data: $0, encoding: .utf8) } ?? "{}"
+  }
+
+  /// The three lines under the setting, restating the user's own times.
+  func summary(locale: Locale = .current, calendar: Calendar = .current) -> [(when: String, what: String)] {
+    let startText = start.text(locale: locale, calendar: calendar)
+    let morningText = morningEnd.text(locale: locale, calendar: calendar)
+    let endText = end.text(locale: locale, calendar: calendar)
+    return [
+      ("Until \(morningText)", "Today helps you start: plan, carry-overs, top three. It moves on sooner once you have planned."),
+      ("\(Self.trimmingSharedPeriod(morningText, endText, locale: locale)) to \(endText)", "Today shows what is next. Focus blocks are placed between \(startText) and \(endText)."),
+      ("From \(endText)", "Today helps you close the day: what got done, what moves to tomorrow."),
+    ]
+  }
+
+  /// "1:00 PM" before "6:00 PM" reads as "1:00", the way a range is written.
+  private static func trimmingSharedPeriod(_ first: String, _ second: String, locale: Locale) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = locale
+    for symbol in [formatter.amSymbol, formatter.pmSymbol].compactMap({ $0 }) where !symbol.isEmpty {
+      if first.hasSuffix(symbol) && second.hasSuffix(symbol) {
+        return String(first.dropLast(symbol.count)).trimmingCharacters(in: .whitespaces)
+      }
+    }
+    return first
+  }
+}
+
 /// Synced between devices through the iCloud key-value store as one JSON string.
 struct NudgePreferences: Codable, Equatable {
   struct Timed: Codable, Equatable {
@@ -158,6 +249,7 @@ enum NudgePlan {
     var standupRecall: StandupRecall? = nil
     /// "routine:<id>:<day>" or "task:<id>" → when to remind again.
     var laterReminders: [String: Date] = [:]
+    var dayHours: DayHours = .standard
     var calendar: Calendar = .current
     var locale: Locale = .current
   }
@@ -338,14 +430,12 @@ enum NudgePlan {
     )
   }
 
-  static let workdayStart = ClockTime(hour: 9, minute: 0)
-  static let workdayEnd = ClockTime(hour: 18, minute: 0)
   static let minimumFocusMinutes: Double = 60
 
   /// The longest free stretch of the working day, if it is long enough to focus in.
   static func focusWindow(on day: Date, after earliest: Date, _ context: Context) -> DateInterval? {
     let calendar = context.calendar
-    guard let open = workdayStart.on(day, calendar: calendar), let close = workdayEnd.on(day, calendar: calendar) else { return nil }
+    guard let open = context.dayHours.start.on(day, calendar: calendar), let close = context.dayHours.end.on(day, calendar: calendar) else { return nil }
     let start = max(open, earliest)
     guard start < close else { return nil }
     return FreeTime.windows(
@@ -461,7 +551,7 @@ enum NudgePlan {
     guard context.planDismissedDay != key, let fire = context.preferences.planDay.time.on(day, calendar: calendar) else { return nil }
     let proposals = DayPlanner.proposals(
       on: day, now: fire, tasks: context.tasks, focusBlocks: context.focusBlocks,
-      topThreeIDs: topThreeIDs(on: day, context), calendar: calendar
+      topThreeIDs: topThreeIDs(on: day, context), hours: context.dayHours, calendar: calendar
     )
     guard !proposals.isEmpty else { return nil }
     let body: String

@@ -18,13 +18,13 @@ extension AppState {
     guard showsDayPlan(now: now) else { return [] }
     return DayPlanner.proposals(
       on: now, now: now, tasks: tasks, focusBlocks: focusBlocks,
-      topThreeIDs: topThreeTasks(on: now).map(\.id)
+      topThreeIDs: topThreeTasks(on: now).map(\.id), hours: dayHours
     )
   }
 
   func focusMoves(now: Date = Date()) -> [FocusMove] {
     let kept = UserDefaults.standard.dictionary(forKey: Self.keptMovesKey) as? [String: String] ?? [:]
-    return DayPlanner.moves(on: now, now: now, tasks: tasks, focusBlocks: focusBlocks)
+    return DayPlanner.moves(on: now, now: now, tasks: tasks, focusBlocks: focusBlocks, hours: dayHours)
       .filter { kept[$0.blockId] != Self.slotKey($0.from) }
   }
 
@@ -137,7 +137,7 @@ extension AppState {
     let calendar = Calendar.current
     for offset in 0..<2 {
       guard let day = calendar.date(byAdding: .day, value: offset, to: calendar.startOfDay(for: now)),
-            let window = DayPlanner.window(on: day, now: now)
+            let window = DayPlanner.window(on: day, now: now, hours: dayHours)
       else { continue }
       let busy = DayPlanner.busy(on: day, tasks: tasks, focusBlocks: focusBlocks)
       if let slot = DayPlanner.slots(busy: busy, window: window, limit: 1).first {
@@ -145,7 +145,7 @@ extension AppState {
         return
       }
     }
-    showToast("No free 45 minutes today or tomorrow between 9 and 6")
+    showToast("No free 45 minutes today or tomorrow between \(dayHours.start.text()) and \(dayHours.end.text())")
   }
 
   func dropSlippingTask(_ item: SlippingTask) async {

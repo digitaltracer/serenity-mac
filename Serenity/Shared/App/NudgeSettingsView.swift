@@ -288,11 +288,21 @@ struct NudgeSettingsView: View {
   }
 
   private func timePicker(_ label: String, _ time: Binding<ClockTime>) -> some View {
+    ClockTimePicker(label: label, time: time)
+  }
+}
+
+/// Settings' time of day picker, shared by Nudges and Your day.
+struct ClockTimePicker: View {
+  let label: String
+  @Binding var time: ClockTime
+
+  var body: some View {
     DatePicker(
       label,
       selection: Binding(
-        get: { time.wrappedValue.on(Date()) ?? Date() },
-        set: { time.wrappedValue = ClockTime($0) }
+        get: { time.on(Date()) ?? Date() },
+        set: { time = ClockTime($0) }
       ),
       displayedComponents: .hourAndMinute
     )

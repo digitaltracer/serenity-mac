@@ -197,6 +197,7 @@ final class AppState: ObservableObject {
   @Published var notificationsEnabled = false
   @Published var notificationLeadMinutes = 0
   @Published var nudgePreferences = NudgePreferences.decode(UserDefaults.standard.string(forKey: NudgePreferences.defaultsKey))
+  @Published var dayHours = DayHours.decode(UserDefaults.standard.string(forKey: DayHours.defaultsKey))
   @Published var showNudgesOnThisDevice = UserDefaults.standard.object(forKey: NudgePreferences.showOnThisDeviceKey) as? Bool ?? true
   @Published var notificationsDenied = false
   /// Set by the journal nudge; the journal opens an empty composer and clears it.
@@ -384,6 +385,9 @@ final class AppState: ObservableObject {
     }
     if keys.contains(NudgePreferences.defaultsKey) {
       reloadNudgePreferences()
+    }
+    if keys.contains(DayHours.defaultsKey) {
+      reloadDayHours()
     }
     if keys.contains(SuggestionStore.listKey) || keys.contains(SuggestionStore.phoneDecisionsKey) {
       suggestionStoreChanged()

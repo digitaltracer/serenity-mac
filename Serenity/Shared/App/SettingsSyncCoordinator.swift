@@ -25,6 +25,7 @@ final class SettingsSyncCoordinator: @unchecked Sendable {
     "serenity.daily.lastShutdownDay",
     "serenity.today.snoozedAttention",
     NudgePreferences.defaultsKey,
+    DayHours.defaultsKey,
     "serenity.plan.dismissedDay",
     "serenity.suggestions.list",
     "serenity.suggestions.phoneDecisions",

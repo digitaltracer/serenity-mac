@@ -274,4 +274,15 @@ final class DayPlanTests: XCTestCase {
     XCTAssertEqual(categories[NudgePlan.Category.followUp], ["Say it", "Nothing"])
     XCTAssertEqual(categories[NudgePlan.Category.standup], ["Open", "Later"])
   }
+
+  func testThePlanningWindowFollowsTheUsersDay() {
+    let hours = DayHours(start: ClockTime(hour: 7, minute: 30), end: ClockTime(hour: 15, minute: 0))
+    let window = DayPlanner.window(on: date(7), now: date(7, 6), hours: hours, calendar: calendar)
+    XCTAssertEqual(window, DateInterval(start: date(7, 7, 30), end: date(7, 15)))
+    XCTAssertNil(DayPlanner.window(on: date(7), now: date(7, 15), hours: hours, calendar: calendar), "nothing after the day ends")
+    XCTAssertEqual(DayPlanner.window(on: date(7), now: date(7, 6), calendar: calendar)?.end, date(7, 18), "9 to 6 by default")
+    let proposals = DayPlanner.proposals(on: date(7), now: date(7, 6), tasks: boardDay, focusBlocks: [], topThreeIDs: [], hours: hours, calendar: calendar)
+    XCTAssertFalse(proposals.isEmpty)
+    XCTAssertTrue(proposals.allSatisfy { $0.start >= date(7, 7, 30) && $0.end <= date(7, 15) })
+  }
 }

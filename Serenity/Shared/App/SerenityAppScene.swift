@@ -10095,7 +10095,10 @@ private struct SettingsSectionView: View {
   private var selectedPanel: some View {
     switch selectedTab {
     case .appearance:
-      appearancePanel
+      VStack(alignment: .leading, spacing: 18) {
+        yourDayPanel
+        appearancePanel
+      }
     case .nudges:
       NudgeSettingsView()
     case .aiProvider:
@@ -10158,6 +10161,69 @@ private struct SettingsSectionView: View {
         tint: mode == "disable" ? .orange : .green
       )
     }
+  }
+
+  private var yourDayPanel: some View {
+    settingsPanel(
+      title: "Your day",
+      subtitle: "Today adapts to these times. They follow you to your other devices.",
+      systemImage: "sun.horizon",
+      tint: SerenityPalette.accent
+    ) {
+      VStack(alignment: .leading, spacing: 16) {
+        VStack(spacing: 0) {
+          dayTimeRow("When does your day start?", edge: .start)
+          Divider().overlay(SerenityPalette.thinBorder)
+          dayTimeRow("When does your day end?", edge: .end)
+        }
+        .background(SerenityPalette.innerCardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(SerenityPalette.thinBorder, lineWidth: 1))
+
+        VStack(alignment: .leading, spacing: 10) {
+          ForEach(Array(appState.dayHours.summary().enumerated()), id: \.offset) { _, line in
+            let when = Text(line.when)
+              .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
+              .foregroundStyle(SerenityPalette.textPrimary)
+            let what = Text(line.what)
+              .font(SerenityType.scaledSystem(size: 13))
+              .foregroundStyle(SerenityPalette.textSecondary)
+              .fixedSize(horizontal: false, vertical: true)
+            if compactLayout {
+              VStack(alignment: .leading, spacing: 2) { when; what }
+            } else {
+              HStack(alignment: .firstTextBaseline, spacing: 12) {
+                when.frame(width: 150, alignment: .leading)
+                what
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private func dayTimeRow(_ title: String, edge: DayHours.Edge) -> some View {
+    let hours = appState.dayHours
+    return HStack(spacing: 16) {
+      Text(title)
+        .font(SerenityType.body.weight(.medium))
+      Spacer(minLength: 12)
+      ClockTimePicker(
+        label: title,
+        time: Binding(
+          get: { edge == .start ? hours.start : hours.end },
+          set: { picked in
+            appState.setDayHours(DayHours.corrected(
+              start: edge == .start ? picked : appState.dayHours.start,
+              end: edge == .end ? picked : appState.dayHours.end,
+              editing: edge
+            ))
+          }
+        )
+      )
+    }
+    .padding(.horizontal, compactLayout ? 14 : 18)
+    .padding(.vertical, compactLayout ? 10 : 12)
   }
 
   private var appearancePanel: some View {
@@ -16247,7 +16313,7 @@ struct TodayNeedsYouPanel: View {
       routineSummaries: appState.routineSummaries(),
       pendingProposals: appState.slackProposals.filter { $0.status == .pending }.count,
       standupPending: standupPending,
-      shutdownDue: TodayBriefing.shutdownDue(lastShutdownDay: appState.lastShutdownDay),
+      shutdownDue: TodayBriefing.shutdownDue(lastShutdownDay: appState.lastShutdownDay, hours: appState.dayHours),
       weeklyReviewDue: appState.isWeeklyReviewDue,
       inboxTitles: appState.inboxTasks.prefix(2).map(\.title)
     ).filter { !appState.isAttentionSnoozed($0.id) }
@@ -16531,7 +16597,7 @@ struct TodayPlanPanel: View {
       if !proposals.isEmpty {
         FocusProposalsCard(proposals: proposals)
       } else if appState.dayPlanRequestedDay == RoutineDay.key(for: Calendar.current.startOfDay(for: now)) {
-        Text("No room for another focus block before 6 PM, or nothing open to focus on.")
+        Text("No room for another focus block before \(appState.dayHours.end.text()), or nothing open to focus on.")
           .font(SerenityType.body)
           .foregroundStyle(SerenityPalette.textSecondary)
       }
@@ -16605,8 +16671,11 @@ struct TodayPlanPanel: View {
       let hour = parts.hour ?? 0
       return calendar.isDate(item.end, inSameDayAs: item.start) ? hour + ((parts.minute ?? 0) > 0 ? 1 : 0) : 24
     }
-    let lower = min(startHours.min() ?? 9, 9)
-    let upper = max(endHours.max() ?? 18, 18)
+    // The user's day by default, widened to fit anything outside it.
+    let dayStart = appState.dayHours.start.hour
+    let dayEnd = appState.dayHours.end.hour + (appState.dayHours.end.minute > 0 ? 1 : 0)
+    let lower = min(startHours.min() ?? dayStart, dayStart)
+    let upper = max(endHours.max() ?? dayEnd, dayEnd)
     return max(lower, 0)...min(upper, 24)
   }
 

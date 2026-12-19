@@ -168,10 +168,10 @@ enum DayPlanner {
     return busy
   }
 
-  /// The working day from 9:00 to 18:00, starting no earlier than the next quarter hour after `now`.
-  static func window(on day: Date, now: Date, calendar: Calendar = .current) -> DateInterval? {
-    guard let open = NudgePlan.workdayStart.on(day, calendar: calendar),
-          let close = NudgePlan.workdayEnd.on(day, calendar: calendar)
+  /// The user's day, start to end, starting no earlier than the next quarter hour after `now`.
+  static func window(on day: Date, now: Date, hours: DayHours = .standard, calendar: Calendar = .current) -> DateInterval? {
+    guard let open = hours.start.on(day, calendar: calendar),
+          let close = hours.end.on(day, calendar: calendar)
     else { return nil }
     let quarter: TimeInterval = 15 * 60
     let nextQuarter = Date(timeIntervalSince1970: (now.timeIntervalSince1970 / quarter).rounded(.up) * quarter)
@@ -202,9 +202,10 @@ enum DayPlanner {
     tasks: [TaskEntity],
     focusBlocks: [FocusBlockEntity],
     topThreeIDs: [String],
+    hours: DayHours = .standard,
     calendar: Calendar = .current
   ) -> [FocusProposal] {
-    guard let window = window(on: day, now: now, calendar: calendar) else { return [] }
+    guard let window = window(on: day, now: now, hours: hours, calendar: calendar) else { return [] }
     let alreadyFocused = Set(
       focusBlocks
         .filter { calendar.isDate($0.start, inSameDayAs: day) && $0.status != .done }
@@ -232,6 +233,7 @@ enum DayPlanner {
     now: Date,
     tasks: [TaskEntity],
     focusBlocks: [FocusBlockEntity],
+    hours: DayHours = .standard,
     calendar: Calendar = .current
   ) -> [FocusMove] {
     let meetings = busy(on: day, tasks: tasks, focusBlocks: [], calendar: calendar).filter(\.isMeeting)
@@ -241,7 +243,7 @@ enum DayPlanner {
       guard block.status == .planned, block.start > now, calendar.isDate(block.start, inSameDayAs: day), block.end > block.start,
             let clash = meetings.first(where: { $0.interval.end > block.start && $0.interval.start < block.end })
       else { continue }
-      guard let window = window(on: day, now: now, calendar: calendar) else { continue }
+      guard let window = window(on: day, now: now, hours: hours, calendar: calendar) else { continue }
       let others = busy(on: day, tasks: tasks, focusBlocks: focusBlocks, excluding: block.id, calendar: calendar) + taken
       let length = min(block.end.timeIntervalSince(block.start), maximumMinutes * 60)
       let open = slots(busy: others, window: window, limit: 12)

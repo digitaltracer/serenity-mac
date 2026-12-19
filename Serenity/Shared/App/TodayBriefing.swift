@@ -315,10 +315,11 @@ enum TodayBriefing {
 // MARK: - Shutdown and weekly review
 
 extension TodayBriefing {
-  /// From 5 PM until the routine day rolls over at 3 AM, unless today's shutdown is done.
-  static func shutdownDue(now: Date = Date(), lastShutdownDay: String?, calendar: Calendar = .current) -> Bool {
+  /// From an hour before the day ends until the routine day rolls over at 3 AM, unless today's shutdown is done.
+  static func shutdownDue(now: Date = Date(), lastShutdownDay: String?, hours: DayHours = .standard, calendar: Calendar = .current) -> Bool {
     let hour = calendar.component(.hour, from: now)
-    guard hour >= 17 || hour < RoutineDay.rolloverHour else { return false }
+    let minutes = hour * 60 + calendar.component(.minute, from: now)
+    guard minutes >= hours.shutdownFrom.minutesFromMidnight || hour < RoutineDay.rolloverHour else { return false }
     return lastShutdownDay != RoutineDay.key(for: RoutineDay.current(now: now, calendar: calendar), calendar: calendar)
   }
 }

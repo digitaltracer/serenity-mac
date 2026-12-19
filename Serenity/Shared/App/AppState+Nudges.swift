@@ -29,7 +29,8 @@ extension AppState {
       lastShutdownDay: lastShutdownDay,
       planDismissedDay: dayPlanDismissedDay,
       standupRecall: standups.max { $0.generatedAt < $1.generatedAt }?.recall,
-      laterReminders: nudgeLaterReminders
+      laterReminders: nudgeLaterReminders,
+      dayHours: dayHours
     )
   }
 
@@ -74,6 +75,18 @@ extension AppState {
       await requestNudgePermissionIfNeeded()
       syncTaskNotifications()
     }
+  }
+
+  func setDayHours(_ hours: DayHours) {
+    guard hours != dayHours else { return }
+    dayHours = hours
+    SettingsSyncCoordinator.shared.setSyncable(hours.encoded, forKey: DayHours.defaultsKey)
+    syncTaskNotifications()
+  }
+
+  func reloadDayHours() {
+    dayHours = DayHours.decode(UserDefaults.standard.string(forKey: DayHours.defaultsKey))
+    syncTaskNotifications()
   }
 
   func reloadNudgePreferences() {
