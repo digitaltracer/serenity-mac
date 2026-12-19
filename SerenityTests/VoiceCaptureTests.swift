@@ -220,3 +220,79 @@ final class VoiceCaptureSavingTests: XCTestCase {
     XCTAssertEqual(state.voiceCaptureContext.goals.map(\.title), ["Run"], "only hand-logged goals take voice check-ins")
   }
 }
+
+final class VoiceTranscriptionSourceTests: XCTestCase {
+  private func key(
+    _ id: String,
+    _ provider: AICredentialProvider,
+    enabled: Bool = true,
+    priority: Int = 0,
+    baseURL: String? = nil
+  ) -> AICredentialEntity {
+    AICredentialEntity(
+      id: id,
+      provider: provider,
+      name: id,
+      apiKeyEncrypted: "keychain://\(id)",
+      modelPreference: nil,
+      enabled: enabled,
+      priority: priority,
+      metadataJSON: baseURL.map { "{\"baseURL\":\"\($0)\"}" } ?? "{}",
+      lastUsedAt: nil,
+      totalRequests: 0,
+      totalTokens: 0,
+      successCount: 0,
+      errorCount: 0,
+      lastError: nil,
+      lastErrorAt: nil,
+      createdAt: Date(timeIntervalSince1970: 0),
+      updatedAt: Date(timeIntervalSince1970: 0)
+    )
+  }
+
+  func testNothingStoredPicksAnEnabledOpenAIKeyAndNeverACustomOne() {
+    let custom = key("mine", .custom, priority: 0)
+    let openAI = key("oai", .openai, priority: 1)
+    XCTAssertEqual(VoiceTranscriptionSource.resolve(stored: nil, credentials: [custom, openAI]), .key(id: "oai"))
+    XCTAssertEqual(VoiceTranscriptionSource.resolve(stored: nil, credentials: [custom]), .appleDictation)
+    XCTAssertEqual(VoiceTranscriptionSource.resolve(stored: "", credentials: [key("off", .openai, enabled: false)]), .appleDictation)
+  }
+
+  func testAChosenCustomKeyHoldsWhileEnabled() {
+    let keys = [key("oai", .openai), key("mine", .custom)]
+    XCTAssertEqual(VoiceTranscriptionSource.resolve(stored: "key:mine", credentials: keys), .key(id: "mine"))
+    XCTAssertEqual(VoiceTranscriptionSource.resolve(stored: "apple", credentials: keys), .appleDictation)
+  }
+
+  func testADisabledOrDeletedChoiceFallsBackToTheDefault() {
+    let disabled = [key("oai", .openai), key("mine", .custom, enabled: false)]
+    XCTAssertEqual(VoiceTranscriptionSource.resolve(stored: "key:mine", credentials: disabled), .key(id: "oai"))
+    XCTAssertEqual(VoiceTranscriptionSource.resolve(stored: "key:gone", credentials: [key("mine", .custom)]), .appleDictation)
+  }
+
+  func testOnlyOpenAIAndCustomKeysCanTranscribe() {
+    let keys = [key("a", .anthropic), key("g", .gemini), key("o", .openai, priority: 2), key("c", .custom, priority: 1)]
+    XCTAssertEqual(VoiceTranscriptionSource.transcribingKeys(in: keys).map(\.id), ["c", "o"])
+    XCTAssertEqual(VoiceTranscriptionSource.resolve(stored: "key:a", credentials: keys), .key(id: "o"))
+  }
+
+  func testStoredValueRoundTrips() {
+    for source in [VoiceTranscriptionSource.appleDictation, .key(id: "abc")] {
+      XCTAssertEqual(VoiceTranscriptionSource(storedValue: source.storedValue), source)
+    }
+    XCTAssertNil(VoiceTranscriptionSource(storedValue: "key:"))
+  }
+
+  func testCustomKeysPostToTheirOwnDomain() throws {
+    let custom = AIProviderEndpoint(provider: .custom, baseURL: "example.com/llm/")
+    XCTAssertEqual(try VoiceTranscriptionClient.url(for: custom).absoluteString, "https://example.com/llm/v1/audio/transcriptions")
+    XCTAssertEqual(try VoiceTranscriptionClient.url(for: AIProviderEndpoint(provider: .openai)), VoiceTranscriptionClient.endpoint)
+  }
+
+  func testTheTestClipIsAShortValidWAV() {
+    let wav = VoiceTranscriptionClient.silentWAV()
+    XCTAssertEqual(String(decoding: wav.prefix(4), as: UTF8.self), "RIFF")
+    XCTAssertEqual(String(decoding: wav[8..<12], as: UTF8.self), "WAVE")
+    XCTAssertEqual(wav.count, 44 + 16_000)
+  }
+}

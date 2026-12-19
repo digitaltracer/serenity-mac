@@ -561,44 +561,73 @@ actor AIWorkflowService {
 
   // MARK: - Voice capture
 
-  /// OpenAI transcribes when an enabled OpenAI key exists, whatever the active provider is. With no key,
-  /// or when that request fails, Apple's Speech framework transcribes on the device instead.
+  /// The key chosen in Settings transcribes (an OpenAI key or a Custom domain one, at its own domain).
+  /// With no key, or when that request fails, Apple's Speech framework transcribes on the device instead.
   func transcribeVoiceCapture(fileURL: URL) async throws -> VoiceTranscript {
     defer { try? FileManager.default.removeItem(at: fileURL) }
     let repositories = try await requireRepositories()
-    let openAI = try repositories.credentials.fetchAll(enabledOnly: true)
-      .filter { $0.provider == .openai }
-      .sorted { $0.priority < $1.priority }
+    let stored = VoiceTranscriptionSettings.storedSource
+    let credentials = try repositories.credentials.fetchAll(enabledOnly: true)
+    let source = VoiceTranscriptionSource.resolve(stored: stored, credentials: credentials)
 
-    var fallbackReason = "No OpenAI key"
-    for credential in openAI {
-      guard let key = try secretStore.secret(for: keychainKeyForCredential(credential.id)), !key.isEmpty else { continue }
-      let model = VoiceTranscriptionSettings.model
-      let recordedSeconds = try? await AVURLAsset(url: fileURL).load(.duration).seconds
-      do {
-        let result = try await VoiceTranscriptionClient.transcribe(
-          fileURL: fileURL,
-          apiKey: key,
-          model: model,
-          vocabulary: VoiceTranscriptionSettings.vocabulary
-        )
-        try? recordTranscriptionUsage(
-          repositories: repositories,
-          credential: credential,
-          model: model,
-          result: result,
-          recordedSeconds: recordedSeconds
-        )
-        return VoiceTranscript(text: result.text, engine: .openAI(model))
-      } catch {
-        guard VoiceTranscriptionFallback.shouldFallBack(after: error) else { throw error }
-        fallbackReason = "OpenAI failed: \(error.localizedDescription)"
-        break
+    var fallbackReason: String? = source == .appleDictation && VoiceTranscriptionSource(storedValue: stored) != .appleDictation
+      ? "No OpenAI key"
+      : nil
+    if case .key(let id) = source, let credential = credentials.first(where: { $0.id == id }) {
+      if let key = try secretStore.secret(for: keychainKeyForCredential(credential.id)), !key.isEmpty {
+        let model = VoiceTranscriptionSettings.model
+        let recordedSeconds = try? await AVURLAsset(url: fileURL).load(.duration).seconds
+        do {
+          let result = try await VoiceTranscriptionClient.transcribe(
+            fileURL: fileURL,
+            apiKey: key,
+            model: model,
+            vocabulary: VoiceTranscriptionSettings.vocabulary,
+            url: VoiceTranscriptionClient.url(for: endpoint(for: credential))
+          )
+          try? recordTranscriptionUsage(
+            repositories: repositories,
+            credential: credential,
+            model: model,
+            result: result,
+            recordedSeconds: recordedSeconds
+          )
+          return VoiceTranscript(text: result.text, engine: .openAI(model))
+        } catch {
+          guard VoiceTranscriptionFallback.shouldFallBack(after: error) else { throw error }
+          fallbackReason = "\(credential.name) failed: \(error.localizedDescription)"
+        }
+      } else {
+        fallbackReason = "No saved key for \(credential.name)"
       }
     }
 
     let dictated = try await AppleSpeechTranscriber.transcribe(fileURL: fileURL, vocabulary: VoiceTranscriptionSettings.vocabulary)
     return VoiceTranscript(text: dictated.text, engine: .apple(onDevice: dictated.onDevice), fallbackReason: fallbackReason)
+  }
+
+  /// One tiny real request (half a second of silence) to see whether a key's service transcribes.
+  func testVoiceTranscription(credentialID: String, model: VoiceTranscriptionModel) async throws {
+    let repositories = try await requireRepositories()
+    guard let credential = try repositories.credentials.fetchByID(credentialID) else {
+      throw AIWorkflowError.credentialNotFound(credentialID)
+    }
+    guard let key = try secretStore.secret(for: keychainKeyForCredential(credential.id)), !key.isEmpty else {
+      throw AIWorkflowError.missingCredentialSecret(credential.id)
+    }
+    do {
+      _ = try await VoiceTranscriptionClient.transcribe(
+        audio: VoiceTranscriptionClient.silentWAV(),
+        fileName: "serenity-test.wav",
+        contentType: "audio/wav",
+        apiKey: key,
+        model: model,
+        vocabulary: "",
+        url: VoiceTranscriptionClient.url(for: endpoint(for: credential))
+      )
+    } catch VoiceTranscriptionError.nothingHeard {
+      // Silence in, nothing out: the service answered.
+    }
   }
 
   private func recordTranscriptionUsage(
@@ -614,7 +643,7 @@ actor AIWorkflowService {
       AIUsageEntity(
         id: UUID().uuidString,
         timestamp: Date(),
-        provider: .openai,
+        provider: AIUsageProvider(rawValue: credential.provider.rawValue) ?? .openai,
         operation: .transcription,
         model: model.rawValue,
         promptTokens: result.inputTokens,

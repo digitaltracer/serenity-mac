@@ -5956,63 +5956,6 @@ private struct EqualColumns: Layout {
   }
 }
 
-private struct VoiceModelCard: View {
-  let title: String
-  let detail: String
-  let modelID: String
-  let price: String
-  let selected: Bool
-  let action: () -> Void
-
-  var body: some View {
-    Button(action: action) {
-      VStack(alignment: .leading, spacing: 6) {
-        HStack {
-          Text(title)
-            .font(SerenityType.body.weight(.semibold))
-            .foregroundStyle(SerenityPalette.textPrimary)
-          Spacer(minLength: 8)
-          Circle()
-            .strokeBorder(selected ? SerenityPalette.accent : SerenityPalette.border, lineWidth: selected ? 5 : 1.5)
-            .frame(width: 16, height: 16)
-        }
-        Text(detail)
-          .font(SerenityType.scaledSystem(size: 13))
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .multilineTextAlignment(.leading)
-          .lineLimit(2, reservesSpace: true)
-        HStack {
-          Text(modelID)
-            .font(.system(size: SerenityType.scaledSize(12), design: .monospaced))
-            .foregroundStyle(SerenityPalette.textSecondary)
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-          Spacer(minLength: 8)
-          Text(price)
-            .font(SerenityType.scaledSystem(size: 12))
-            .foregroundStyle(SerenityPalette.textPrimary)
-        }
-        .padding(.top, 4)
-      }
-      .padding(14)
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-      .background(
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-          .fill(selected ? SerenityPalette.activeItemBackground.opacity(0.4) : SerenityPalette.panelBackgroundRaised)
-      )
-      .overlay(
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-          .stroke(selected ? SerenityPalette.accent.opacity(0.6) : SerenityPalette.thinBorder, lineWidth: 1)
-      )
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .hoverCursor(.pointingHand)
-    .accessibilityElement(children: .combine)
-    .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-  }
-}
-
 /// Vocabulary as removable chips; still stored as one comma-separated string.
 private struct VoiceVocabularyField: View {
   @Binding var vocabulary: String
@@ -10025,6 +9968,8 @@ private struct DatabaseBackendConfigurationPanel: View {
 private struct SettingsSectionView: View {
   @AppStorage(VoiceTranscriptionSettings.modelKey) private var voiceModel = VoiceTranscriptionModel.gpt4oTranscribe.rawValue
   @AppStorage(VoiceTranscriptionSettings.vocabularyKey) private var voiceVocabulary = ""
+  @AppStorage(VoiceTranscriptionSettings.sourceKey) private var voiceSource = ""
+  @State private var voiceTestsRunning: Set<String> = []
   @EnvironmentObject private var appState: AppState
   @Environment(\.serenityCompactLayout) private var compactLayout
   #if os(macOS)
@@ -10301,126 +10246,301 @@ private struct SettingsSectionView: View {
   #endif
 
   private func voiceTranscriptionPanel(addKey: @escaping () -> Void) -> some View {
-    let hasOpenAIKey = appState.aiCredentials.contains { $0.provider == .openai && $0.enabled }
+    let source = VoiceTranscriptionSource.resolve(stored: voiceSource, credentials: appState.aiCredentials)
+    let keys = VoiceTranscriptionSource.transcribingKeys(in: appState.aiCredentials)
+    let chosenKey: AICredentialEntity? = {
+      guard case .key(let id) = source else { return nil }
+      return keys.first { $0.id == id }
+    }()
     let model = VoiceTranscriptionModel(rawValue: voiceModel) ?? .gpt4oTranscribe
-    return settingsPanel(
-      title: "Voice transcription",
-      subtitle: "How Serenity turns what you say into text",
-      systemImage: "mic",
-      tint: SerenityPalette.accent
-    ) {
-      VStack(alignment: .leading, spacing: 24) {
-        voiceStatusBanner(hasOpenAIKey: hasOpenAIKey, model: model, addKey: addKey)
+    let hasOpenAIKey = appState.aiCredentials.contains { $0.provider == .openai }
 
-        VStack(alignment: .leading, spacing: 10) {
-          HStack(alignment: .firstTextBaseline) {
-            Text("OpenAI model")
-              .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
+    return VStack(alignment: .leading, spacing: 22) {
+      voiceHeader(
+        chosenKey: chosenKey,
+        status: chosenKey.map { VoiceTranscriptionSettings.testStatus(credentialID: $0.id, model: model) } ?? .notTested
+      )
+
+      VStack(alignment: .leading, spacing: 10) {
+        Text("Transcribe with")
+          .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
+          .foregroundStyle(SerenityPalette.textSecondary)
+        VStack(spacing: 0) {
+          ForEach(Array(keys.enumerated()), id: \.element.id) { index, credential in
+            if index > 0 { voiceRowDivider }
+            voiceKeyRow(credential, selected: chosenKey?.id == credential.id, model: model)
+          }
+          if !hasOpenAIKey {
+            if !keys.isEmpty { voiceRowDivider }
+            voiceAddOpenAIRow(addKey: addKey)
+          }
+          if !keys.isEmpty || !hasOpenAIKey { voiceRowDivider }
+          voiceSourceRow(
+            title: "Apple dictation",
+            detail: "On \(Self.thisDevice). Always the fallback if the service can't be reached.",
+            selected: chosenKey == nil
+          ) {
+            voiceSource = VoiceTranscriptionSource.appleDictation.storedValue
+          }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(SerenityPalette.thinBorder, lineWidth: 1))
+      }
+
+      if chosenKey != nil {
+        voiceModelRow(model)
+      }
+
+      VStack(alignment: .leading, spacing: 8) {
+        Text("Words it should know")
+          .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
+          .foregroundStyle(SerenityPalette.textSecondary)
+        VoiceVocabularyField(vocabulary: $voiceVocabulary)
+      }
+
+      Text(voicePrivacySentence(chosenKey: chosenKey))
+        .font(SerenityType.scaledSystem(size: 13))
+        .foregroundStyle(SerenityPalette.textSecondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, 18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) { Divider().overlay(SerenityPalette.thinBorder) }
+    }
+    .padding(16)
+    .frame(maxWidth: .infinity, alignment: .topLeading)
+    .background(SerenityPalette.panelBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(SerenityPalette.border, lineWidth: 1))
+  }
+
+  private func voiceHeader(chosenKey: AICredentialEntity?, status: VoiceKeyTestStatus) -> some View {
+    let tint = SerenityPalette.accent
+    return HStack(alignment: .center, spacing: 12) {
+      Image(systemName: "mic")
+        .font(SerenityType.scaledSystem(size: 15, weight: .semibold))
+        .foregroundStyle(tint)
+        .frame(width: 34, height: 34)
+        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(tint.opacity(0.16), lineWidth: 1))
+
+      VStack(alignment: .leading, spacing: 2) {
+        Text("Voice transcription")
+          .font(SerenityType.sectionTitle)
+          .foregroundStyle(SerenityPalette.textPrimary)
+        if let chosenKey {
+          // Green only once the chosen key and model have passed a test.
+          let failed: Bool = { if case .failed = status { return true }; return false }()
+          let lineTint = status == .ready ? SerenityPalette.routineAccent : (failed ? SerenityPalette.attention : SerenityPalette.textSecondary)
+          HStack(spacing: 7) {
+            Circle().fill(lineTint).frame(width: 8, height: 8)
+            Text(failed ? "Last test failed · Apple dictation is the fallback" : "Transcribing with \(chosenKey.name)")
+          }
+          .font(SerenityType.scaledSystem(size: 13))
+          .foregroundStyle(lineTint)
+        } else {
+          Text("Using Apple dictation on \(Self.thisDevice)")
+            .font(SerenityType.scaledSystem(size: 13))
+            .foregroundStyle(SerenityPalette.textSecondary)
+        }
+      }
+      Spacer(minLength: 0)
+    }
+  }
+
+  private var voiceRowDivider: some View {
+    Divider().overlay(SerenityPalette.thinBorder)
+  }
+
+  private func voiceKeyRow(_ credential: AICredentialEntity, selected: Bool, model: VoiceTranscriptionModel) -> some View {
+    let status = voiceTestsRunning.contains(credential.id)
+      ? VoiceKeyTestStatus.testing
+      : VoiceTranscriptionSettings.testStatus(credentialID: credential.id, model: model)
+    let kind = credential.provider == .custom
+      ? "Custom domain key · \(credentialProviderCaption(credential))"
+      : "OpenAI key"
+    let failure: String? = { if case .failed(let reason) = status { return reason }; return nil }()
+    return voiceSourceRow(title: credential.name, detail: kind, note: failure, selected: selected) {
+      voiceSource = VoiceTranscriptionSource.key(id: credential.id).storedValue
+    } trailing: {
+      HStack(spacing: 10) {
+        voiceTestChip(status)
+        Button("Test") { runVoiceTest(credential, model: model) }
+          .buttonStyle(SerenitySecondaryButtonStyle())
+          .hoverCursor(.pointingHand)
+          .disabled(status == .testing)
+          .accessibilityLabel("Test \(credential.name) with \(model.rawValue)")
+      }
+    }
+  }
+
+  private func voiceAddOpenAIRow(addKey: @escaping () -> Void) -> some View {
+    HStack(spacing: 12) {
+      voiceRadio(selected: false)
+        .opacity(0.4)
+      VStack(alignment: .leading, spacing: 2) {
+        Text("OpenAI")
+          .font(SerenityType.body.weight(.semibold))
+          .foregroundStyle(SerenityPalette.textPrimary)
+        Text("No key saved")
+          .font(SerenityType.scaledSystem(size: 13))
+          .foregroundStyle(SerenityPalette.textSecondary)
+      }
+      Spacer(minLength: 8)
+      Button("Add key", action: addKey)
+        .buttonStyle(.plain)
+        .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
+        .foregroundStyle(SerenityPalette.accent)
+        .frame(minWidth: 44, minHeight: SerenityTouchMetrics.minimumTarget)
+        .contentShape(Rectangle())
+        .hoverCursor(.pointingHand)
+    }
+    .padding(.horizontal, 14)
+    .padding(.vertical, 8)
+  }
+
+  private func voiceSourceRow(
+    title: String,
+    detail: String,
+    note: String? = nil,
+    selected: Bool,
+    select: @escaping () -> Void
+  ) -> some View {
+    voiceSourceRow(title: title, detail: detail, note: note, selected: selected, select: select) { EmptyView() }
+  }
+
+  private func voiceSourceRow<Trailing: View>(
+    title: String,
+    detail: String,
+    note: String? = nil,
+    selected: Bool,
+    select: @escaping () -> Void,
+    @ViewBuilder trailing: () -> Trailing
+  ) -> some View {
+    // On a phone the chip and Test drop under the name so the key's domain isn't squeezed.
+    let layout = compactLayout ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 12))
+    return layout {
+      Button(action: select) {
+        HStack(spacing: 12) {
+          voiceRadio(selected: selected)
+          VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+              .font(SerenityType.body.weight(.semibold))
+              .foregroundStyle(SerenityPalette.textPrimary)
+            Text(detail)
+              .font(SerenityType.scaledSystem(size: 13))
               .foregroundStyle(SerenityPalette.textSecondary)
-            Spacer(minLength: 12)
-            if !hasOpenAIKey {
-              Text("Used once a key is added")
+              .fixedSize(horizontal: false, vertical: true)
+            if let note {
+              Text(note)
                 .font(SerenityType.scaledSystem(size: 12))
-                .foregroundStyle(SerenityPalette.textSecondary)
+                .foregroundStyle(.red.opacity(0.85))
+                .lineLimit(3)
+                .fixedSize(horizontal: false, vertical: true)
             }
           }
-          EqualColumns(minimumWidth: 200, spacing: 10) {
-            ForEach(VoiceTranscriptionModel.allCases) { option in
-              VoiceModelCard(
-                title: Self.voiceModelTitle(option),
-                detail: Self.voiceModelDetail(option),
-                modelID: option.rawValue,
-                price: String(format: "$%.3f / min", option.usdPerMinute),
-                selected: model == option
-              ) { voiceModel = option.rawValue }
-            }
-          }
+          .multilineTextAlignment(.leading)
+          Spacer(minLength: 0)
         }
-
-        VStack(alignment: .leading, spacing: 10) {
-          Text("Words it should know")
-            .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
-            .foregroundStyle(SerenityPalette.textSecondary)
-          VoiceVocabularyField(vocabulary: $voiceVocabulary)
-          Text("Names and jargon, so they come back spelled right.")
-            .font(SerenityType.scaledSystem(size: 12))
-            .foregroundStyle(SerenityPalette.textSecondary)
-        }
-
-        VStack(alignment: .leading, spacing: 12) {
-          Divider().overlay(SerenityPalette.thinBorder)
-            .padding(.bottom, 8)
-          Text("Where your voice goes")
-            .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
-            .foregroundStyle(SerenityPalette.textSecondary)
-          EqualColumns(minimumWidth: 220, spacing: 12) {
-            privacyLine("lock.shield", "Recordings go to OpenAI and are deleted from \(Self.thisDevice) straight after.")
-            privacyLine("waveform", "No key, or OpenAI can't be reached: Apple's dictation works on \(Self.thisDevice) instead.")
-            privacyLine("sparkles", "Sorting a transcript into tasks and notes uses your active AI provider.")
-          }
-        }
+        .frame(minHeight: SerenityTouchMetrics.minimumTarget)
+        .contentShape(Rectangle())
       }
+      .buttonStyle(.plain)
+      .hoverCursor(.pointingHand)
+      .accessibilityAddTraits(selected ? [.isSelected] : [])
+      trailing()
+        .padding(.leading, compactLayout ? SerenityType.scaledSize(18) + 12 : 0)
+    }
+    .padding(.horizontal, 14)
+    .padding(.vertical, 8)
+    .background(selected ? SerenityPalette.accent.opacity(0.07) : Color.clear)
+  }
+
+  private func voiceRadio(selected: Bool) -> some View {
+    Circle()
+      .strokeBorder(selected ? SerenityPalette.accent : SerenityPalette.textSecondary.opacity(0.7), lineWidth: selected ? 5 : 1.5)
+      .frame(width: SerenityType.scaledSize(18), height: SerenityType.scaledSize(18))
+  }
+
+  @ViewBuilder
+  private func voiceTestChip(_ status: VoiceKeyTestStatus) -> some View {
+    switch status {
+    case .notTested:
+      voiceChip("Not tested", tint: SerenityPalette.textSecondary)
+    case .testing:
+      ProgressView().controlSize(.small)
+    case .ready:
+      voiceChip("Ready", tint: SerenityPalette.routineAccent)
+    case .failed:
+      voiceChip("Failed", tint: .red)
     }
   }
 
-  private func voiceStatusBanner(hasOpenAIKey: Bool, model: VoiceTranscriptionModel, addKey: @escaping () -> Void) -> some View {
-    let tint = hasOpenAIKey ? SerenityPalette.routineAccent : SerenityPalette.attention
-    let title = hasOpenAIKey ? "Using OpenAI · \(Self.voiceModelTitle(model))" : "Using Apple dictation on \(Self.thisDevice)"
-    let detail = hasOpenAIKey
-      ? "Transcripts come from \(model.rawValue) with your OpenAI key."
-      : "Add an OpenAI key for more accurate transcripts that spell your words right."
-    let text = VStack(alignment: .leading, spacing: 3) {
-      Text(title)
-        .font(SerenityType.bodyMedium.weight(.semibold))
-        .foregroundStyle(SerenityPalette.textPrimary)
-      Text(detail)
-        .font(SerenityType.scaledSystem(size: 13))
-        .foregroundStyle(SerenityPalette.textSecondary)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-    let icon = Image(systemName: hasOpenAIKey ? "checkmark.circle.fill" : "exclamationmark.circle")
-      .font(SerenityType.scaledSystem(size: 16, weight: .semibold))
+  private func voiceChip(_ text: String, tint: Color) -> some View {
+    Text(text)
+      .font(SerenityType.scaledSystem(size: 12, weight: .semibold))
       .foregroundStyle(tint)
-    return ViewThatFits(in: .horizontal) {
-      HStack(alignment: .center, spacing: 12) {
-        icon
-        text
-        Spacer(minLength: 14)
-        if !hasOpenAIKey {
-          Button("Add OpenAI key", action: addKey)
-            .buttonStyle(SerenityPrimaryButtonStyle())
-            .hoverCursor(.pointingHand)
-            .fixedSize()
-        }
-      }
-      VStack(alignment: .leading, spacing: 12) {
-        HStack(alignment: .top, spacing: 12) { icon; text }
-        if !hasOpenAIKey {
-          Button("Add OpenAI key", action: addKey)
-            .buttonStyle(SerenityPrimaryButtonStyle())
-            .hoverCursor(.pointingHand)
-        }
-      }
-    }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 14)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(tint.opacity(0.28), lineWidth: 1))
+      .padding(.horizontal, 9)
+      .padding(.vertical, 4)
+      .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+      .fixedSize()
   }
 
-  private func privacyLine(_ systemImage: String, _ text: String) -> some View {
-    HStack(alignment: .top, spacing: 10) {
-      Image(systemName: systemImage)
-        .font(SerenityType.scaledSystem(size: 14))
-        .foregroundStyle(SerenityPalette.textSecondary)
-        .frame(width: 18)
-      Text(text)
-        .font(SerenityType.scaledSystem(size: 13))
-        .foregroundStyle(SerenityPalette.textPrimary.opacity(0.85))
-        .fixedSize(horizontal: false, vertical: true)
+  private func runVoiceTest(_ credential: AICredentialEntity, model: VoiceTranscriptionModel) {
+    voiceTestsRunning.insert(credential.id)
+    Task {
+      var failure: String?
+      do {
+        try await appState.testVoiceTranscription(credentialID: credential.id, model: model)
+      } catch {
+        failure = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+      }
+      VoiceTranscriptionSettings.recordTest(credentialID: credential.id, model: model, failure: failure)
+      voiceTestsRunning.remove(credential.id)
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
+  private func voiceModelRow(_ model: VoiceTranscriptionModel) -> some View {
+    let label = Text("Model")
+      .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
+      .foregroundStyle(SerenityPalette.textSecondary)
+    let picker = SerenityDropdownField(
+      placeholder: Self.voiceModelTitle(model),
+      selection: Binding(get: { model }, set: { voiceModel = $0.rawValue }),
+      options: VoiceTranscriptionModel.allCases.map { option in
+        SerenityDropdownOption(value: option, title: "\(Self.voiceModelTitle(option)) · \(option.rawValue)")
+      }
+    )
+    let price = Text(String(format: "$%.3f / min", model.usdPerMinute))
+      .font(SerenityType.scaledSystem(size: 13))
+      .foregroundStyle(SerenityPalette.textSecondary)
+      .fixedSize()
+    return ViewThatFits(in: .horizontal) {
+      HStack(spacing: 12) {
+        label.frame(width: 150, alignment: .leading)
+        picker.frame(minWidth: 280)
+        price
+      }
+      VStack(alignment: .leading, spacing: 8) {
+        label
+        HStack(spacing: 12) {
+          picker
+          price
+        }
+      }
+    }
+  }
+
+  private func voicePrivacySentence(chosenKey: AICredentialEntity?) -> String {
+    let sorting: String = {
+      guard let sorter = AppState.preferredCredential(in: appState.aiCredentials, activeProvider: appState.aiSettings.activeProvider) else {
+        return "With no AI key, Serenity sorts the transcript into tasks and notes on \(Self.thisDevice)."
+      }
+      let name = sorter.provider == .custom ? sorter.name : providerTitle(sorter.provider)
+      return "Sorting the transcript into tasks and notes uses \(name), your active provider."
+    }()
+    guard let chosenKey else {
+      return "Recordings stay on \(Self.thisDevice) and are deleted straight after. \(sorting)"
+    }
+    return "Recordings go to \(chosenKey.name) and are deleted from \(Self.thisDevice) straight after. \(sorting)"
   }
 
   private static func voiceModelTitle(_ model: VoiceTranscriptionModel) -> String {
@@ -10428,14 +10548,6 @@ private struct SettingsSectionView: View {
     case .gpt4oTranscribe: return "Most accurate"
     case .gpt4oMiniTranscribe: return "Faster and cheaper"
     case .whisper: return "Whisper"
-    }
-  }
-
-  private static func voiceModelDetail(_ model: VoiceTranscriptionModel) -> String {
-    switch model {
-    case .gpt4oTranscribe: return "Best for long dictation and names."
-    case .gpt4oMiniTranscribe: return "Good for short captures."
-    case .whisper: return "The original model."
     }
   }
 

@@ -2468,6 +2468,7 @@ final class AppState: ObservableObject {
   func updateAICredentialEnabled(id: String, enabled: Bool) async {
     do {
       _ = try await aiWorkflowService.updateCredential(id: id, enabled: enabled)
+      if !enabled { forgetVoiceTranscriptionSource(ifKey: id) }
       await refreshAIWorkflows()
     } catch {
       showError(title: "Failed to update credential", message: error.localizedDescription)
@@ -2486,6 +2487,7 @@ final class AppState: ObservableObject {
   func deleteAICredential(id: String) async {
     do {
       try await aiWorkflowService.deleteCredential(id: id)
+      forgetVoiceTranscriptionSource(ifKey: id)
       showToast("Credential deleted")
       await refreshAIWorkflows()
     } catch {
@@ -4499,6 +4501,16 @@ final class AppState: ObservableObject {
 
   func transcribeVoiceCapture(fileURL: URL) async throws -> VoiceTranscript {
     try await aiWorkflowService.transcribeVoiceCapture(fileURL: fileURL)
+  }
+
+  func testVoiceTranscription(credentialID: String, model: VoiceTranscriptionModel) async throws {
+    try await aiWorkflowService.testVoiceTranscription(credentialID: credentialID, model: model)
+  }
+
+  /// A disabled or deleted key stops being the transcription choice, so the default rule applies again.
+  private func forgetVoiceTranscriptionSource(ifKey id: String) {
+    guard VoiceTranscriptionSource(storedValue: VoiceTranscriptionSettings.storedSource) == .key(id: id) else { return }
+    UserDefaults.standard.removeObject(forKey: VoiceTranscriptionSettings.sourceKey)
   }
 
   func splitVoiceCapture(transcript: String) async throws -> [VoiceCaptureItem] {

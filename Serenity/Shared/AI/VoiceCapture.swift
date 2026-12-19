@@ -31,9 +31,93 @@ enum VoiceTranscriptionModel: String, CaseIterable, Identifiable {
   }
 }
 
+/// What turns a recording into text: one saved key, or Apple's dictation on the device.
+enum VoiceTranscriptionSource: Equatable {
+  case key(id: String)
+  case appleDictation
+
+  private static let applePrefix = "apple"
+  private static let keyPrefix = "key:"
+
+  var storedValue: String {
+    switch self {
+    case .key(let id): return Self.keyPrefix + id
+    case .appleDictation: return Self.applePrefix
+    }
+  }
+
+  init?(storedValue: String?) {
+    guard let storedValue else { return nil }
+    if storedValue == Self.applePrefix {
+      self = .appleDictation
+    } else if storedValue.hasPrefix(Self.keyPrefix), storedValue.count > Self.keyPrefix.count {
+      self = .key(id: String(storedValue.dropFirst(Self.keyPrefix.count)))
+    } else {
+      return nil
+    }
+  }
+
+  /// Built-in OpenAI keys and Custom domain keys speak OpenAI's audio API.
+  static func canTranscribe(_ credential: AICredentialEntity) -> Bool {
+    credential.enabled && (credential.provider == .openai || credential.provider == .custom)
+  }
+
+  static func transcribingKeys(in credentials: [AICredentialEntity]) -> [AICredentialEntity] {
+    credentials.filter(canTranscribe).sorted { lhs, rhs in
+      lhs.priority == rhs.priority ? lhs.createdAt < rhs.createdAt : lhs.priority < rhs.priority
+    }
+  }
+
+  /// A stored choice holds while its key is enabled. Otherwise the first enabled OpenAI key, else dictation:
+  /// a Custom domain key is only ever picked by hand.
+  static func resolve(stored: String?, credentials: [AICredentialEntity]) -> VoiceTranscriptionSource {
+    let keys = transcribingKeys(in: credentials)
+    switch VoiceTranscriptionSource(storedValue: stored) {
+    case .appleDictation:
+      return .appleDictation
+    case .key(let id) where keys.contains(where: { $0.id == id }):
+      return .key(id: id)
+    default:
+      return keys.first { $0.provider == .openai }.map { .key(id: $0.id) } ?? .appleDictation
+    }
+  }
+}
+
+/// The outcome of the last "Test" for one key and model; anything else reads as not tested.
+enum VoiceKeyTestStatus: Equatable {
+  case notTested
+  case testing
+  case ready
+  case failed(String)
+}
+
 enum VoiceTranscriptionSettings {
   static let modelKey = "serenity.voice.transcriptionModel"
   static let vocabularyKey = "serenity.voice.vocabulary"
+  static let sourceKey = "serenity.voice.transcriptionSource"
+  static let keyTestsKey = "serenity.voice.keyTests"
+
+  static var storedSource: String? {
+    get { UserDefaults.standard.string(forKey: sourceKey) }
+    set { UserDefaults.standard.set(newValue, forKey: sourceKey) }
+  }
+
+  /// Empty string means the test passed; anything else is the failure reason.
+  static func testStatus(credentialID: String, model: VoiceTranscriptionModel) -> VoiceKeyTestStatus {
+    let results = UserDefaults.standard.dictionary(forKey: keyTestsKey) as? [String: String] ?? [:]
+    guard let result = results[testKey(credentialID, model)] else { return .notTested }
+    return result.isEmpty ? .ready : .failed(result)
+  }
+
+  static func recordTest(credentialID: String, model: VoiceTranscriptionModel, failure: String?) {
+    var results = UserDefaults.standard.dictionary(forKey: keyTestsKey) as? [String: String] ?? [:]
+    results[testKey(credentialID, model)] = failure ?? ""
+    UserDefaults.standard.set(results, forKey: keyTestsKey)
+  }
+
+  private static func testKey(_ credentialID: String, _ model: VoiceTranscriptionModel) -> String {
+    "\(credentialID)|\(model.rawValue)"
+  }
 
   static var model: VoiceTranscriptionModel {
     get { UserDefaults.standard.string(forKey: modelKey).flatMap(VoiceTranscriptionModel.init(rawValue:)) ?? .gpt4oTranscribe }
@@ -82,17 +166,43 @@ enum VoiceTranscriptionClient {
     return seconds / 60 * model.usdPerMinute
   }
 
+  /// A Custom domain key posts to `/v1/audio/transcriptions` under its own domain.
+  static func url(for endpoint: AIProviderEndpoint) throws -> URL {
+    endpoint.provider == .custom ? try endpoint.customURL(path: "/audio/transcriptions") : self.endpoint
+  }
+
   static func transcribe(
     fileURL: URL,
     apiKey: String,
     model: VoiceTranscriptionModel,
-    vocabulary: String
+    vocabulary: String,
+    url: URL = endpoint
   ) async throws -> VoiceTranscriptionResult {
     let audio = try Data(contentsOf: fileURL)
+    return try await transcribe(
+      audio: audio,
+      fileName: fileURL.lastPathComponent,
+      contentType: "audio/mp4",
+      apiKey: apiKey,
+      model: model,
+      vocabulary: vocabulary,
+      url: url
+    )
+  }
+
+  static func transcribe(
+    audio: Data,
+    fileName: String,
+    contentType: String,
+    apiKey: String,
+    model: VoiceTranscriptionModel,
+    vocabulary: String,
+    url: URL
+  ) async throws -> VoiceTranscriptionResult {
     guard !audio.isEmpty else { throw VoiceTranscriptionError.emptyRecording }
 
     let boundary = "Serenity-\(UUID().uuidString)"
-    var request = URLRequest(url: endpoint)
+    var request = URLRequest(url: url)
     request.httpMethod = "POST"
     request.timeoutInterval = 120
     request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
@@ -100,7 +210,8 @@ enum VoiceTranscriptionClient {
     request.httpBody = multipartBody(
       boundary: boundary,
       fields: ["model": model.rawValue, "response_format": "json", "prompt": vocabulary.trimmingCharacters(in: .whitespacesAndNewlines)],
-      fileName: fileURL.lastPathComponent,
+      fileName: fileName,
+      contentType: contentType,
       fileData: audio
     )
 
@@ -150,7 +261,13 @@ enum VoiceTranscriptionClient {
     )
   }
 
-  static func multipartBody(boundary: String, fields: [String: String], fileName: String, fileData: Data) -> Data {
+  static func multipartBody(
+    boundary: String,
+    fields: [String: String],
+    fileName: String,
+    contentType: String = "audio/mp4",
+    fileData: Data
+  ) -> Data {
     var body = Data()
     func append(_ string: String) { body.append(Data(string.utf8)) }
 
@@ -161,10 +278,25 @@ enum VoiceTranscriptionClient {
     }
     append("--\(boundary)\r\n")
     append("Content-Disposition: form-data; name=\"file\"; filename=\"\(fileName)\"\r\n")
-    append("Content-Type: audio/mp4\r\n\r\n")
+    append("Content-Type: \(contentType)\r\n\r\n")
     body.append(fileData)
     append("\r\n--\(boundary)--\r\n")
     return body
+  }
+
+  /// Half a second of 16 kHz mono silence as WAV, for a "Test" that costs a fraction of a cent.
+  static func silentWAV(seconds: Double = 0.5, sampleRate: Int = 16_000) -> Data {
+    let samples = Int(Double(sampleRate) * seconds)
+    let dataSize = samples * 2
+    var wav = Data()
+    func append(_ string: String) { wav.append(Data(string.utf8)) }
+    func append32(_ value: Int) { withUnsafeBytes(of: UInt32(value).littleEndian) { wav.append(contentsOf: $0) } }
+    func append16(_ value: Int) { withUnsafeBytes(of: UInt16(value).littleEndian) { wav.append(contentsOf: $0) } }
+    append("RIFF"); append32(36 + dataSize); append("WAVE")
+    append("fmt "); append32(16); append16(1); append16(1); append32(sampleRate); append32(sampleRate * 2); append16(2); append16(16)
+    append("data"); append32(dataSize)
+    wav.append(Data(count: dataSize))
+    return wav
   }
 
   private static func errorMessage(in data: Data) -> String? {
