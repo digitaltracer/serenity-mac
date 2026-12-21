@@ -295,7 +295,6 @@ FORMAT="${FORMAT:-pkg}"
 OUTPUT_DIR="${OUTPUT_DIR:-${REPO_ROOT}/dist}"
 DMG_VOLUME_NAME="${DMG_VOLUME_NAME:-Serenity}"
 APP_BUNDLE_ID="${APP_BUNDLE_ID:-com.digitaltracer.serenity}"
-MARKETING_VERSION="${MARKETING_VERSION:-1.0}"
 BUILD_NUMBER="${BUILD_NUMBER:-$(date +%y%m%d%H%M)}"
 SKIP_NOTARIZATION="$(parse_bool "${SKIP_NOTARIZATION}")"
 ALLOW_PROVISIONING_UPDATES="$(parse_bool "${ALLOW_PROVISIONING_UPDATES}")"
@@ -353,7 +352,12 @@ if [[ "${INCLUDE_PKG}" == "true" ]]; then
     fi
 fi
 
-PROFILE_MAIN="${PROFILE_MAIN:-$(find_developer_id_profile_name "${APP_BUNDLE_ID}" || true)}"
+EXPORT_SIGNING_STYLE="manual"
+if [[ "${ALLOW_PROVISIONING_UPDATES}" == "true" && -z "${PROFILE_MAIN}" ]]; then
+    EXPORT_SIGNING_STYLE="automatic"
+else
+    PROFILE_MAIN="${PROFILE_MAIN:-$(find_developer_id_profile_name "${APP_BUNDLE_ID}" || true)}"
+fi
 PROVISIONING_PROFILES_PLIST=""
 if [[ -n "${PROFILE_MAIN}" ]]; then
     PROVISIONING_PROFILES_PLIST="
@@ -384,7 +388,7 @@ cat > "${EXPORT_OPTIONS_PLIST}" <<EOF
     <key>signingCertificate</key>
     <string>Developer ID Application</string>
     <key>signingStyle</key>
-    <string>manual</string>
+    <string>${EXPORT_SIGNING_STYLE}</string>
     <key>teamID</key>
     <string>${TEAM_ID}</string>
 ${PROVISIONING_PROFILES_PLIST}
@@ -401,11 +405,14 @@ xcode_archive_cmd=(
     -archivePath "${ARCHIVE_PATH}"
     DEVELOPMENT_TEAM="${TEAM_ID}"
     CODE_SIGN_STYLE=Automatic
-    MARKETING_VERSION="${MARKETING_VERSION}"
+    ENABLE_HARDENED_RUNTIME=YES
     CURRENT_PROJECT_VERSION="${BUILD_NUMBER}"
     PRODUCT_BUNDLE_IDENTIFIER="${APP_BUNDLE_ID}"
 )
 
+if [[ -n "${MARKETING_VERSION}" ]]; then
+    xcode_archive_cmd+=(MARKETING_VERSION="${MARKETING_VERSION}")
+fi
 if [[ -n "${GOOGLE_CLIENT_ID}" ]]; then
     xcode_archive_cmd+=(GOOGLE_CLIENT_ID="${GOOGLE_CLIENT_ID}")
 fi
