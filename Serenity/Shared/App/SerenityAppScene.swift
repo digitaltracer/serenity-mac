@@ -17839,6 +17839,10 @@ private struct ShutdownSheet: View {
   @State private var topThree: [String] = []
   @State private var journalLine = ""
   @State private var finishing = false
+  @State private var stepsHeight: CGFloat = 0
+
+  /// Past this the steps scroll, so a long list of open tasks keeps the buttons on screen.
+  private static let tallestSteps: CGFloat = 520
 
   private var tomorrow: Date {
     Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date())) ?? Date()
@@ -17865,7 +17869,12 @@ private struct ShutdownSheet: View {
     VStack(alignment: .leading, spacing: 18) {
       Text("Close out the day")
         .font(SerenityType.sectionTitle)
-      steps
+      ScrollView {
+        steps
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stepsHeight = $0 }
+      }
+      .frame(height: min(stepsHeight, Self.tallestSteps))
       HStack {
         Spacer()
         Button("Not now") { dismiss() }
