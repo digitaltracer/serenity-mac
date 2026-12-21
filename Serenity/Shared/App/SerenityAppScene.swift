@@ -79,6 +79,7 @@ struct SerenityAppScene: View {
     .sheet(isPresented: $appState.isShutdownPresented) {
       ShutdownSheet()
         .environmentObject(appState)
+        .environment(\.serenityCompactLayout, isCompactLayout)
     }
     .sheet(isPresented: $appState.isVoiceCapturePresented) {
       VoiceCaptureView {
@@ -17833,6 +17834,7 @@ private struct InboxTriageSheet: View {
 private struct ShutdownSheet: View {
   @EnvironmentObject private var appState: AppState
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.serenityCompactLayout) private var compactLayout
 
   @State private var topThree: [String] = []
   @State private var journalLine = ""
@@ -17843,45 +17845,90 @@ private struct ShutdownSheet: View {
   }
 
   var body: some View {
+    Group {
+#if os(iOS)
+      if compactLayout {
+        phoneBody
+      } else {
+        regularBody
+      }
+#else
+      regularBody
+#endif
+    }
+    .onAppear {
+      topThree = appState.topThreeTasks(on: tomorrow).map(\.id)
+    }
+  }
+
+  private var regularBody: some View {
+    VStack(alignment: .leading, spacing: 18) {
+      Text("Close out the day")
+        .font(SerenityType.sectionTitle)
+      steps
+      HStack {
+        Spacer()
+        Button("Not now") { dismiss() }
+          .buttonStyle(SerenitySecondaryButtonStyle())
+          .hoverCursor(.pointingHand)
+        Button("Close the day") { finish() }
+          .buttonStyle(SerenityPrimaryButtonStyle())
+          .hoverCursor(.pointingHand)
+          .disabled(finishing)
+          .keyboardShortcut(.defaultAction)
+      }
+    }
+    .padding(20)
+    .frame(minWidth: 560)
+  }
+
+#if os(iOS)
+  private var phoneBody: some View {
+    NavigationStack {
+      ScrollView {
+        steps
+          .padding(20)
+      }
+      .scrollDismissesKeyboard(.interactively)
+      .navigationTitle("End of day")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button("Not now") { dismiss() }
+        }
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Close the day") { finish() }
+            .disabled(finishing)
+        }
+      }
+    }
+    .presentationDragIndicator(.visible)
+  }
+#endif
+
+  private var steps: some View {
     let open = (appState.overdueTasks + appState.todayTasks.filter { !$0.completed })
     let candidates = appState.tasks
       .filter { !$0.completed }
       .sorted { ($0.dueDate ?? .distantFuture) < ($1.dueDate ?? .distantFuture) }
 
-    VStack(alignment: .leading, spacing: 18) {
-      Text("Close out the day")
-        .font(SerenityType.sectionTitle)
-
+    return VStack(alignment: .leading, spacing: 18) {
       step(1, "Settle what's still open") {
         if open.isEmpty {
           Text("Nothing dated today is left open.")
             .font(SerenityType.body)
             .foregroundStyle(SerenityPalette.textSecondary)
         } else {
-          VStack(spacing: 8) {
+          VStack(alignment: .leading, spacing: compactLayout ? 14 : 8) {
             ForEach(open) { task in
-              HStack(spacing: 10) {
-                Button {
-                  Task { await appState.toggleTaskCompletion(id: task.id) }
-                } label: {
-                  SerenityCheckbox(isOn: task.completed)
-                }
-                .buttonStyle(.plain)
-                .hoverCursor(.pointingHand)
-                .accessibilityLabel("Mark \(task.title) done")
-                Text(task.title)
-                  .font(SerenityType.body)
-                  .lineLimit(1)
-                Spacer(minLength: 8)
-                TaskDayButtons(task: task, includesToday: false)
-              }
+              openRow(task)
             }
           }
         }
       }
 
       step(2, "Pick tomorrow's top three") {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: compactLayout ? 0 : 6) {
           ForEach(candidates.prefix(12)) { task in
             Button {
               if let index = topThree.firstIndex(of: task.id) {
@@ -17903,6 +17950,7 @@ private struct ShutdownSheet: View {
                     .foregroundStyle(SerenityPalette.textSecondary)
                 }
               }
+              .frame(minHeight: compactLayout ? SerenityTouchMetrics.minimumTarget : nil)
               .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -17917,33 +17965,51 @@ private struct ShutdownSheet: View {
           .textFieldStyle(.plain)
           .serenityInputField()
       }
+    }
+  }
 
-      HStack {
-        Spacer()
-        Button("Not now") { dismiss() }
-          .buttonStyle(SerenitySecondaryButtonStyle())
-          .hoverCursor(.pointingHand)
-        Button("Close the day") {
-          finishing = true
-          let picks = topThree
-          let line = journalLine
-          Task {
-            await appState.setTopThree(taskIDs: picks, for: tomorrow)
-            await appState.completeShutdown(journalLine: line)
-            finishing = false
-            dismiss()
-          }
-        }
-        .buttonStyle(SerenityPrimaryButtonStyle())
-        .hoverCursor(.pointingHand)
-        .disabled(finishing)
-        .keyboardShortcut(.defaultAction)
+  /// One wide row on the Mac; on a phone the day buttons drop below the title.
+  @ViewBuilder
+  private func openRow(_ task: TaskEntity) -> some View {
+    let title = HStack(spacing: 10) {
+      Button {
+        Task { await appState.toggleTaskCompletion(id: task.id) }
+      } label: {
+        SerenityCheckbox(isOn: task.completed)
+          .frame(minHeight: compactLayout ? SerenityTouchMetrics.minimumTarget : nil)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .hoverCursor(.pointingHand)
+      .accessibilityLabel("Mark \(task.title) done")
+      Text(task.title)
+        .font(SerenityType.body)
+        .lineLimit(compactLayout ? 2 : 1)
+    }
+    if compactLayout {
+      VStack(alignment: .leading, spacing: 0) {
+        title
+        TaskDayButtons(task: task, includesToday: false)
+          .padding(.leading, 28)
+      }
+    } else {
+      HStack(spacing: 10) {
+        title
+        Spacer(minLength: 8)
+        TaskDayButtons(task: task, includesToday: false)
       }
     }
-    .padding(20)
-    .frame(minWidth: 560)
-    .onAppear {
-      topThree = appState.topThreeTasks(on: tomorrow).map(\.id)
+  }
+
+  private func finish() {
+    finishing = true
+    let picks = topThree
+    let line = journalLine
+    Task {
+      await appState.setTopThree(taskIDs: picks, for: tomorrow)
+      await appState.completeShutdown(journalLine: line)
+      finishing = false
+      dismiss()
     }
   }
 
