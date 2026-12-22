@@ -172,8 +172,11 @@ current checkout, including local edits, and uploads an internal-only build
 of Serenity and its widget. Xcode manages the build number.
 
 The Internal group has automatic distribution enabled for Xcode uploads.
-After processing, check [TestFlight](https://appstoreconnect.apple.com/teams/d5e5a6b5-0c69-4b45-ac9a-f1463ec9d0da/apps/6847762806/testflight/ios)
-for export compliance questions. The PostgreSQL client bundles NIOSSL.
+After processing, builds appear in [TestFlight](https://appstoreconnect.apple.com/teams/d5e5a6b5-0c69-4b45-ac9a-f1463ec9d0da/apps/6847762806/testflight/ios).
+`ITSAppUsesNonExemptEncryption` in the iOS `Info.plist` answers Apple's export
+compliance question, and the script stops if it is missing. It is `NO` because
+the app only adds standard encryption (NIOSSL, for PostgreSQL) and is not
+distributed in France. Review it if either changes.
 If a build stays at Ready to Test with no groups assigned, add it to a
 manual internal group under Builds. The first upload used this fallback.
 

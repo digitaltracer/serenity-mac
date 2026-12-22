@@ -6,6 +6,11 @@ if [[ ! -s GoogleAuth.local.xcconfig ]]; then
   echo "Configure GoogleAuth.local.xcconfig before archiving Serenity." >&2
   exit 1
 fi
+# Without this answer Apple holds each build at "Missing Compliance" until someone fills in a form.
+if ! plutil -extract ITSAppUsesNonExemptEncryption raw Serenity/Support/iOS/Info.plist >/dev/null 2>&1; then
+  echo "Set ITSAppUsesNonExemptEncryption in Serenity/Support/iOS/Info.plist before uploading." >&2
+  exit 1
+fi
 
 output="$(mktemp -d "${TMPDIR:-/tmp}/SerenityIOS.XXXXXXXX")"
 archive="$output/Serenity.xcarchive"
