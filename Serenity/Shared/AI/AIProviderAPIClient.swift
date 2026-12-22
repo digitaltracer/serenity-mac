@@ -118,6 +118,27 @@ enum AIProviderAPIClient {
     userPrompt: String,
     schema: [String: Any]
   ) async throws -> AIProviderTextGenerationResponse {
+    try await generateJSON(
+      endpoint: endpoint,
+      apiKey: apiKey,
+      model: model,
+      systemPrompt: systemPrompt,
+      userPrompt: userPrompt,
+      images: [],
+      schema: schema
+    )
+  }
+
+  /// `images` are JPEGs, sent ahead of the prompt in the same message.
+  static func generateJSON(
+    endpoint: AIProviderEndpoint,
+    apiKey: String,
+    model: String,
+    systemPrompt: String,
+    userPrompt: String,
+    images: [Data],
+    schema: [String: Any]
+  ) async throws -> AIProviderTextGenerationResponse {
     let trimmed = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else { throw AIProviderAPIError.invalidKey }
     let (schemaName, schema) = namedSchema(schema)
@@ -129,6 +150,7 @@ enum AIProviderAPIClient {
         model: model,
         systemPrompt: systemPrompt,
         userPrompt: userPrompt,
+        images: images,
         schema: schema,
         schemaName: schemaName
       )
@@ -138,6 +160,7 @@ enum AIProviderAPIClient {
         model: model,
         systemPrompt: systemPrompt,
         userPrompt: userPrompt,
+        images: images,
         schema: schema
       )
     case .gemini:
@@ -146,6 +169,7 @@ enum AIProviderAPIClient {
         model: model,
         systemPrompt: systemPrompt,
         userPrompt: userPrompt,
+        images: images,
         schema: schema
       )
     case .nvidia:
@@ -154,6 +178,7 @@ enum AIProviderAPIClient {
         model: model,
         systemPrompt: systemPrompt,
         userPrompt: userPrompt,
+        images: images,
         schema: schema
       )
     case .custom:
@@ -163,6 +188,7 @@ enum AIProviderAPIClient {
         model: model,
         systemPrompt: systemPrompt,
         userPrompt: userPrompt,
+        images: images,
         schema: schema,
         schemaName: schemaName
       )
@@ -239,6 +265,7 @@ enum AIProviderAPIClient {
     model: String,
     systemPrompt: String,
     userPrompt: String,
+    images: [Data],
     schema: [String: Any],
     schemaName: String
   ) async throws -> AIProviderTextGenerationResponse {
@@ -252,7 +279,12 @@ enum AIProviderAPIClient {
       "temperature": 0,
       "input": [
         ["role": "system", "content": systemPrompt],
-        ["role": "user", "content": userPrompt],
+        [
+          "role": "user",
+          "content": messageContent(userPrompt, images: images, textType: "input_text") {
+            ["type": "input_image", "image_url": jpegDataURL($0)]
+          },
+        ],
       ],
       "text": [
         "format": [
@@ -436,6 +468,7 @@ enum AIProviderAPIClient {
     model: String,
     systemPrompt: String,
     userPrompt: String,
+    images: [Data],
     schema: [String: Any]
   ) async throws -> AIProviderTextGenerationResponse {
     var request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
@@ -458,7 +491,12 @@ enum AIProviderAPIClient {
       "max_tokens": anthropicMaxTokens,
       "system": systemPrompt,
       "messages": [
-        ["role": "user", "content": content],
+        [
+          "role": "user",
+          "content": messageContent(content, images: images) {
+            ["type": "image", "source": ["type": "base64", "media_type": "image/jpeg", "data": $0.base64EncodedString()]]
+          },
+        ],
       ],
     ]
     var outputConfig: [String: Any] = [:]
@@ -564,6 +602,7 @@ enum AIProviderAPIClient {
     model: String,
     systemPrompt: String,
     userPrompt: String,
+    images: [Data],
     schema: [String: Any]
   ) async throws -> AIProviderTextGenerationResponse {
     let encodedModel = model.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? model
@@ -575,7 +614,7 @@ enum AIProviderAPIClient {
       "contents": [
         [
           "role": "user",
-          "parts": [
+          "parts": images.map { ["inlineData": ["mimeType": "image/jpeg", "data": $0.base64EncodedString()]] as [String: Any] } + [
             [
               "text": """
               \(systemPrompt)
@@ -673,6 +712,7 @@ enum AIProviderAPIClient {
     model: String,
     systemPrompt: String,
     userPrompt: String,
+    images: [Data],
     schema: [String: Any]
   ) async throws -> AIProviderTextGenerationResponse {
     var request = URLRequest(url: URL(string: "\(nvidiaBaseURL)/chat/completions")!)
@@ -693,12 +733,12 @@ enum AIProviderAPIClient {
         ["role": "system", "content": systemPrompt],
         [
           "role": "user",
-          "content": """
+          "content": chatContent("""
           \(userPrompt)
 
           Return only one JSON object matching this JSON Schema. Do not wrap it in markdown:
           \(schemaText)
-          """,
+          """, images: images),
         ],
       ],
     ])
@@ -709,6 +749,27 @@ enum AIProviderAPIClient {
       systemPrompt: systemPrompt,
       userPrompt: userPrompt
     )
+  }
+
+  /// Plain text stays a string, because text-only servers reject a list of parts.
+  private static func messageContent(
+    _ text: String,
+    images: [Data],
+    textType: String = "text",
+    imagePart: (Data) -> [String: Any]
+  ) -> Any {
+    guard !images.isEmpty else { return text }
+    return images.map(imagePart) + [["type": textType, "text": text]]
+  }
+
+  private static func chatContent(_ text: String, images: [Data]) -> Any {
+    messageContent(text, images: images) {
+      ["type": "image_url", "image_url": ["url": jpegDataURL($0)]]
+    }
+  }
+
+  private static func jpegDataURL(_ data: Data) -> String {
+    "data:image/jpeg;base64,\(data.base64EncodedString())"
   }
 
   /// Shared by every OpenAI-compatible service.
@@ -787,6 +848,7 @@ enum AIProviderAPIClient {
     model: String,
     systemPrompt: String,
     userPrompt: String,
+    images: [Data],
     schema: [String: Any],
     schemaName: String
   ) async throws -> AIProviderTextGenerationResponse {
@@ -813,12 +875,12 @@ enum AIProviderAPIClient {
         ["role": "system", "content": systemPrompt],
         [
           "role": "user",
-          "content": """
+          "content": chatContent("""
           \(userPrompt)
 
           Return only one JSON object matching this JSON Schema. Do not wrap it in markdown:
           \(schemaText)
-          """,
+          """, images: images),
         ],
       ],
     ])

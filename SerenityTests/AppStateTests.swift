@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import SerenityMac
 
@@ -145,6 +146,53 @@ final class AppStateTests: XCTestCase {
     XCTAssertFalse(saved)
     XCTAssertNotNil(fixture.state.pendingAIQuickCapturePreview)
     XCTAssertTrue(fixture.state.tasks.isEmpty)
+  }
+
+  @MainActor
+  func testPhotoTasksWaitForSaveAndSkipWhatWasUnticked() async throws {
+    let fixture = try makeAIQuickCaptureState(photoGenerator: { _, _, _, _, _, images, _ in
+      XCTAssertEqual(images.count, 1)
+      let json = #"{"tasks": [{"title": "Fix signup email", "due": "2026-12-23", "hasTime": false, "projectId": null}, {"title": "Book demo room", "due": null, "hasTime": false, "projectId": null}]}"#
+      return AIProviderTextGenerationResponse(text: json, promptTokens: 10, completionTokens: 20)
+    })
+    defer { fixture.cleanup() }
+    await fixture.state.bootstrapLocalDatabase()
+    let credential = try await fixture.service.addCredential(provider: .openai, name: "OpenAI", apiKey: "sk-test", modelPreference: "gpt-5.5")
+
+    await fixture.state.submitPhotoCapture([try whitePhoto()], instruction: "Make tasks", credentialID: credential.id)
+
+    XCTAssertEqual(fixture.state.pendingPhotoCapture?.items.count, 2)
+    XCTAssertTrue(fixture.state.tasks.isEmpty)
+
+    fixture.state.pendingPhotoCapture?.items[1].include = false
+    let saved = await fixture.state.savePendingPhotoCapture()
+
+    XCTAssertTrue(saved)
+    XCTAssertNil(fixture.state.pendingPhotoCapture)
+    XCTAssertEqual(fixture.state.tasks.map(\.title), ["Fix signup email"])
+    XCTAssertEqual(fixture.state.tasks.first?.dueDate, VoiceCaptureParser.parseDue("2026-12-23"))
+  }
+
+  @MainActor
+  func testAPhotoWithNothingToDoLeavesNothingToReview() async throws {
+    let fixture = try makeAIQuickCaptureState(photoGenerator: { _, _, _, _, _, _, _ in
+      AIProviderTextGenerationResponse(text: #"{"tasks": []}"#, promptTokens: 10, completionTokens: 2)
+    })
+    defer { fixture.cleanup() }
+    await fixture.state.bootstrapLocalDatabase()
+    let credential = try await fixture.service.addCredential(provider: .openai, name: "OpenAI", apiKey: "sk-test", modelPreference: "gpt-5.5")
+
+    await fixture.state.submitPhotoCapture([try whitePhoto()], instruction: "", credentialID: credential.id)
+
+    XCTAssertNil(fixture.state.pendingPhotoCapture)
+  }
+
+  private func whitePhoto() throws -> CapturePhoto {
+    let bitmap = try XCTUnwrap(NSBitmapImageRep(
+      bitmapDataPlanes: nil, pixelsWide: 8, pixelsHigh: 8, bitsPerSample: 8, samplesPerPixel: 3,
+      hasAlpha: false, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+    ))
+    return try XCTUnwrap(CapturePhoto(imageData: XCTUnwrap(bitmap.representation(using: .png, properties: [:]))))
   }
 
   @MainActor
@@ -479,7 +527,8 @@ final class AppStateTests: XCTestCase {
 
   @MainActor
   private func makeAIQuickCaptureState(
-    quickCaptureGenerator: @escaping AIWorkflowService.QuickCaptureGenerationHandler
+    photoGenerator: @escaping AIWorkflowService.PhotoGenerationHandler = AIProviderAPIClient.generateJSON,
+    quickCaptureGenerator: @escaping AIWorkflowService.QuickCaptureGenerationHandler = AIProviderAPIClient.generateQuickCaptureJSON
   ) throws -> AIQuickCaptureStateFixture {
     let baseURL = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true)
       .appendingPathComponent("serenity-appstate-ai-tests-\(UUID().uuidString)", isDirectory: true)
@@ -492,7 +541,8 @@ final class AppStateTests: XCTestCase {
     let service = AIWorkflowService(
       sqliteBackendAdapter: sqliteAdapter,
       secretStore: secretStore,
-      quickCaptureGenerator: quickCaptureGenerator
+      quickCaptureGenerator: quickCaptureGenerator,
+      photoGenerator: photoGenerator
     )
     let suiteName = "serenity.appstate.ai.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suiteName)!

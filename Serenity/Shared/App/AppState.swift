@@ -263,6 +263,7 @@ final class AppState: ObservableObject {
   @Published var aiModelRates: [AIModelRateEntity] = []
   @Published var aiStatusMessage = "AI features require a configured provider key."
   @Published var pendingAIQuickCapturePreview: AIQuickCapturePreview?
+  @Published var pendingPhotoCapture: PhotoCapturePreview?
   @Published var iCloudSyncState: ICloudSyncState = .idle
 
   private let sqliteBackendAdapter: SQLiteBackendAdapter
@@ -4519,6 +4520,39 @@ final class AppState: ObservableObject {
 
   func splitVoiceCapture(transcript: String) async throws -> [VoiceCaptureItem] {
     try await aiWorkflowService.splitVoiceCapture(transcript: transcript, context: voiceCaptureContext)
+  }
+
+  func readPhotoTasks(_ photos: [CapturePhoto], instruction: String, credentialID: String? = nil) async throws -> [VoiceCaptureItem] {
+    try await aiWorkflowService.readPhotoTasks(
+      images: photos.map(\.jpeg),
+      instruction: instruction.trimmingCharacters(in: .whitespacesAndNewlines),
+      context: voiceCaptureContext,
+      credentialID: credentialID
+    )
+  }
+
+  /// The Mac's photo capture: what the photos hold waits in `pendingPhotoCapture` for a Save.
+  func submitPhotoCapture(_ photos: [CapturePhoto], instruction: String, credentialID: String) async {
+    pendingPhotoCapture = nil
+    do {
+      let items = try await readPhotoTasks(photos, instruction: instruction, credentialID: credentialID)
+      if items.isEmpty {
+        showToast(PhotoCaptureParser.nothingFound(photoCount: photos.count))
+      } else {
+        pendingPhotoCapture = PhotoCapturePreview(photoCount: photos.count, items: items)
+      }
+    } catch {
+      showError(title: "Could not read the photo", message: error.localizedDescription)
+    }
+    await refreshAIWorkflows()
+  }
+
+  func savePendingPhotoCapture() async -> Bool {
+    guard let preview = pendingPhotoCapture,
+          await saveVoiceCaptureItems(preview.items, tag: "photo") > 0
+    else { return false }
+    pendingPhotoCapture = nil
+    return true
   }
 
   /// Saves the items left switched on and reports how many made it.

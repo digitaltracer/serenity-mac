@@ -9,6 +9,7 @@ enum AIWorkflowError: Error, LocalizedError, Equatable {
   case invalidSlackResponse(String)
   case invalidCaptureDraftResponse(String)
   case invalidStandupResponse(String)
+  case modelCannotReadPhotos(String)
 
   var errorDescription: String? {
     switch self {
@@ -26,6 +27,8 @@ enum AIWorkflowError: Error, LocalizedError, Equatable {
       return "The drafted task came back unreadable: \(reason)"
     case .invalidStandupResponse(let reason):
       return "The stand-up came back unreadable: \(reason)"
+    case .modelCannotReadPhotos(let model):
+      return "\(model) can't read photos. Pick a model that can in Settings › AI Provider, then try again."
     }
   }
 }
@@ -215,11 +218,22 @@ actor AIWorkflowService {
     [String: Any]
   ) async throws -> AIProviderTextGenerationResponse
 
+  typealias PhotoGenerationHandler = (
+    AIProviderEndpoint,
+    String,
+    String,
+    String,
+    String,
+    [Data],
+    [String: Any]
+  ) async throws -> AIProviderTextGenerationResponse
+
   private let sqliteBackendAdapter: SQLiteBackendAdapter
   private let secretStore: KeychainSecretStore
   typealias ModelListFetcher = (AIProviderEndpoint, String) async throws -> [String]
 
   private let quickCaptureGenerator: QuickCaptureGenerationHandler
+  private let photoGenerator: PhotoGenerationHandler
   private let modelFetcher: ModelListFetcher
   private var repositories: GRDBAIRepositorySet?
   private var pendingSyncStore: PendingSyncChangeStore?
@@ -228,11 +242,13 @@ actor AIWorkflowService {
     sqliteBackendAdapter: SQLiteBackendAdapter,
     secretStore: KeychainSecretStore = KeychainSecretStore(service: "com.digitaltracer.serenity.ai"),
     quickCaptureGenerator: @escaping QuickCaptureGenerationHandler = AIProviderAPIClient.generateQuickCaptureJSON,
+    photoGenerator: @escaping PhotoGenerationHandler = AIProviderAPIClient.generateJSON,
     modelFetcher: @escaping ModelListFetcher = { try await AIProviderAPIClient.fetchModels(endpoint: $0, apiKey: $1) }
   ) {
     self.sqliteBackendAdapter = sqliteBackendAdapter
     self.secretStore = secretStore
     self.quickCaptureGenerator = quickCaptureGenerator
+    self.photoGenerator = photoGenerator
     self.modelFetcher = modelFetcher
   }
 
@@ -690,6 +706,50 @@ actor AIWorkflowService {
     } catch {
       recordFailure(error, repositories: repositories, selection: selection)
       throw error
+    }
+  }
+
+  /// Reads tasks out of photos, guided by the message sent with them. With no `credentialID` the
+  /// active provider is used, as for voice.
+  func readPhotoTasks(
+    images: [Data],
+    instruction: String,
+    context: VoiceCaptureContext,
+    credentialID: String? = nil,
+    now: Date = Date()
+  ) async throws -> [VoiceCaptureItem] {
+    let repositories = try await requireRepositories()
+    let selection: AICredentialSelectionResult
+    if let credentialID {
+      selection = try chooseCredential(id: credentialID)
+    } else {
+      selection = try chooseCredential(settings: try repositories.settings.fetch() ?? .defaultValue)
+    }
+
+    do {
+      let response = try await photoGenerator(
+        endpoint(for: selection.credential),
+        selection.apiKey,
+        selection.model,
+        PhotoCaptureParser.systemPrompt(),
+        PhotoCaptureParser.userPrompt(instruction: instruction, context: context, now: now),
+        images,
+        PhotoCaptureParser.schema()
+      )
+      try recordUsage(
+        repositories: repositories,
+        selection: selection,
+        operation: .quickadd,
+        promptTokens: response.promptTokens,
+        completionTokens: response.completionTokens
+      )
+      return try PhotoCaptureParser.decode(response.text, context: context)
+    } catch {
+      let reported = PhotoCaptureParser.isImageRejection(error)
+        ? AIWorkflowError.modelCannotReadPhotos(selection.model)
+        : error
+      recordFailure(reported, repositories: repositories, selection: selection)
+      throw reported
     }
   }
 
@@ -1905,7 +1965,8 @@ actor AIWorkflowService {
     case AIWorkflowError.invalidQuickCaptureResponse,
          AIWorkflowError.invalidSlackResponse,
          AIWorkflowError.invalidCaptureDraftResponse,
-         AIWorkflowError.invalidStandupResponse:
+         AIWorkflowError.invalidStandupResponse,
+         AIWorkflowError.modelCannotReadPhotos:
       return true
     case AIProviderAPIError.decoding, AIProviderAPIError.invalidResponse, AIProviderAPIError.incompleteResponse:
       return true
