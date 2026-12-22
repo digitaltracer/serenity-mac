@@ -136,6 +136,50 @@ final class PhotoCaptureTests: XCTestCase {
     XCTAssertNil(CapturePhoto(imageData: Data("hello".utf8)))
   }
 
+  // MARK: - Paste and drop
+
+  func testPastingPrefersTextUnlessItIsOnlyALink() throws {
+    let pasteboard = NSPasteboard.withUniqueName()
+    defer { pasteboard.releaseGlobally() }
+    let png = Self.png(width: 10, height: 10, alpha: 1)
+
+    func put(_ text: String?) {
+      pasteboard.clearContents()
+      pasteboard.setData(png, forType: .png)
+      if let text { pasteboard.setString(text, forType: .string) }
+    }
+    put(nil)
+    XCTAssertEqual(CapturePhotoSource.data(on: pasteboard), [png])
+    put("https://example.com/board.png")
+    XCTAssertEqual(CapturePhotoSource.data(on: pasteboard), [png])
+    put("A1\tB1")
+    XCTAssertTrue(CapturePhotoSource.data(on: pasteboard).isEmpty)
+  }
+
+  func testCopiedFilesCountOnlyWhenTheyArePictures() throws {
+    let pasteboard = NSPasteboard.withUniqueName()
+    defer { pasteboard.releaseGlobally() }
+    let png = Self.png(width: 10, height: 10, alpha: 1)
+    let picture = try file("board.png", png)
+    let note = try file("note.txt", Data("hi".utf8))
+
+    pasteboard.clearContents()
+    pasteboard.writeObjects([picture as NSURL])
+    XCTAssertEqual(CapturePhotoSource.data(on: pasteboard), [png])
+    pasteboard.clearContents()
+    pasteboard.writeObjects([note as NSURL])
+    XCTAssertTrue(CapturePhotoSource.data(on: pasteboard).isEmpty)
+  }
+
+  func testADroppedPictureFileIsRead() async throws {
+    let png = Self.png(width: 10, height: 10, alpha: 1)
+    let provider = try XCTUnwrap(NSItemProvider(contentsOf: try file("board.png", png)))
+
+    let data = await CapturePhotoSource.data(from: provider)
+
+    XCTAssertEqual(data, png)
+  }
+
   // MARK: - Helpers
 
   private let context = VoiceCaptureContext(projects: [.init(id: "p1", name: "Launch")])

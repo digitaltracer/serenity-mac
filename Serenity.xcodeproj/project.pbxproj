@@ -17,7 +17,9 @@
 		A000000000000000000001F6 /* AppState+DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001F4 /* AppState+DayPlan.swift */; };
 		A000000000000000000001F5 /* AppState+DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001F4 /* AppState+DayPlan.swift */; };
 		A000000000000000000001F3 /* DayPlanViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001F1 /* DayPlanViews.swift */; };
+		A00000000000000000000207 /* PhotoCaptureViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000205 /* PhotoCaptureViews.swift */; };
 		A000000000000000000001F2 /* DayPlanViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001F1 /* DayPlanViews.swift */; };
+		A00000000000000000000206 /* PhotoCaptureViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000205 /* PhotoCaptureViews.swift */; };
 		A000000000000000000001F0 /* DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EE /* DayPlan.swift */; };
 		A000000000000000000001EF /* DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EE /* DayPlan.swift */; };
 		A000000000000000000001ED /* AppState+Nudges.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EB /* AppState+Nudges.swift */; };
@@ -268,6 +270,7 @@
 		A000000000000000000001F7 /* LoginItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginItem.swift; sourceTree = "<group>"; };
 		A000000000000000000001F4 /* AppState+DayPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+DayPlan.swift"; sourceTree = "<group>"; };
 		A000000000000000000001F1 /* DayPlanViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayPlanViews.swift; sourceTree = "<group>"; };
+		A00000000000000000000205 /* PhotoCaptureViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCaptureViews.swift; sourceTree = "<group>"; };
 		A000000000000000000001EE /* DayPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayPlan.swift; sourceTree = "<group>"; };
 		A000000000000000000001EB /* AppState+Nudges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Nudges.swift"; sourceTree = "<group>"; };
 		A000000000000000000001E8 /* NudgeSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NudgeSettingsView.swift; sourceTree = "<group>"; };
@@ -505,6 +508,7 @@
 				A000000000000000000001F9 /* Suggestions.swift */,
 				A000000000000000000001F4 /* AppState+DayPlan.swift */,
 				A000000000000000000001F1 /* DayPlanViews.swift */,
+				A00000000000000000000205 /* PhotoCaptureViews.swift */,
 				A000000000000000000001EE /* DayPlan.swift */,
 				A000000000000000000001EB /* AppState+Nudges.swift */,
 				A000000000000000000001E8 /* NudgeSettingsView.swift */,
@@ -901,6 +905,7 @@
 				A000000000000000000001F8 /* LoginItem.swift in Sources */,
 				A000000000000000000001F5 /* AppState+DayPlan.swift in Sources */,
 				A000000000000000000001F2 /* DayPlanViews.swift in Sources */,
+				A00000000000000000000206 /* PhotoCaptureViews.swift in Sources */,
 				A000000000000000000001EF /* DayPlan.swift in Sources */,
 				A000000000000000000001EC /* AppState+Nudges.swift in Sources */,
 				A000000000000000000001E9 /* NudgeSettingsView.swift in Sources */,
@@ -991,6 +996,7 @@
 				A000000000000000000001FB /* Suggestions.swift in Sources */,
 				A000000000000000000001F6 /* AppState+DayPlan.swift in Sources */,
 				A000000000000000000001F3 /* DayPlanViews.swift in Sources */,
+				A00000000000000000000207 /* PhotoCaptureViews.swift in Sources */,
 				A000000000000000000001F0 /* DayPlan.swift in Sources */,
 				A000000000000000000001ED /* AppState+Nudges.swift in Sources */,
 				A000000000000000000001EA /* NudgeSettingsView.swift in Sources */,

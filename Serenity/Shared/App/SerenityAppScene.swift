@@ -1123,6 +1123,24 @@ enum CaptureCommandMenuKey: Equatable, Sendable {
 #if os(macOS)
 private final class QuickCaptureTextView: NSTextView {
   var focusChanged: ((Bool) -> Void)?
+  var pastePhotos: (([Data]) -> Void)?
+
+  /// Listed so the Paste command stays enabled when only a picture is on the pasteboard.
+  override var readablePasteboardTypes: [NSPasteboard.PasteboardType] {
+    super.readablePasteboardTypes + [.png, .tiff, .fileURL]
+  }
+
+  /// Text only: pictures and files dropped on the editor belong to the capture card around it.
+  override var acceptableDragTypes: [NSPasteboard.PasteboardType] { [.string] }
+
+  override func paste(_ sender: Any?) {
+    let photos = CapturePhotoSource.data(on: .general)
+    if photos.isEmpty {
+      pasteAsPlainText(sender)
+    } else {
+      pastePhotos?(photos)
+    }
+  }
 
   override func becomeFirstResponder() -> Bool {
     let accepted = super.becomeFirstResponder()
@@ -1167,6 +1185,7 @@ private struct QuickCaptureEditor: NSViewRepresentable {
   @Binding var isFocused: Bool
   let fontSize: CGFloat
   var commandKey: (CaptureCommandMenuKey) -> Bool = { _ in false }
+  var pastePhotos: ([Data]) -> Void = { _ in }
 
   func makeCoordinator() -> Coordinator {
     Coordinator(text: $text, isFocused: $isFocused)
@@ -1221,6 +1240,7 @@ private struct QuickCaptureEditor: NSViewRepresentable {
     guard let textView = nsView.documentView as? QuickCaptureTextView else { return }
 
     context.coordinator.commandKey = commandKey
+    textView.pastePhotos = pastePhotos
 
     let contentSize = nsView.contentView.bounds.size
     let targetHeight = max(contentSize.height, textView.frame.height)
@@ -1299,6 +1319,7 @@ private struct QuickCaptureEditor: View {
   let fontSize: CGFloat
   /// Unread here: the command menu is tapped on iPhone, never keyed.
   var commandKey: (CaptureCommandMenuKey) -> Bool = { _ in false }
+  var pastePhotos: ([Data]) -> Void = { _ in }
 
   @FocusState private var editorFocused: Bool
 
@@ -1732,6 +1753,10 @@ private struct HomeSectionView: View {
   @State private var commandMenuSelection = 0
   @State private var commandMenuDismissed = false
   @State private var standupPending = 0
+  @State private var photos: [CapturePhoto] = []
+  @State private var loadingPhotos = false
+  @State private var choosingPhotos = false
+  @State private var photoDropTargeted = false
 
   private let nativeQuickCaptureProviderID = "native"
   static let quickCapturePreviewDateFormatter: DateFormatter = {
@@ -1749,6 +1774,12 @@ private struct HomeSectionView: View {
       }
       if let preview = appState.pendingAIQuickCapturePreview {
         AIQuickCapturePreviewCard(preview: preview) { quickCapture = "" }
+      }
+      if let preview = Binding($appState.pendingPhotoCapture) {
+        PhotoCaptureReviewCard(preview: preview) {
+          quickCapture = ""
+          photos = []
+        }
       }
       TodayNeedsYouPanel(standupPending: standupPending)
       TodayReviewHighlightCard()
@@ -1837,10 +1868,15 @@ private struct HomeSectionView: View {
           text: $quickCapture,
           isFocused: $quickCaptureFocused,
           fontSize: density.quickCaptureEditorFontSize,
-          commandKey: handleCommandMenuKey
+          commandKey: handleCommandMenuKey,
+          pastePhotos: { data in attachPhotos(data.map { item in { item } }) }
         )
           .padding(density.quickCaptureEditorPadding)
           .frame(height: density.quickCaptureEditorHeight)
+      }
+
+      if !photos.isEmpty || loadingPhotos {
+        photoStrip
       }
 
       if let preview = commandPreview {
@@ -1856,6 +1892,7 @@ private struct HomeSectionView: View {
           Spacer()
 
           quickCaptureProviderDropdown
+          photoButton
           voiceCaptureButton
           submitButton
         }
@@ -1868,6 +1905,7 @@ private struct HomeSectionView: View {
           HStack {
             Spacer()
             quickCaptureProviderDropdown
+            photoButton
             voiceCaptureButton
             submitButton
           }
@@ -1889,7 +1927,7 @@ private struct HomeSectionView: View {
     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     .overlay(
       RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .stroke(quickCaptureFocused ? SerenityPalette.accent.opacity(0.7) : SerenityPalette.border.opacity(0.95), lineWidth: 1)
+        .stroke(quickCaptureFocused || photoDropTargeted ? SerenityPalette.accent.opacity(0.7) : SerenityPalette.border.opacity(0.95), lineWidth: 1)
         .allowsHitTesting(false)
     )
     .shadow(color: quickCaptureFocused ? SerenityPalette.captureGlow.opacity(0.42) : SerenityPalette.captureGlow.opacity(0.28), radius: quickCaptureFocused ? 30 : 24)
@@ -1909,6 +1947,81 @@ private struct HomeSectionView: View {
     // The menu hangs past the card, so the card has to outrank the rows below.
     .zIndex(commandMenuMatches.isEmpty ? 0 : 1)
     .animation(.easeInOut(duration: 0.18), value: quickCaptureFocused)
+    .onDrop(of: [.image, .fileURL], isTargeted: $photoDropTargeted) { providers in
+      attachPhotos(providers.map { provider in { await CapturePhotoSource.data(from: provider) } })
+      return true
+    }
+    .fileImporter(isPresented: $choosingPhotos, allowedContentTypes: [.image], allowsMultipleSelection: true) { result in
+      guard case .success(let urls) = result else { return }
+      attachPhotos(urls.map { url in { CapturePhotoSource.data(at: url) } })
+    }
+  }
+
+  private var photoStrip: some View {
+    HStack(spacing: 14) {
+      ForEach(photos) { photo in
+        CapturePhotoThumbnail(photo: photo, size: CGSize(width: 112, height: 84)) {
+          photos.removeAll { $0 == photo }
+        }
+      }
+      if loadingPhotos {
+        ProgressView()
+          .controlSize(.small)
+      }
+      Spacer(minLength: 0)
+    }
+    .padding(.horizontal, 18)
+    .padding(.vertical, 12)
+    .background(
+      LinearGradient(
+        colors: [
+          SerenityPalette.panelBackgroundRaised.opacity(0.9),
+          SerenityPalette.quickCaptureTint,
+        ],
+        startPoint: .leading,
+        endPoint: .trailing
+      )
+    )
+    .disabled(submitting)
+  }
+
+  private var photoButton: some View {
+    Button {
+      choosingPhotos = true
+    } label: {
+      Image(systemName: "photo")
+        .font(SerenityType.scaledSystem(size: 12, weight: .semibold))
+        .foregroundStyle(SerenityPalette.accent)
+        .frame(width: 28, height: 28)
+        .background(Circle().fill(SerenityPalette.panelBackgroundRaised))
+        .overlay(Circle().stroke(SerenityPalette.thinBorder, lineWidth: 1))
+    }
+    .buttonStyle(.plain)
+    .hoverCursor(.pointingHand)
+    .accessibilityLabel("Add a photo")
+    .help("Add a photo to read tasks from. You can also paste or drop one.")
+  }
+
+  private func attachPhotos(_ sources: [() async -> Data?]) {
+    guard !submitting, !loadingPhotos else { return }
+    loadingPhotos = true
+    let room = CapturePhoto.limit - photos.count
+    Task {
+      var unreadable = false
+      for source in sources.prefix(room) {
+        if let data = await source(), let photo = await CapturePhoto.prepare(data) {
+          photos.append(photo)
+        } else {
+          unreadable = true
+        }
+      }
+      loadingPhotos = false
+      if unreadable {
+        appState.showToast("That file couldn't be opened as a picture")
+      } else if sources.count > room {
+        appState.showToast("A capture holds up to \(CapturePhoto.limit) photos")
+      }
+    }
   }
 
   private func commandMenu(_ matches: [CaptureCommandKind]) -> some View {
@@ -2171,6 +2284,9 @@ private struct HomeSectionView: View {
   }
 
   private var canSubmitQuickCapture: Bool {
+    if !photos.isEmpty || loadingPhotos {
+      return !submitting && !loadingPhotos && commandPreview == nil && selectedQuickCaptureCredential != nil
+    }
     guard !submitting, !quickCapture.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
       return false
     }
@@ -2232,10 +2348,17 @@ private struct HomeSectionView: View {
 
   private func submitQuickCapture() async {
     let text = quickCapture.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !text.isEmpty else { return }
+    guard !text.isEmpty || !photos.isEmpty else { return }
 
     submitting = true
     defer { submitting = false }
+
+    if !photos.isEmpty {
+      guard let credential = selectedQuickCaptureCredential else { return }
+      // The text and photos stay put until the tasks are saved, so the request can be changed and re-sent.
+      await appState.submitPhotoCapture(photos, instruction: text, credentialID: credential.id)
+      return
+    }
 
     if await appState.submitCapture(text, credentialID: selectedQuickCaptureCredential?.id) {
       quickCapture = ""
@@ -2245,6 +2368,12 @@ private struct HomeSectionView: View {
   private var quickCaptureHelperText: String {
     if let progress = appState.captureCommandProgress {
       return progress.message
+    }
+    if !photos.isEmpty {
+      if submitting { return "Reading \(photos.count == 1 ? "your photo" : "your photos")…" }
+      if commandPreview != nil { return "Remove the photo to use /slack or /github." }
+      if selectedQuickCaptureCredential == nil { return "Choose an AI provider to read photos." }
+      return "\(photos.count) photo\(photos.count == 1 ? "" : "s") attached. Say what to do with \(photos.count == 1 ? "it" : "them"), then Cmd-Return."
     }
     if let preview = commandPreview {
       return commandHelperText(preview)
@@ -17445,9 +17574,10 @@ struct VoiceCaptureView: View {
   }
 }
 
-private struct VoiceCaptureItemRow: View {
+struct VoiceCaptureItemRow: View {
   @EnvironmentObject private var appState: AppState
   @Binding var item: VoiceCaptureItem
+  var tasksOnly = false
 
   var body: some View {
     HStack(alignment: .top, spacing: 12) {
@@ -17463,18 +17593,20 @@ private struct VoiceCaptureItemRow: View {
 
       VStack(alignment: .leading, spacing: 8) {
         HStack(spacing: 8) {
-          Picker("Kind", selection: kindBinding) {
-            Text("Task").tag(VoiceCaptureItem.Kind.task)
-            Text("Journal").tag(VoiceCaptureItem.Kind.journal)
-            if !appState.voiceCaptureContext.goals.isEmpty {
-              Text("Goal check-in").tag(VoiceCaptureItem.Kind.goalCheckIn)
+          if !tasksOnly {
+            Picker("Kind", selection: kindBinding) {
+              Text("Task").tag(VoiceCaptureItem.Kind.task)
+              Text("Journal").tag(VoiceCaptureItem.Kind.journal)
+              if !appState.voiceCaptureContext.goals.isEmpty {
+                Text("Goal check-in").tag(VoiceCaptureItem.Kind.goalCheckIn)
+              }
+              if !appState.voiceCaptureContext.routines.isEmpty {
+                Text("Routine done").tag(VoiceCaptureItem.Kind.routineDone)
+              }
             }
-            if !appState.voiceCaptureContext.routines.isEmpty {
-              Text("Routine done").tag(VoiceCaptureItem.Kind.routineDone)
-            }
+            .labelsHidden()
+            .fixedSize()
           }
-          .labelsHidden()
-          .fixedSize()
 
           TextField(placeholder, text: $item.text, axis: .vertical)
             .textFieldStyle(.plain)
