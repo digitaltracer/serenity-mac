@@ -519,6 +519,11 @@ if [[ "${SKIP_NOTARIZATION}" == "false" ]]; then
     xcrun stapler validate "${APP_PATH}" | tee "${LOGS_DIR}/staple-validate-app.log"
     nonfatal_spctl_assess "${APP_PATH}" "${LOGS_DIR}/spctl-post-notary.log"
 
+    # The submitted ZIP predates the ticket, and a ZIP cannot be stapled itself.
+    info "Recreating ZIP with the stapled app..."
+    rm -f "${ZIP_PATH}"
+    ditto -c -k --sequesterRsrc --keepParent "${APP_PATH}" "${ZIP_PATH}" | tee "${LOGS_DIR}/zip-recreate.log"
+
     # Empty for zip-only builds, which bash 3.2 treats as unbound under `set -u`.
     for artifact in ${STAPLE_AFTER_NOTARY_PATHS[@]+"${STAPLE_AFTER_NOTARY_PATHS[@]}"}; do
         artifact_name="$(basename "${artifact}")"
