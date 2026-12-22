@@ -47,6 +47,8 @@
   <string>Serenity reads your strength and HIIT workouts, heart rate and active energy so a Watch workout can tick your gym routine and show its numbers.</string>
   <key>NSHealthUpdateUsageDescription</key>
   <string>Serenity only reads workouts to track your gym routine. It does not add or change data in Apple Health.</string>
+  <key>NSCameraUsageDescription</key>
+  <string>Serenity takes photos you attach to a capture, such as a whiteboard, so your AI provider can read tasks from them.</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>Serenity records voice captures so they can be transcribed into tasks, journal entries and check-ins.</string>
   <key>NSSpeechRecognitionUsageDescription</key>

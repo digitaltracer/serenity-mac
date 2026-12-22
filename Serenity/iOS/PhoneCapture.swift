@@ -1,5 +1,6 @@
 #if os(iOS)
 import AVFoundation
+import PhotosUI
 import Speech
 import SwiftUI
 
@@ -19,6 +20,7 @@ final class PhoneCaptureModel: ObservableObject {
   enum Source {
     case typed
     case voice
+    case photo
   }
 
   @Published var phase: Phase = .hidden
@@ -34,6 +36,11 @@ final class PhoneCaptureModel: ObservableObject {
   @Published var armedToCancel = false
   @Published private(set) var recordedSeconds: TimeInterval = 0
   @Published private(set) var source: Source = .voice
+  @Published var photos: [CapturePhoto] = []
+  @Published private(set) var loadingPhotos = false
+  @Published var photoProblem: String?
+  /// Changes when the sheet closes, so work still in flight does not bring it back.
+  private var session = 0
 
   let recorder = VoiceRecorder()
   let live = LiveTranscriber()
@@ -93,14 +100,25 @@ final class PhoneCaptureModel: ObservableObject {
     guard phase == .listening, holding else { return }
     PhoneHaptics.holdRelease()
     if cancel {
-      close()
+      cancelListening()
     } else {
       finish()
     }
   }
 
+  /// Attached photos outlive a cancelled recording; without any, cancelling closes the sheet.
+  func cancelListening() {
+    guard !photos.isEmpty else { return close() }
+    recorder.cancel()
+    live.stop()
+    holding = false
+    armedToCancel = false
+    phase = .typing
+  }
+
   func finish() {
     guard phase == .listening else { return }
+    let current = session
     recordedSeconds = recorder.elapsed
     let liveText = live.text
     live.stop()
@@ -114,12 +132,15 @@ final class PhoneCaptureModel: ObservableObject {
       defer { try? FileManager.default.removeItem(at: url) }
       do {
         let result = try await appState.transcribeVoiceCapture(fileURL: url)
+        guard session == current else { return }
         engineNote = Self.engineNote(result)
-        await sort(result.text)
+        await understand(result.text)
       } catch where !liveText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        guard session == current else { return }
         engineNote = "Used the live transcript: \(error.localizedDescription)"
-        await sort(liveText)
+        await understand(liveText)
       } catch {
+        guard session == current else { return }
         phase = .failed(error.localizedDescription)
       }
     }
@@ -127,9 +148,17 @@ final class PhoneCaptureModel: ObservableObject {
 
   func submitTyped() async {
     let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !typed.isEmpty, let appState else { return }
-    source = .typed
+    guard !loadingPhotos, !typed.isEmpty || !photos.isEmpty, let appState else { return }
     engineNote = nil
+    if !photos.isEmpty {
+      guard PhoneCaptureRoute.route(typed) == .review else {
+        photoProblem = "Remove the photo to use /slack, /github or journal:."
+        return
+      }
+      await readPhotos(typed)
+      return
+    }
+    source = .typed
     if PhoneCaptureRoute.route(typed) == .command {
       close()
       if await appState.submitCapture(typed, credentialID: appState.defaultQuickCaptureCredentialID) {
@@ -144,7 +173,12 @@ final class PhoneCaptureModel: ObservableObject {
     guard let appState, !saving else { return }
     saving = true
     let chosen = items
-    let tag = source == .typed ? "capture" : "voice"
+    let tag: String
+    switch source {
+    case .typed: tag = "capture"
+    case .voice: tag = "voice"
+    case .photo: tag = "photo"
+    }
     Task {
       let saved = await appState.saveVoiceCaptureItems(chosen, tag: tag)
       saving = false
@@ -167,6 +201,29 @@ final class PhoneCaptureModel: ObservableObject {
     splitProblem = nil
     showTranscript = false
     saving = false
+    photos = []
+    loadingPhotos = false
+    photoProblem = nil
+    session += 1
+  }
+
+  func attachPhotos(_ sources: [() async -> Data?]) async {
+    guard !sources.isEmpty, !loadingPhotos else { return }
+    let current = session
+    loadingPhotos = true
+    photoProblem = nil
+    for source in sources.prefix(CapturePhoto.limit - photos.count) {
+      let data = await source()
+      var photo: CapturePhoto?
+      if let data { photo = await CapturePhoto.prepare(data) }
+      guard session == current else { return }
+      if let photo {
+        photos.append(photo)
+      } else {
+        photoProblem = "One of those couldn't be opened as a picture."
+      }
+    }
+    loadingPhotos = false
   }
 
   /// Back to the keyboard with what was typed, or to the microphone for a recording.
@@ -176,6 +233,37 @@ final class PhoneCaptureModel: ObservableObject {
     phase = .typing
     if source == .voice {
       Task { await beginListening(holding: false) }
+    }
+  }
+
+  private func understand(_ heard: String) async {
+    if photos.isEmpty {
+      await sort(heard)
+    } else {
+      await readPhotos(heard)
+    }
+  }
+
+  /// A failure goes back to the sheet with the photos and the words still there.
+  private func readPhotos(_ instruction: String) async {
+    guard let appState else { return }
+    let current = session
+    source = .photo
+    text = instruction
+    transcript = instruction
+    photoProblem = nil
+    splitProblem = nil
+    phase = .working(photos.count == 1 ? "Reading your photo…" : "Reading your photos…")
+    do {
+      let found = try await appState.readPhotoTasks(photos, instruction: instruction)
+      guard session == current else { return }
+      items = found
+      if found.isEmpty { photoProblem = PhotoCaptureParser.nothingFound(photoCount: photos.count) }
+      phase = found.isEmpty ? .typing : .review
+    } catch {
+      guard session == current else { return }
+      photoProblem = error.localizedDescription
+      phase = .typing
     }
   }
 
@@ -282,6 +370,9 @@ struct PhoneCaptureOverlay: View {
   @ObservedObject private var recorder: VoiceRecorder
   @ObservedObject private var live: LiveTranscriber
   @FocusState private var fieldFocused: Bool
+  @State private var showLibrary = false
+  @State private var showCamera = false
+  @State private var picked: [PhotosPickerItem] = []
 
   init(model: PhoneCaptureModel) {
     self.model = model
@@ -299,6 +390,85 @@ struct PhoneCaptureOverlay: View {
         .accessibilityHidden(true)
 
       sheet
+    }
+    .photosPicker(
+      isPresented: $showLibrary,
+      selection: $picked,
+      maxSelectionCount: max(1, CapturePhoto.limit - model.photos.count),
+      matching: .images
+    )
+    .onChange(of: picked) { _, items in
+      guard !items.isEmpty else { return }
+      picked = []
+      Task { await model.attachPhotos(items.map { item in { try? await item.loadTransferable(type: Data.self) } }) }
+    }
+    .fullScreenCover(isPresented: $showCamera) {
+      PhoneCamera { data in
+        showCamera = false
+        guard let data else { return }
+        Task { await model.attachPhotos([{ data }]) }
+      }
+      .ignoresSafeArea()
+    }
+  }
+
+  private func openCamera() {
+    Task {
+      if await AVCaptureDevice.requestAccess(for: .video) {
+        showCamera = true
+      } else {
+        model.photoProblem = "Serenity doesn't have camera access. Allow it in Settings › Serenity › Camera, or choose a photo from your library."
+      }
+    }
+  }
+
+  private func photoMenu<Label: View>(@ViewBuilder label: () -> Label) -> some View {
+    Menu {
+      if UIImagePickerController.isSourceTypeAvailable(.camera) {
+        Button("Take photo", systemImage: "camera", action: openCamera)
+      }
+      Button("Choose from library", systemImage: "photo.on.rectangle") { showLibrary = true }
+    } label: {
+      label()
+    }
+    .disabled(model.loadingPhotos)
+  }
+
+  private var hasPhotos: Bool { !model.photos.isEmpty || model.loadingPhotos }
+
+  private var photoStrip: some View {
+    ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: 14) {
+        ForEach(model.photos) { photo in
+          CapturePhotoThumbnail(photo: photo, size: CGSize(width: 120, height: 90)) {
+            model.photos.removeAll { $0 == photo }
+          }
+        }
+        if model.loadingPhotos {
+          ProgressView()
+            .frame(width: 72, height: 90)
+        } else if model.photos.count < CapturePhoto.limit {
+          photoMenu {
+            VStack(spacing: 4) {
+              Image(systemName: "plus")
+                .font(.system(size: 17, weight: .medium))
+              Text("Add")
+                .font(.system(size: 13))
+            }
+            .foregroundStyle(SerenityPalette.textSecondary)
+            .frame(width: 72, height: 90)
+            .overlay(
+              RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(SerenityPalette.textSecondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+            )
+            .contentShape(Rectangle())
+          }
+          .accessibilityLabel("Add another photo")
+        }
+      }
+      // Room for the remove buttons, which hang past the corners.
+      .padding(.top, 12)
+      .padding(.trailing, 16)
     }
   }
 
@@ -400,6 +570,9 @@ struct PhoneCaptureOverlay: View {
       return "Listening"
     case .review:
       let count = model.items.count
+      if model.source == .photo {
+        return count == 1 ? "1 task found" : "\(count) tasks found"
+      }
       return count == 1 ? "1 thing heard" : "\(count) things heard"
     case .working:
       return "Working on it"
@@ -412,6 +585,9 @@ struct PhoneCaptureOverlay: View {
     if let meeting = appState.meetingFollowUp {
       return "Each task notes it came from \(meeting.title). Nothing is saved yet."
     }
+    if model.source == .photo {
+      return "From your \(model.photos.count == 1 ? "photo" : "photos"). Nothing is saved yet."
+    }
     if model.source == .typed {
       return "From what you typed. Nothing is saved yet."
     }
@@ -420,13 +596,32 @@ struct PhoneCaptureOverlay: View {
 
   private var typingBody: some View {
     VStack(alignment: .leading, spacing: 14) {
+      if hasPhotos { photoStrip }
+
       HStack(spacing: 8) {
-        TextField("Type a task, a note, a check-in…", text: $model.text)
+        if !hasPhotos {
+          photoMenu {
+            Image(systemName: "camera")
+              .font(.system(size: 18, weight: .medium))
+              .foregroundStyle(SerenityPalette.accent)
+              .frame(width: 44, height: 44)
+              .contentShape(Rectangle())
+          }
+          .accessibilityLabel("Add a photo")
+        }
+        TextField(hasPhotos ? "What should Serenity do with it?" : "Type a task, a note, a check-in…", text: $model.text, axis: hasPhotos ? .vertical : .horizontal)
           .font(.system(size: 16))
+          .lineLimit(hasPhotos ? 1...3 : 1...1)
           .focused($fieldFocused)
           .submitLabel(.send)
           .onSubmit { Task { await model.submitTyped() } }
-          .padding(.leading, 14)
+          // A field that wraps types a line break on Send instead of submitting.
+          .onChange(of: model.text) { old, new in
+            guard hasPhotos, new == old + "\n" else { return }
+            model.text = old
+            Task { await model.submitTyped() }
+          }
+          .padding(.leading, hasPhotos ? 14 : 0)
           .frame(minHeight: 44)
         Button {
           Task { await model.submitTyped() }
@@ -438,31 +633,43 @@ struct PhoneCaptureOverlay: View {
             .background(SerenityPalette.primaryActionBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
-        .disabled(trimmedText.isEmpty)
-        .opacity(trimmedText.isEmpty ? 0.45 : 1)
-        .accessibilityLabel("Sort what I typed")
+        .disabled(!canSend)
+        .opacity(canSend ? 1 : 0.45)
+        .accessibilityLabel(hasPhotos ? "Read the photo" : "Sort what I typed")
       }
       .padding(4)
       .background(SerenityPalette.inputBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
       .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(SerenityPalette.border, lineWidth: 1))
 
-      Text("Say several things at once: a task with a day, how far you ran, how you feel. Serenity sorts them before anything is saved.")
-        .font(SerenityType.body)
-        .foregroundStyle(SerenityPalette.textSecondary)
-        .fixedSize(horizontal: false, vertical: true)
+      if let problem = model.photoProblem {
+        Text(problem)
+          .font(SerenityType.body)
+          .foregroundStyle(SerenityPalette.attention)
+          .fixedSize(horizontal: false, vertical: true)
+      } else {
+        Text(hasPhotos
+          ? "Say what to do with the photo, or send it on its own to get the tasks in it."
+          : "Say several things at once: a task with a day, how far you ran, how you feel. Serenity sorts them before anything is saved.")
+          .font(SerenityType.body)
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .fixedSize(horizontal: false, vertical: true)
+      }
 
-      micArea(hint: "Tap to talk, or hold and let go to sort")
+      micArea(hint: hasPhotos ? "Or tap or hold to say it" : "Tap to talk, or hold and let go to sort", diameter: hasPhotos ? 72 : 104)
 
-      Text("Also on the Lock Screen and the Home Screen widget")
-        .font(.system(size: 13))
-        .foregroundStyle(SerenityPalette.textSecondary)
-        .frame(maxWidth: .infinity)
+      if !hasPhotos {
+        Text("Also on the Lock Screen and the Home Screen widget")
+          .font(.system(size: 13))
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .frame(maxWidth: .infinity)
+      }
     }
     .onAppear { fieldFocused = true }
   }
 
-  private var trimmedText: String {
-    model.text.trimmingCharacters(in: .whitespacesAndNewlines)
+  private var canSend: Bool {
+    guard !model.loadingPhotos else { return false }
+    return !model.photos.isEmpty || !model.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
 
   private var listeningBody: some View {
@@ -493,7 +700,7 @@ struct PhoneCaptureOverlay: View {
 
       if !model.holding {
         HStack(spacing: 10) {
-          Button("Cancel") { model.close() }
+          Button("Cancel") { model.cancelListening() }
             .buttonStyle(SerenitySecondaryButtonStyle())
             .frame(maxWidth: .infinity)
           Button("Stop and sort") { model.finish() }
@@ -505,11 +712,11 @@ struct PhoneCaptureOverlay: View {
     }
   }
 
-  private func micArea(hint: String) -> some View {
+  private func micArea(hint: String, diameter: CGFloat = 104) -> some View {
     VStack(spacing: 10) {
       PhoneCaptureButton(
         model: model,
-        diameter: 104,
+        diameter: diameter,
         symbol: model.phase == .listening && !model.holding ? "stop.fill" : "mic.fill"
       )
       .overlay(
@@ -530,6 +737,9 @@ struct PhoneCaptureOverlay: View {
     VStack(alignment: .leading, spacing: 10) {
       ScrollView {
         VStack(alignment: .leading, spacing: 10) {
+          if model.source == .photo {
+            photoRequest
+          }
           if let note = model.engineNote {
             Label(note, systemImage: "waveform")
               .font(SerenityType.body)
@@ -547,22 +757,24 @@ struct PhoneCaptureOverlay: View {
               .foregroundStyle(SerenityPalette.textSecondary)
           }
           ForEach($model.items) { $item in
-            PhoneHeardItemCard(item: $item)
+            PhoneHeardItemCard(item: $item, tasksOnly: model.source == .photo)
           }
 
-          Button(model.showTranscript ? "Hide transcript" : (model.source == .typed ? "Show what you typed" : "Show transcript")) {
-            model.showTranscript.toggle()
-          }
-          .font(SerenityType.bodyMedium)
-          .foregroundStyle(SerenityPalette.accent)
-          .frame(minHeight: 44)
+          if model.source != .photo {
+            Button(model.showTranscript ? "Hide transcript" : (model.source == .typed ? "Show what you typed" : "Show transcript")) {
+              model.showTranscript.toggle()
+            }
+            .font(SerenityType.bodyMedium)
+            .foregroundStyle(SerenityPalette.accent)
+            .frame(minHeight: 44)
 
-          if model.showTranscript {
-            Text(model.transcript)
-              .font(SerenityType.body)
-              .foregroundStyle(SerenityPalette.textSecondary)
-              .textSelection(.enabled)
-              .fixedSize(horizontal: false, vertical: true)
+            if model.showTranscript {
+              Text(model.transcript)
+                .font(SerenityType.body)
+                .foregroundStyle(SerenityPalette.textSecondary)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            }
           }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -570,7 +782,7 @@ struct PhoneCaptureOverlay: View {
       .scrollDismissesKeyboard(.interactively)
 
       HStack(spacing: 10) {
-        Button(model.source == .typed ? "Edit text" : "Record again") { model.again() }
+        Button(againTitle) { model.again() }
           .buttonStyle(SerenitySecondaryButtonStyle())
           .frame(maxWidth: .infinity)
         Button(saveTitle) { model.save() }
@@ -578,6 +790,28 @@ struct PhoneCaptureOverlay: View {
           .frame(maxWidth: .infinity)
           .disabled(model.saving || !model.items.contains(where: \.include))
       }
+    }
+  }
+
+  private var photoRequest: some View {
+    HStack(alignment: .top, spacing: 12) {
+      ForEach(model.photos.prefix(2)) { photo in
+        CapturePhotoThumbnail(photo: photo, size: CGSize(width: 92, height: 69))
+      }
+      if !model.transcript.isEmpty {
+        Text("“\(model.transcript)”")
+          .font(SerenityType.body)
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .lineLimit(4)
+      }
+    }
+  }
+
+  private var againTitle: String {
+    switch model.source {
+    case .typed: return "Edit text"
+    case .voice: return "Record again"
+    case .photo: return "Edit request"
     }
   }
 
@@ -603,10 +837,39 @@ struct PhoneCaptureOverlay: View {
   }
 }
 
+private struct PhoneCamera: UIViewControllerRepresentable {
+  /// Nil when the person backs out without a picture.
+  let onFinish: (Data?) -> Void
+
+  func makeCoordinator() -> Coordinator { Coordinator(onFinish: onFinish) }
+
+  func makeUIViewController(context: Context) -> UIImagePickerController {
+    let picker = UIImagePickerController()
+    picker.sourceType = .camera
+    picker.delegate = context.coordinator
+    return picker
+  }
+
+  func updateUIViewController(_ picker: UIImagePickerController, context: Context) {}
+
+  final class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+    let onFinish: (Data?) -> Void
+
+    init(onFinish: @escaping (Data?) -> Void) { self.onFinish = onFinish }
+
+    func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+      onFinish((info[.originalImage] as? UIImage)?.jpegData(compressionQuality: 0.95))
+    }
+
+    func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { onFinish(nil) }
+  }
+}
+
 /// One guess in "what Serenity heard": kind, editable text and the details it picked up.
 private struct PhoneHeardItemCard: View {
   @EnvironmentObject private var appState: AppState
   @Binding var item: VoiceCaptureItem
+  var tasksOnly = false
 
   var body: some View {
     let context = appState.voiceCaptureContext
@@ -630,17 +893,19 @@ private struct PhoneHeardItemCard: View {
             .tracking(0.8)
             .foregroundStyle(SerenityPalette.textSecondary)
           Spacer()
-          Menu {
-            ForEach(availableKinds(context), id: \.self) { kind in
-              Button(kindTitle(kind)) { change(to: kind, context: context) }
+          if !tasksOnly {
+            Menu {
+              ForEach(availableKinds(context), id: \.self) { kind in
+                Button(kindTitle(kind)) { change(to: kind, context: context) }
+              }
+            } label: {
+              Text("Change")
+                .font(SerenityType.bodyMedium)
+                .foregroundStyle(SerenityPalette.accent)
+                .frame(minHeight: 32)
             }
-          } label: {
-            Text("Change")
-              .font(SerenityType.bodyMedium)
-              .foregroundStyle(SerenityPalette.accent)
-              .frame(minHeight: 32)
+            .accessibilityLabel("Change what this is")
           }
-          .accessibilityLabel("Change what this is")
         }
 
         TextField(placeholder, text: $item.text, axis: .vertical)
