@@ -519,7 +519,8 @@ if [[ "${SKIP_NOTARIZATION}" == "false" ]]; then
     xcrun stapler validate "${APP_PATH}" | tee "${LOGS_DIR}/staple-validate-app.log"
     nonfatal_spctl_assess "${APP_PATH}" "${LOGS_DIR}/spctl-post-notary.log"
 
-    for artifact in "${STAPLE_AFTER_NOTARY_PATHS[@]}"; do
+    # Empty for zip-only builds, which bash 3.2 treats as unbound under `set -u`.
+    for artifact in ${STAPLE_AFTER_NOTARY_PATHS[@]+"${STAPLE_AFTER_NOTARY_PATHS[@]}"}; do
         artifact_name="$(basename "${artifact}")"
         info "Stapling notarization ticket: ${artifact_name}"
         xcrun stapler staple "${artifact}" | tee "${LOGS_DIR}/staple-${artifact_name}.log"
