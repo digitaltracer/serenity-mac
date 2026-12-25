@@ -29,6 +29,43 @@ final class TodayBriefingTests: XCTestCase {
     )
   }
 
+  func testDaySheetPutsUntimedTasksAfterTimedOnesAndSplitsAtNow() {
+    let tasks = [task("any", due: date(0)), task("late", due: date(17)), task("early", due: date(11))]
+    let split = DaySheet.splitToday(tasks, now: date(12, 40), calendar: calendar)
+    XCTAssertEqual(split.past.map(\.id), ["early"])
+    XCTAssertEqual(split.ahead.map(\.id), ["late"])
+    XCTAssertEqual(split.untimed.map(\.id), ["any"])
+  }
+
+  func testDaySheetGutterAndSummaryWords() {
+    let us = Locale(identifier: "en_US")
+    func gutter(_ due: Date?, _ band: DaySheet.Band) -> String {
+      DaySheet.gutter(for: task("t", due: due), in: band, now: date(12), calendar: calendar, locale: us)
+    }
+    func summary(_ dues: [Date?], _ band: DaySheet.Band) -> String {
+      DaySheet.summary(of: dues.map { task("t", due: $0) }, in: band, now: date(12), calendar: calendar, locale: us)
+    }
+    func day(_ offset: Double) -> Date { date(0).addingTimeInterval(offset * 86_400) }
+
+    XCTAssertEqual(gutter(day(-1), .overdue), "Yesterday")
+    XCTAssertEqual(gutter(day(-3), .overdue), "Sun")
+    // A weekday would point at the wrong week.
+    XCTAssertEqual(gutter(day(-10), .overdue), "Nov 1")
+    XCTAssertEqual(gutter(day(-400), .overdue), "Oct 2025")
+    XCTAssertEqual(gutter(date(0), .today), "Any time")
+    XCTAssertTrue(gutter(date(15), .today).hasPrefix("3:00"))
+    XCTAssertEqual(gutter(day(2), .upcoming), "Fri")
+    XCTAssertEqual(gutter(nil, .inbox), "")
+
+    XCTAssertEqual(summary([day(-3), day(-1)], .overdue), "2 tasks, oldest from Sunday")
+    XCTAssertEqual(summary([day(-1)], .overdue), "1 task, from yesterday")
+    XCTAssertEqual(summary([date(0), date(11), date(17)], .today), "3 tasks, 2 with a time")
+    XCTAssertEqual(summary([date(0)], .today), "1 task")
+    XCTAssertEqual(summary([day(1), day(4)], .upcoming), "2 tasks, next tomorrow")
+    XCTAssertEqual(summary([day(2)], .upcoming), "1 task, on Friday")
+    XCTAssertEqual(summary([nil, nil], .inbox), "2 tasks without a date")
+  }
+
   func testPlanSplitsTimedFromUntimedAndMarksCalendarEvents() {
     let tasks = [
       task("standup", due: date(9, 30), tags: ["google-calendar"]),

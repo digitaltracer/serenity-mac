@@ -324,6 +324,86 @@ extension TodayBriefing {
   }
 }
 
+/// The words and order of Today's task bands on the Mac.
+enum DaySheet {
+  enum Band {
+    case overdue
+    case today
+    case upcoming
+    case inbox
+  }
+
+  /// Timed tasks in time order, split where "now" falls, then the ones with no time.
+  static func splitToday(_ tasks: [TaskEntity], now: Date = Date(), calendar: Calendar = .current)
+    -> (past: [TaskEntity], ahead: [TaskEntity], untimed: [TaskEntity]) {
+    let timed = tasks.filter { isTimed($0, calendar: calendar) }.sorted { ($0.dueDate ?? now) < ($1.dueDate ?? now) }
+    return (
+      timed.filter { ($0.dueDate ?? now) <= now },
+      timed.filter { ($0.dueDate ?? now) > now },
+      tasks.filter { !isTimed($0, calendar: calendar) }
+    )
+  }
+
+  static func gutter(
+    for task: TaskEntity, in band: Band, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .autoupdatingCurrent
+  ) -> String {
+    guard let due = task.dueDate else { return "" }
+    switch band {
+    case .overdue:
+      let days = daysLate(due, now: now, calendar: calendar)
+      if days <= 1 { return "Yesterday" }
+      if days < 7 { return due.formatted(style(calendar, locale).weekday(.abbreviated)) }
+      return calendar.isDate(due, equalTo: now, toGranularity: .year)
+        ? due.formatted(style(calendar, locale).day().month(.abbreviated))
+        : due.formatted(style(calendar, locale).month(.abbreviated).year())
+    case .today:
+      return isTimed(task, calendar: calendar) ? due.formatted(style(calendar, locale).hour().minute()) : "Any time"
+    case .upcoming:
+      return due.formatted(style(calendar, locale).weekday(.abbreviated))
+    case .inbox:
+      return ""
+    }
+  }
+
+  /// `tasks` come sorted by due date, as `AppState` hands them over.
+  static func summary(
+    of tasks: [TaskEntity], in band: Band, now: Date = Date(), calendar: Calendar = .current, locale: Locale = .autoupdatingCurrent
+  ) -> String {
+    let count = tasks.count == 1 ? "1 task" : "\(tasks.count) tasks"
+    switch band {
+    case .overdue:
+      guard let oldest = tasks.first?.dueDate else { return count }
+      let days = daysLate(oldest, now: now, calendar: calendar)
+      let day = days <= 1 ? "yesterday"
+        : days < 7 ? oldest.formatted(style(calendar, locale).weekday(.wide))
+        : oldest.formatted(style(calendar, locale).day().month(.wide))
+      return tasks.count == 1 || days <= 1 ? "\(count), from \(day)" : "\(count), oldest from \(day)"
+    case .today:
+      let timed = tasks.filter { isTimed($0, calendar: calendar) }.count
+      return timed == 0 ? count : "\(count), \(timed) with a time"
+    case .upcoming:
+      guard let first = tasks.first?.dueDate else { return count }
+      let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) ?? now
+      let day = calendar.isDate(first, inSameDayAs: tomorrow) ? "tomorrow" : "on \(first.formatted(style(calendar, locale).weekday(.wide)))"
+      return tasks.count == 1 ? "\(count), \(day)" : "\(count), next \(day)"
+    case .inbox:
+      return "\(count) without a date"
+    }
+  }
+
+  static func isTimed(_ task: TaskEntity, calendar: Calendar = .current) -> Bool {
+    task.dueDate.map { NudgePlan.isTimed($0, calendar: calendar) } ?? false
+  }
+
+  private static func daysLate(_ due: Date, now: Date, calendar: Calendar) -> Int {
+    calendar.dateComponents([.day], from: calendar.startOfDay(for: due), to: calendar.startOfDay(for: now)).day ?? 0
+  }
+
+  private static func style(_ calendar: Calendar, _ locale: Locale) -> Date.FormatStyle {
+    Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+  }
+}
+
 enum WeeklyReview {
   /// Weeks start on Monday here whatever the locale, so "this week" means the same on every device.
   static var calendar: Calendar {

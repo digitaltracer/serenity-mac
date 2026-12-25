@@ -175,6 +175,11 @@ enum SerenityUI {
       light: (0.62, 0.35, 0.04, 1.0),
       dark: \.attention
     )
+    /// Past its date. #C0342B in light keeps 4.5:1 on every light surface.
+    static let overdue = SerenityUI.dynamicColor(
+      light: (0.753, 0.204, 0.169, 1.0),
+      dark: \.overdue
+    )
   }
 
   enum Typography {
@@ -220,6 +225,7 @@ fileprivate struct SerenityDarkPalette {
   let textOnInteractiveSurface: SerenityNativeColor
   let routineAccent: SerenityNativeColor
   let attention: SerenityNativeColor
+  let overdue: SerenityNativeColor
   let captureGlow: SerenityNativeColor
   var clear: SerenityNativeColor { .clear }
 
@@ -249,6 +255,7 @@ fileprivate struct SerenityDarkPalette {
     textOnInteractiveSurface: srgb(242, 244, 248),
     routineAccent: srgb(27, 156, 116),
     attention: srgb(240, 184, 102),
+    overdue: srgb(255, 105, 97),
     captureGlow: srgb(141, 180, 255)
   )
 
@@ -274,6 +281,7 @@ fileprivate struct SerenityDarkPalette {
     textOnInteractiveSurface: srgb(245, 245, 245),
     routineAccent: srgb(27, 156, 116),
     attention: srgb(240, 184, 102),
+    overdue: srgb(255, 105, 97),
     captureGlow: .clear
   )
 

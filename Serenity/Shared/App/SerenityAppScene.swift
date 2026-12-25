@@ -5170,18 +5170,18 @@ private struct TodayOverviewView: View {
 
   @State private var expandedTaskID: String?
 
-  private var bands: [Band] {
+  private var bands: [(kind: DaySheet.Band, tasks: [TaskEntity])] {
     [
-      Band(kind: .overdue, tasks: appState.overdueTasks),
-      Band(kind: .today, tasks: appState.todayTasks),
-      Band(kind: .upcoming, tasks: appState.upcomingTasks),
-      Band(kind: .inbox, tasks: appState.inboxTasks),
+      (.overdue, appState.overdueTasks),
+      (.today, appState.todayTasks),
+      (.upcoming, appState.upcomingTasks),
+      (.inbox, appState.inboxTasks),
     ]
     .filter { !$0.tasks.isEmpty }
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
+    VStack(alignment: .leading, spacing: 18) {
       if bands.isEmpty {
         SerenityEmptyState(
           icon: "checkmark.circle",
@@ -5195,104 +5195,121 @@ private struct TodayOverviewView: View {
           .hoverCursor(.pointingHand)
         }
       } else {
-        ForEach(bands) { band in
-          bandPanel(band)
+        ForEach(bands, id: \.kind) { band in
+          bandSection(band.kind, tasks: band.tasks)
         }
       }
     }
   }
 
-  private func bandPanel(_ band: Band) -> some View {
-    VStack(alignment: .leading, spacing: 10) {
-      HStack(spacing: 8) {
-        Image(systemName: band.kind.systemImage)
-          .font(SerenityType.scaledSystem(size: 13, weight: .semibold))
-          .foregroundStyle(band.kind.tint)
-        Text(band.kind.title)
-          .font(SerenityType.sectionTitle)
-        Text("\(band.tasks.count)")
-          .font(SerenityType.caption)
+  private func bandSection(_ kind: DaySheet.Band, tasks: [TaskEntity]) -> some View {
+    VStack(alignment: .leading, spacing: 1) {
+      HStack(alignment: .firstTextBaseline, spacing: 10) {
+        Text(title(of: kind))
+          .font(.system(size: 14, weight: .semibold))
+        Text(DaySheet.summary(of: tasks, in: kind))
+          .font(.system(size: 12))
           .foregroundStyle(SerenityPalette.textSecondary)
-          .padding(.horizontal, 7)
-          .padding(.vertical, 2)
-          .background(SerenityPalette.panelBackgroundRaised, in: Capsule())
-        Spacer()
+        Spacer(minLength: 8)
+        if kind == .overdue {
+          Button(tasks.count == 1 ? "Move to today" : tasks.count == 2 ? "Move both to today" : "Move all to today") {
+            moveToToday(tasks)
+          }
+          .buttonStyle(.plain)
+          .font(.system(size: 12, weight: .medium))
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .hoverCursor(.pointingHand)
+        }
       }
+      .padding(.horizontal, 8)
+      .padding(.bottom, 6)
 
-      VStack(alignment: .leading, spacing: 8) {
-        ForEach(band.tasks) { task in
-          taskRow(task, in: band.kind)
+      if kind == .today {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+          todayRows(tasks, now: context.date)
+        }
+      } else {
+        ForEach(tasks) { task in
+          row(task, in: kind)
         }
       }
     }
-    .padding(16)
+    .padding(.leading, 16)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(SerenityPalette.panelBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 14, style: .continuous)
-        .stroke(SerenityPalette.border, lineWidth: 1)
+    .overlay(alignment: .leading) {
+      Rectangle()
+        .fill(kind == .overdue ? SerenityPalette.overdue : SerenityPalette.textSecondary.opacity(0.3))
+        .frame(width: 2)
+    }
+  }
+
+  private func todayRows(_ tasks: [TaskEntity], now: Date) -> some View {
+    let split = DaySheet.splitToday(tasks, now: now)
+    return VStack(alignment: .leading, spacing: 1) {
+      ForEach(split.past) { row($0, in: .today) }
+      if !split.past.isEmpty || !split.ahead.isEmpty {
+        nowLine(now)
+      }
+      ForEach(split.ahead) { row($0, in: .today) }
+      ForEach(split.untimed) { row($0, in: .today) }
+    }
+  }
+
+  private func nowLine(_ now: Date) -> some View {
+    HStack(spacing: 8) {
+      Text("Now \(now.formatted(date: .omitted, time: .shortened))")
+        .font(.system(size: 11))
+        .monospacedDigit()
+        .foregroundStyle(SerenityPalette.accent)
+        .fixedSize()
+      Rectangle()
+        .fill(SerenityPalette.accent.opacity(0.45))
+        .frame(height: 1)
+        .accessibilityHidden(true)
+    }
+    .padding(.horizontal, 8)
+    .frame(height: 18)
+  }
+
+  private func row(_ task: TaskEntity, in kind: DaySheet.Band) -> some View {
+    TaskLineRow(
+      task: task,
+      project: appState.projects.first { $0.id == task.projectId },
+      gutter: DaySheet.gutter(for: task, in: kind),
+      gutterColor: gutterColor(task, in: kind),
+      isExpanded: expandedTaskID == task.id,
+      onToggleExpanded: { toggleExpansion(of: task) },
+      onEditTask: onEditTask
     )
   }
 
-  private func taskRow(_ task: TaskEntity, in kind: Band.Kind) -> some View {
-    let isExpanded = expandedTaskID == task.id
+  private func title(of kind: DaySheet.Band) -> String {
+    switch kind {
+    case .overdue: return "Overdue"
+    case .today: return "Today"
+    case .upcoming: return "Next 7 days"
+    case .inbox: return "Inbox"
+    }
+  }
 
-    return VStack(alignment: .leading, spacing: 12) {
-      HStack(spacing: 10) {
-        Button {
-          Task { await appState.toggleTaskCompletion(id: task.id) }
-        } label: {
-          SerenityCheckbox(isOn: task.completed)
+  private func gutterColor(_ task: TaskEntity, in kind: DaySheet.Band) -> Color {
+    switch kind {
+    case .overdue: return SerenityPalette.overdue
+    case .today where !DaySheet.isTimed(task): return SerenityPalette.textSecondary.opacity(0.7)
+    default: return SerenityPalette.textSecondary
+    }
+  }
+
+  private func moveToToday(_ tasks: [TaskEntity]) {
+    let previous = tasks.map { ($0.id, $0.dueDate) }
+    Task {
+      for task in tasks { await appState.scheduleTask(id: task.id, on: Date()) }
+      appState.offerUndo(tasks.count == 1 ? "Moved 1 task to today" : "Moved \(tasks.count) tasks to today") { [weak appState] in
+        for (id, due) in previous {
+          await appState?.adjustTask(id: id) { $0.dueDate = due }
         }
-        .buttonStyle(.plain)
-        .hoverCursor(.pointingHand)
-        .accessibilityLabel(task.completed ? "Mark \(task.title) incomplete" : "Mark \(task.title) complete")
-
-        Text(task.title)
-          .strikethrough(task.completed, color: SerenityPalette.textSecondary)
-          .foregroundStyle(task.completed ? SerenityPalette.textSecondary : SerenityPalette.textPrimary)
-          .lineLimit(1)
-
-        Spacer(minLength: 8)
-
-        if let dueDate = task.dueDate {
-          Text(SerenityDateText.dueWithTime(dueDate))
-            .font(SerenityType.caption)
-            .foregroundStyle(kind == .overdue ? Color.red.opacity(0.9) : SerenityPalette.textSecondary)
-        }
-
-        FocusOnTaskButton(task: task)
-
-        Button {
-          toggleExpansion(of: task)
-        } label: {
-          Image(systemName: "chevron.right")
-            .font(SerenityType.scaledSystem(size: 11, weight: .semibold))
-            .foregroundStyle(SerenityPalette.textSecondary)
-            .rotationEffect(.degrees(isExpanded ? 90 : 0))
-            .frame(width: 22, height: 22)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .hoverCursor(.pointingHand)
-        .accessibilityLabel(isExpanded ? "Collapse task details" : "Expand task details")
-        .accessibilityValue(task.title)
-      }
-      // The whole row opens the task, not just the chevron: the band rows are
-      // what you reach for on Home.
-      .contentShape(Rectangle())
-      .hoverCursor(.pointingHand)
-      .onTapGesture {
-        toggleExpansion(of: task)
-      }
-
-      if isExpanded {
-        TaskDetailPanel(task: task, onEditTask: onEditTask)
       }
     }
-    .padding(.horizontal, 14)
-    .padding(.vertical, 12)
-    .background(SerenityPalette.innerCardBackground, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
   }
 
   private func toggleExpansion(of task: TaskEntity) {
@@ -5300,56 +5317,164 @@ private struct TodayOverviewView: View {
       expandedTaskID = expandedTaskID == task.id ? nil : task.id
     }
   }
+}
 
-  struct Band: Identifiable {
-    enum Kind {
-      case overdue
-      case today
-      case upcoming
-      case inbox
+/// One task on one line: when, checkbox, title, then project and priority in fixed columns
+/// so they line up down a list. The details open underneath. Type sizes are fixed, outside the
+/// small-laptop scale, which made one-line rows too small to read.
+private struct TaskLineRow: View {
+  let task: TaskEntity
+  let project: ProjectEntity?
+  let gutter: String
+  let gutterColor: Color
+  let isExpanded: Bool
+  let onToggleExpanded: () -> Void
+  let onEditTask: (TaskEntity) -> Void
 
-      var title: String {
-        switch self {
-        case .overdue:
-          return "Overdue"
-        case .today:
-          return "Today"
-        case .upcoming:
-          return "Next 7 days"
-        case .inbox:
-          return "Inbox"
-        }
+  @EnvironmentObject private var appState: AppState
+  @State private var hovering = false
+
+  private static let gutterWidth: CGFloat = 66
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      line
+      if isExpanded {
+        TaskDetailPanel(task: task, onEditTask: onEditTask)
+          .padding(.leading, 8 + Self.gutterWidth + 10)
+          .padding(.trailing, 8)
+          .padding(.top, 6)
+          .padding(.bottom, 14)
       }
+    }
+  }
 
-      var systemImage: String {
-        switch self {
-        case .overdue:
-          return "exclamationmark.triangle.fill"
-        case .today:
-          return "sun.max.fill"
-        case .upcoming:
-          return "calendar"
-        case .inbox:
-          return "tray"
-        }
+  private var line: some View {
+    HStack(spacing: 10) {
+      Text(gutter)
+        .font(.system(size: 12))
+        .monospacedDigit()
+        .foregroundStyle(gutterColor)
+        .lineLimit(1)
+        .frame(width: Self.gutterWidth, alignment: .leading)
+        .help(task.dueDate.map { SerenityDateText.dueWithTime($0) } ?? "")
+
+      Button {
+        Task { await appState.toggleTaskCompletion(id: task.id) }
+      } label: {
+        SerenityCheckbox(isOn: task.completed)
       }
+      .buttonStyle(.plain)
+      .hoverCursor(.pointingHand)
+      .accessibilityLabel(task.completed ? "Mark \(task.title) incomplete" : "Mark \(task.title) complete")
 
-      var tint: Color {
-        switch self {
-        case .overdue:
-          return .red
-        case .today:
-          return SerenityPalette.accent
-        case .upcoming, .inbox:
-          return SerenityPalette.textSecondary
+      Text(task.title)
+        .font(.system(size: 14))
+        .strikethrough(task.completed, color: SerenityPalette.textSecondary)
+        .foregroundStyle(task.completed ? SerenityPalette.textSecondary : SerenityPalette.textPrimary)
+        .lineLimit(1)
+        // The buttons on the right only exist under a pointer, so VoiceOver opens the row here.
+        .accessibilityAddTraits(.isButton)
+        .accessibilityValue(isExpanded ? "Expanded" : "Collapsed")
+        .accessibilityAction { onToggleExpanded() }
+
+      if !task.subtasks.isEmpty { subtaskProgress }
+
+      Spacer(minLength: 8)
+
+      actions
+      projectColumn
+      priorityColumn
+    }
+    .padding(.horizontal, 8)
+    .frame(minHeight: 34)
+    .background(hovering ? SerenityPalette.innerCardBackground : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    // The whole row opens the task, not just the chevron.
+    .contentShape(Rectangle())
+    .hoverCursor(.pointingHand)
+    .onHover { hovering = $0 }
+    .onTapGesture(perform: onToggleExpanded)
+  }
+
+  private var subtaskProgress: some View {
+    let done = task.subtasks.filter(\.completed).count
+    return HStack(spacing: 6) {
+      ZStack {
+        Circle().fill(SerenityPalette.textSecondary.opacity(0.25))
+        // A stroke as wide as the radius fills the slice like a pie.
+        Circle()
+          .trim(from: 0, to: CGFloat(done) / CGFloat(task.subtasks.count))
+          .stroke(SerenityPalette.textSecondary, lineWidth: 5.5)
+          .rotationEffect(.degrees(-90))
+          .frame(width: 5.5, height: 5.5)
+      }
+      .frame(width: 11, height: 11)
+      .accessibilityHidden(true)
+      Text("\(done) of \(task.subtasks.count)")
+        .font(.system(size: 12))
+        .foregroundStyle(SerenityPalette.textSecondary)
+    }
+    .fixedSize()
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("\(done) of \(task.subtasks.count) subtasks done")
+  }
+
+  private var actions: some View {
+    HStack(spacing: 2) {
+      FocusOnTaskButton(task: task)
+        .opacity(hovering || appState.isFocusing(onTask: task.id) ? 1 : 0)
+      if !task.completed {
+        SnoozeMenu(subject: task.title, iconOnly: true) { day in
+          Task { await appState.snoozeTask(id: task.id, until: day) }
+        }
+        .opacity(hovering ? 1 : 0)
+      }
+      Button(action: onToggleExpanded) {
+        Image(systemName: "chevron.right")
+          .font(SerenityType.scaledSystem(size: 11, weight: .semibold))
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .rotationEffect(.degrees(isExpanded ? 90 : 0))
+          .frame(width: 22, height: 22)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .hoverCursor(.pointingHand)
+      .accessibilityLabel(isExpanded ? "Collapse task details" : "Expand task details")
+      .accessibilityValue(task.title)
+      .opacity(hovering || isExpanded ? 1 : 0)
+    }
+  }
+
+  private var projectColumn: some View {
+    HStack(spacing: 6) {
+      if let project {
+        Circle()
+          .fill(ProjectColorCodec.color(from: project.color) ?? SerenityPalette.accent)
+          .frame(width: 6, height: 6)
+        Text(project.name)
+          .font(.system(size: 12))
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .lineLimit(1)
+      }
+    }
+    .frame(width: 88, alignment: .leading)
+  }
+
+  /// Medium is the default, so it says nothing.
+  private var priorityColumn: some View {
+    HStack(alignment: .bottom, spacing: 1.5) {
+      if task.priority != .medium {
+        ForEach(0..<3, id: \.self) { bar in
+          RoundedRectangle(cornerRadius: 1)
+            .fill(task.priority == .high || bar == 0 ? SerenityPalette.textPrimary : SerenityPalette.textSecondary.opacity(0.4))
+            .frame(width: 3, height: CGFloat(5 + bar * 3))
         }
       }
     }
-
-    let kind: Kind
-    let tasks: [TaskEntity]
-
-    var id: String { kind.title }
+    .frame(width: 13, height: 11, alignment: .bottomLeading)
+    .accessibilityElement()
+    .accessibilityLabel("\(task.priority.rawValue.capitalized) priority")
+    .accessibilityHidden(task.priority == .medium)
   }
 }
 
@@ -17777,25 +17902,39 @@ private struct TodayShutdownCard: View {
 /// Hides something until tomorrow, next week or a picked day; it comes back on its own.
 private struct SnoozeMenu: View {
   let subject: String
+  var iconOnly = false
   let onSnooze: (Date) -> Void
 
   @State private var pickingDay = false
   @State private var pickedDay = Snooze.tomorrow()
 
   var body: some View {
-    Menu {
-      Button("Tomorrow") { onSnooze(Snooze.tomorrow()) }
-      Button("Next week") { onSnooze(Snooze.nextWeek()) }
-      Button("Pick a day…") {
-        pickedDay = Snooze.tomorrow()
-        pickingDay = true
+    Group {
+      if iconOnly {
+        Menu {
+          choices
+        } label: {
+          Image(systemName: "moon.zzz")
+            .font(SerenityType.scaledSystem(size: 13, weight: .medium))
+            .foregroundStyle(SerenityPalette.textSecondary)
+            .frame(width: 22, height: 22)
+            .contentShape(Rectangle())
+        }
+        // The borderless style redraws an icon in the accent on the Mac.
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .help("Snooze")
+      } else {
+        Menu {
+          choices
+        } label: {
+          Label("Snooze", systemImage: "moon.zzz")
+            .font(SerenityType.caption)
+            .foregroundStyle(SerenityPalette.textSecondary)
+        }
+        .menuStyle(.borderlessButton)
       }
-    } label: {
-      Label("Snooze", systemImage: "moon.zzz")
-        .font(SerenityType.caption)
-        .foregroundStyle(SerenityPalette.textSecondary)
     }
-    .menuStyle(.borderlessButton)
     .menuIndicator(.hidden)
     .fixedSize()
     .hoverCursor(.pointingHand)
@@ -17822,6 +17961,16 @@ private struct SnoozeMenu: View {
       }
       .padding(20)
       .frame(minWidth: 320)
+    }
+  }
+
+  @ViewBuilder
+  private var choices: some View {
+    Button("Tomorrow") { onSnooze(Snooze.tomorrow()) }
+    Button("Next week") { onSnooze(Snooze.nextWeek()) }
+    Button("Pick a day…") {
+      pickedDay = Snooze.tomorrow()
+      pickingDay = true
     }
   }
 }
