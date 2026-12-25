@@ -43,6 +43,8 @@
   </array>
   <key>NSSupportsLiveActivities</key>
   <true/>
+  <key>NSFaceIDUsageDescription</key>
+  <string>Serenity uses Face ID to open your day when App Lock is on.</string>
   <key>NSHealthShareUsageDescription</key>
   <string>Serenity reads your strength and HIIT workouts, heart rate and active energy so a Watch workout can tick your gym routine and show its numbers.</string>
   <key>NSHealthUpdateUsageDescription</key>

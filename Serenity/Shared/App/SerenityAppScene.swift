@@ -1,5 +1,6 @@
 import SwiftUI
 import Charts
+import LocalAuthentication
 #if os(macOS)
 import AppKit
 #elseif os(iOS)
@@ -9,21 +10,34 @@ import UIKit
 struct SerenityAppScene: View {
   @ObservedObject var appState: AppState
   @State private var splitViewVisibility: NavigationSplitViewVisibility = .all
+  /// Keeps the lock screen up for a moment after unlocking, so its tick is seen before it fades.
+  @State private var lockScreenLingers = false
 #if os(iOS)
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 #endif
 
   var body: some View {
-    Group {
-      if appState.isLockOverlayVisible {
-        LocalLockOverlayView()
-      } else {
+    ZStack {
+      if !appState.isLockOverlayVisible {
         appContent
           .safeAreaInset(edge: .top, spacing: 0) {
             if appState.backendSelectionState.activeProfileUnavailable {
               BackendUnavailableBanner()
             }
           }
+      }
+      if appState.isLockOverlayVisible || lockScreenLingers {
+        LocalLockOverlayView()
+          .allowsHitTesting(appState.isLockOverlayVisible)
+          .transition(.opacity)
+          .zIndex(1)
+      }
+    }
+    .onChange(of: appState.isLockOverlayVisible, initial: true) { _, locked in
+      if locked {
+        lockScreenLingers = true
+      } else if lockScreenLingers {
+        withAnimation(.easeOut(duration: 0.35).delay(0.45)) { lockScreenLingers = false }
       }
     }
     // Midnight and True Black share the dark appearance, so switching between them must rebuild for colors to re-resolve.
@@ -169,7 +183,7 @@ struct SerenityAppScene: View {
           set: { appState.setSection($0) }
         )
       )
-      .navigationSplitViewColumnWidth(min: 214, ideal: 228, max: 246)
+      .navigationSplitViewColumnWidth(min: SerenityChromeMetrics.sidebarMinWidth, ideal: SerenityChromeMetrics.sidebarIdealWidth, max: 246)
     } detail: {
       ZStack {
         SerenityDetailBackground()
@@ -379,6 +393,8 @@ private enum SerenityChromeMetrics {
   static let controlSpacing: CGFloat = 8
   static let buttonSize: CGFloat = 32
   static let buttonIconSize: CGFloat = 14
+  static let sidebarMinWidth: CGFloat = 214
+  static let sidebarIdealWidth: CGFloat = 228
   static let sidebarHeaderIconSize: CGFloat = 30
   static let sidebarHeaderTopPadding: CGFloat = 4
   static let sidebarHeaderBottomPadding: CGFloat = 12
@@ -1374,26 +1390,36 @@ private struct HomeSectionHeader: View {
     )
 
     HStack(alignment: .firstTextBaseline, spacing: 12) {
-      titleBlock(now: now, sentence: sentence)
+      GreetingBlock(now: now, sentence: sentence)
       Spacer(minLength: 0)
     }
+    .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { origin in
+      // Only while the sidebar is beside it.
+      if origin.x > SerenityChromeMetrics.sidebarMinWidth { appState.todayHeaderOrigin = origin }
+    }
   }
+}
 
-  private func titleBlock(now: Date, sentence: String) -> some View {
+/// The date, the greeting and one sentence: Today's header, and the lock screen's.
+private struct GreetingBlock: View {
+  let now: Date
+  let sentence: String
+  var titleFont = SerenityType.pageTitle
+
+  var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       Text(now.formatted(.dateTime.weekday(.wide).day().month(.wide)).uppercased())
         .font(SerenityType.scaledSystem(size: 11, weight: .semibold))
         .tracking(0.9)
         .foregroundStyle(SerenityPalette.textSecondary)
       Text("\(TodayBriefing.greeting(now: now)).")
-        .font(SerenityType.pageTitle)
+        .font(titleFont)
       Text(sentence)
         .font(SerenityType.body)
         .foregroundStyle(SerenityPalette.textSecondary)
         .fixedSize(horizontal: false, vertical: true)
     }
   }
-
 }
 
 /// The drafted-task confirmation for a /slack or /github capture, on Today on both platforms.
@@ -12283,306 +12309,317 @@ private struct SettingsSectionView: View {
   }
 }
 
+/// Today's header over an empty page, with a fingerprint or face in a ring where the day will be.
 private struct LocalLockOverlayView: View {
   @EnvironmentObject private var appState: AppState
-  @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.serenityCompactLayout) private var compactLayout
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+#if os(macOS)
+  @Environment(\.controlActiveState) private var controlActiveState
+#else
+  @Environment(\.scenePhase) private var scenePhase
+#endif
   @State private var password = ""
   @State private var revealPassword = false
   @State private var isUnlockingWithPassword = false
   @State private var isUnlockingWithBiometrics = false
+  @State private var biometry = LABiometryType.none
+  @State private var checkedBiometry = false
+  @State private var autoPrompt = LockAutoPrompt()
+  @State private var prefersPassword = false
+  @State private var misses = 0
+  @State private var lastTryMissed = false
+  @State private var shakes: CGFloat = 0
+  @State private var ringHovered = false
   @FocusState private var passwordFieldFocused: Bool
 
+  private static let missesBeforePassword = 3
+  /// How far down the space under the greeting the ring and the password field are centred. High
+  /// enough on touch screens to clear the keyboard, so the field need not move for it.
+#if os(macOS)
+  private static let entryPosition: CGFloat = 0.5
+#else
+  private static let entryPosition: CGFloat = 0.3
+#endif
+
   var body: some View {
-    ZStack {
-      LinearGradient(
-        colors: [
-          lockColor(Color(red: 0.06, green: 0.12, blue: 0.24), dark: SerenityPalette.windowBackground),
-          lockColor(Color(red: 0.04, green: 0.10, blue: 0.20), dark: SerenityPalette.windowBackgroundDepth),
-        ],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-      )
-      .ignoresSafeArea()
-
-      Circle()
-        .fill(lockColor(Color(red: 0.30, green: 0.45, blue: 0.82).opacity(0.34), dark: .clear))
-        .frame(width: 680, height: 680)
-        .blur(radius: 120)
-        .offset(x: -220, y: -300)
-
-      Circle()
-        .fill(lockColor(Color(red: 0.18, green: 0.32, blue: 0.62).opacity(0.30), dark: .clear))
-        .frame(width: 780, height: 780)
-        .blur(radius: 140)
-        .offset(x: 260, y: -260)
-
-      Rectangle()
-        .fill(
-          LinearGradient(
-            colors: [
-              Color.black.opacity(0.10),
-              Color.black.opacity(0.26),
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-          )
-        )
-        .ignoresSafeArea()
-
-      VStack(spacing: 10) {
-        VStack(alignment: .leading, spacing: 18) {
-          VStack(spacing: 8) {
-            Image("SerenityAppMark")
-              .resizable()
-              .aspectRatio(contentMode: .fit)
-              .frame(width: 76, height: 76)
-              .shadow(color: Color.black.opacity(0.28), radius: 14, y: 8)
-              .accessibilityHidden(true)
-
-            Text("Serenity Notes")
-              .font(SerenityType.scaledSystem(size: 32, weight: .semibold, design: .rounded))
-              .foregroundStyle(lockColor(Color.white.opacity(0.97), dark: SerenityPalette.textPrimary))
-
-            Text("Enter your master password to unlock")
-              .font(SerenityType.scaledSystem(size: 15, weight: .regular, design: .rounded))
-              .foregroundStyle(lockColor(Color(red: 0.66, green: 0.72, blue: 0.82), dark: SerenityPalette.textSecondary))
-          }
-          .frame(maxWidth: .infinity)
-
-          VStack(alignment: .leading, spacing: 8) {
-            Text("Master Password")
-              .font(SerenityType.scaledSystem(size: 13, weight: .medium, design: .rounded))
-              .foregroundStyle(lockColor(Color(red: 0.74, green: 0.79, blue: 0.88), dark: SerenityPalette.textSecondary))
-
-            HStack(spacing: 10) {
-              Image(systemName: "key")
-                .font(SerenityType.scaledSystem(size: 15, weight: .semibold))
-                .foregroundStyle(lockColor(Color(red: 0.61, green: 0.67, blue: 0.78), dark: SerenityPalette.accent))
-
-              Group {
-                if revealPassword {
-                  TextField("", text: $password, prompt: Text("Enter master password").foregroundStyle(
-                    lockColor(Color(red: 0.55, green: 0.62, blue: 0.73), dark: SerenityPalette.textSecondary)
-                  ))
-                    .textFieldStyle(.plain)
-                } else {
-                  SecureField("", text: $password, prompt: Text("Enter master password").foregroundStyle(
-                    lockColor(Color(red: 0.55, green: 0.62, blue: 0.73), dark: SerenityPalette.textSecondary)
-                  ))
-                    .textFieldStyle(.plain)
-                }
-              }
-              .font(SerenityType.scaledSystem(size: 15, weight: .medium, design: .rounded))
-              .foregroundStyle(lockColor(Color(red: 0.84, green: 0.89, blue: 0.97), dark: SerenityPalette.textPrimary))
-              .focused($passwordFieldFocused)
-              .submitLabel(.go)
-              .onSubmit {
-                unlockWithPassword()
-              }
-              .disabled(isLockedOut || isUnlockingWithPassword)
-
-              Button {
-                revealPassword.toggle()
-              } label: {
-                Image(systemName: revealPassword ? "eye.slash" : "eye")
-                  .font(SerenityType.scaledSystem(size: 15, weight: .semibold))
-                  .foregroundStyle(lockColor(Color(red: 0.56, green: 0.63, blue: 0.75), dark: SerenityPalette.textSecondary))
-              }
-              .buttonStyle(.plain)
-              .hoverCursor(.pointingHand)
-              .disabled(isLockedOut || isUnlockingWithPassword)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(
-              RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(lockColor(Color(red: 0.03, green: 0.07, blue: 0.16).opacity(0.96), dark: SerenityPalette.inputBackground))
-            )
-            .overlay(
-              RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(lockColor(Color(red: 0.18, green: 0.35, blue: 0.60).opacity(0.82), dark: SerenityPalette.border), lineWidth: 1.2)
-            )
-          }
-
-          if let lockoutMessage {
-            statusMessageBox(
-              text: lockoutMessage,
-              tint: Color(red: 0.98, green: 0.74, blue: 0.47),
-              border: Color(red: 0.64, green: 0.42, blue: 0.23),
-              background: Color(red: 0.23, green: 0.15, blue: 0.08)
-            )
-          } else if let attemptsWarning {
-            statusMessageBox(
-              text: attemptsWarning,
-              tint: Color(red: 0.95, green: 0.81, blue: 0.44),
-              border: Color(red: 0.54, green: 0.46, blue: 0.20),
-              background: Color(red: 0.22, green: 0.19, blue: 0.09)
-            )
-          }
-
-          Button {
-            unlockWithPassword()
-          } label: {
-            HStack(spacing: 10) {
-              if isUnlockingWithPassword {
-                ProgressView()
-                  .controlSize(.small)
-                  .tint(lockColor(Color(red: 0.10, green: 0.13, blue: 0.22), dark: SerenityPalette.textPrimary))
-                Text("Validating...")
-              } else {
-                Text(isLockedOut ? "Locked" : "Unlock")
-              }
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-          }
-          .font(SerenityType.scaledSystem(size: 16, weight: .semibold, design: .rounded))
-          .foregroundStyle(unlockButtonForeground)
-          .frame(maxWidth: .infinity)
-          .padding(.vertical, 11)
-          .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-              .fill(unlockButtonFill)
-          )
-          .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-              .stroke(
-                lockColor(
-                  Color.white.opacity(unlockDisabled ? 0.05 : 0.14),
-                  dark: SerenityPalette.border
-                ),
-                lineWidth: 1
-              )
-          )
-          .hoverCursor(.pointingHand)
-          .buttonStyle(.plain)
-          .disabled(unlockDisabled)
-
-          if isBiometricAvailable {
-            Button {
-              unlockWithBiometrics()
-            } label: {
-              HStack(spacing: 10) {
-                if isUnlockingWithBiometrics {
-                  ProgressView()
-                    .controlSize(.small)
-                  Text("Authenticating...")
-                } else {
-                  Label("Use Touch ID", systemImage: "touchid")
-                }
-              }
-              .frame(maxWidth: .infinity)
-              .contentShape(Rectangle())
-            }
-            .font(SerenityType.scaledSystem(size: 16, weight: .semibold, design: .rounded))
-            .foregroundStyle(lockColor(Color(red: 0.82, green: 0.88, blue: 0.97), dark: SerenityPalette.textPrimary))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .background(
-              RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(lockColor(Color(red: 0.11, green: 0.18, blue: 0.29), dark: SerenityPalette.panelBackgroundRaised))
-            )
-            .overlay(
-              RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(lockColor(Color(red: 0.26, green: 0.40, blue: 0.63).opacity(0.62), dark: SerenityPalette.border), lineWidth: 1)
-            )
-            .hoverCursor(.pointingHand)
-            .buttonStyle(.plain)
-            .disabled(isUnlockingWithBiometrics || isUnlockingWithPassword || isLockedOut)
-          }
-
-          if isBiometricAvailable {
-            HStack(spacing: 10) {
-              Rectangle()
-                .fill(lockColor(Color(red: 0.30, green: 0.37, blue: 0.49), dark: SerenityPalette.thinBorder))
-                .frame(height: 1)
-              Text("or")
-                .font(SerenityType.scaledSystem(size: 14, weight: .regular, design: .rounded))
-                .foregroundStyle(lockColor(Color(red: 0.56, green: 0.62, blue: 0.73), dark: SerenityPalette.textSecondary))
-              Rectangle()
-                .fill(lockColor(Color(red: 0.30, green: 0.37, blue: 0.49), dark: SerenityPalette.thinBorder))
-                .frame(height: 1)
-            }
-          }
-
-          Button("Forgot your password?") {
-            appState.setSection(.settings)
-            appState.showToast("Open Settings to reset your local lock password.")
-          }
-          .buttonStyle(.plain)
-          .font(SerenityType.scaledSystem(size: 14, weight: .medium, design: .rounded))
-          .foregroundStyle(lockColor(Color(red: 0.43, green: 0.67, blue: 0.98), dark: SerenityPalette.accent))
-          .frame(maxWidth: .infinity, alignment: .center)
-          .hoverCursor(.pointingHand)
-
-          VStack(alignment: .leading, spacing: 6) {
-            Label("Your data is protected", systemImage: "shield")
-              .font(SerenityType.scaledSystem(size: 14, weight: .semibold, design: .rounded))
-              .foregroundStyle(lockColor(Color(red: 0.71, green: 0.83, blue: 1.0), dark: SerenityPalette.textPrimary))
-            Text("All sensitive information is encrypted with your master password.")
-              .font(SerenityType.scaledSystem(size: 13, weight: .regular, design: .rounded))
-              .foregroundStyle(lockColor(Color(red: 0.74, green: 0.82, blue: 0.95), dark: SerenityPalette.textSecondary))
-              .fixedSize(horizontal: false, vertical: true)
-          }
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal, 14)
-          .padding(.vertical, 10)
-          .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-              .fill(lockColor(Color(red: 0.10, green: 0.16, blue: 0.30).opacity(0.9), dark: SerenityPalette.panelBackgroundRaised))
-          )
-          .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-              .stroke(lockColor(Color(red: 0.20, green: 0.42, blue: 0.84).opacity(0.78), dark: SerenityPalette.border), lineWidth: 1)
+    GeometryReader { proxy in
+      VStack(alignment: .leading, spacing: 0) {
+        TimelineView(.everyMinute) { context in
+          GreetingBlock(
+            now: context.date,
+            sentence: "Your day is locked.",
+            titleFont: compactLayout ? .system(size: 34, weight: .bold) : SerenityType.pageTitle
           )
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 26)
-        .frame(maxWidth: 480, minHeight: 620)
-        .background(
-          RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .fill(
-              LinearGradient(
-                colors: [
-                  lockColor(Color(red: 0.06, green: 0.12, blue: 0.24).opacity(0.96), dark: SerenityPalette.panelBackground),
-                  lockColor(Color(red: 0.05, green: 0.10, blue: 0.21).opacity(0.98), dark: SerenityPalette.panelBackgroundRaised),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-              )
-            )
-        )
-        .overlay(
-          RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .stroke(lockColor(Color(red: 0.17, green: 0.31, blue: 0.50).opacity(0.7), dark: SerenityPalette.border), lineWidth: 1)
-        )
-        .shadow(color: Color.black.opacity(0.42), radius: 16, x: 0, y: 10)
+        .padding(.leading, greetingInset(in: proxy).width)
+        .padding(.top, greetingInset(in: proxy).height)
 
-        Text("Serenity Notes v2.0 • Privacy-First Productivity")
-          .font(SerenityType.scaledSystem(size: 11, weight: .regular, design: .rounded))
-          .foregroundStyle(lockColor(Color(red: 0.53, green: 0.59, blue: 0.69), dark: SerenityPalette.textSecondary))
+        ZStack(alignment: Alignment(horizontal: .center, vertical: .lockEntry)) {
+          Color.clear
+            .alignmentGuide(.lockEntry) { $0.height * Self.entryPosition }
+          VStack(spacing: 14) {
+            if showsPassword {
+              passwordEntry
+            } else if checkedBiometry {
+              ringEntry
+            }
+            if let warning = lockoutMessage ?? attemptsWarning {
+              Label(warning, systemImage: "exclamationmark.triangle")
+                .font(.system(size: 13))
+                .foregroundStyle(SerenityPalette.attention)
+                .multilineTextAlignment(.center)
+            }
+          }
+        }
+        .padding(.horizontal, SerenityContentDensity.from(width: proxy.size.width).contentPadding)
       }
-      .padding(.horizontal, 20)
-      .padding(.vertical, 16)
+      .padding(.bottom, 16)
     }
-    .onAppear {
-      passwordFieldFocused = true
+    .ignoresSafeArea(.keyboard)
+    .background { SerenityPalette.windowBackground.ignoresSafeArea() }
+    .onChange(of: isInFront, initial: true) { promptOnce() }
+    .onChange(of: isUnlocked) { _, unlocked in
+      // Locked again while the last unlock was still fading out.
+      guard !unlocked else { return }
+      autoPrompt.reset()
+      misses = 0
+      lastTryMissed = false
+      prefersPassword = false
+      promptOnce()
     }
+  }
+
+  /// On a wide screen, exactly where Today's header is, so nothing moves when the day fades in.
+  private func greetingInset(in proxy: GeometryProxy) -> CGSize {
+    guard !compactLayout else {
+      return CGSize(width: SerenityContentDensity.from(width: proxy.size.width).contentPadding, height: 16)
+    }
+    let frame = proxy.frame(in: .global)
+    if let origin = appState.todayHeaderOrigin {
+      return CGSize(width: origin.x - frame.minX, height: origin.y - frame.minY)
+    }
+    // Today has not been drawn yet, such as a window first opened while locked.
+    let sidebar = SerenityChromeMetrics.sidebarIdealWidth
+    let padding = SerenityContentDensity.from(width: proxy.size.width - sidebar).contentPadding
+#if os(macOS)
+    return CGSize(width: sidebar + padding, height: 16 - frame.minY)
+#else
+    return CGSize(width: sidebar + padding, height: SerenityChromeMetrics.rowHeight + padding)
+#endif
+  }
+
+  private var isInFront: Bool {
+#if os(macOS)
+    controlActiveState == .key
+#else
+    scenePhase == .active
+#endif
+  }
+
+  private func promptOnce() {
+    // Read here too, since a lid can open or a finger be enrolled while the app is behind.
+    biometry = BiometricAuthService.readyBiometry()
+    checkedBiometry = true
+    if autoPrompt.shouldStart(inFront: isInFront, sensorReady: !showsPassword) {
+      unlockWithBiometrics()
+    }
+  }
+
+  // MARK: Ring
+
+  private var ringEntry: some View {
+    VStack(spacing: 14) {
+      Button(action: unlockWithBiometrics) {
+        ring
+      }
+      .buttonStyle(LockRingButtonStyle())
+      .hoverCursor(.pointingHand)
+      .disabled(isUnlockingWithBiometrics || isUnlocked)
+      .accessibilityLabel(isUnlocked ? "Unlocked" : "\(biometryName) to open")
+      .alignmentGuide(.lockEntry) { $0[VerticalAlignment.center] }
+      .onHover { ringHovered = $0 }
+      .onDisappear { ringHovered = false }
+
+      VStack(spacing: 3) {
+        Text(ringPrompt)
+          .font(.system(size: compactLayout ? 15 : 17, weight: .medium))
+          .contentTransition(.opacity)
+          .animation(readingAnimation, value: isUnlockingWithBiometrics)
+        Button {
+          prefersPassword = true
+        } label: {
+#if os(macOS)
+          Text("or press Return for your password")
+#else
+          Text("Use password")
+            .frame(minHeight: SerenityTouchMetrics.minimumTarget)
+            .contentShape(Rectangle())
+#endif
+        }
+        .buttonStyle(.plain)
+        .font(.system(size: compactLayout ? 15 : 12))
+        .foregroundStyle(SerenityPalette.textSecondary)
+        .keyboardShortcut(.defaultAction)
+        .hoverCursor(.pointingHand)
+      }
+      .opacity(isUnlocked ? 0 : 1)
+    }
+  }
+
+  /// Only the system prompt reads a finger or face; without one the ring is a button and says so.
+  private var ringPrompt: String {
+    if isUnlockingWithBiometrics { return "\(biometryName) to open" }
+#if os(macOS)
+    return "Click to use \(biometryName)"
+#else
+    return "Tap to use \(biometryName)"
+#endif
+  }
+
+  private var readingAnimation: Animation? {
+    reduceMotion ? nil : .easeOut(duration: 0.2)
+  }
+
+  private var ringTint: Color {
+    if isUnlocked { return SerenityPalette.routineAccent }
+    if lastTryMissed { return SerenityPalette.attention }
+    return ringHovered && !isUnlockingWithBiometrics ? SerenityPalette.textSecondary : SerenityPalette.border
+  }
+
+  private var ring: some View {
+    let side: CGFloat = compactLayout ? 72 : 120
+    return ZStack {
+      Circle().strokeBorder(ringTint, lineWidth: 1.5)
+      if isUnlockingWithBiometrics && !isUnlocked {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
+          Circle()
+            .inset(by: 0.75)
+            .trim(from: 0, to: 0.28)
+            .stroke(SerenityPalette.accent, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+            .rotationEffect(.degrees(reduceMotion ? -90 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.6) / 2.6 * 360))
+        }
+      }
+      Image(systemName: isUnlocked ? "checkmark" : biometry == .faceID ? "faceid" : "touchid")
+        .font(.system(size: side * (isUnlocked ? 0.36 : 0.46), weight: .light))
+        .foregroundStyle(isUnlocked ? SerenityPalette.routineAccent : SerenityPalette.textPrimary)
+    }
+    .frame(width: side, height: side)
+    .contentShape(Circle())
+    // Inside the shake, which keeps its own timing.
+    .animation(readingAnimation, value: isUnlockingWithBiometrics)
+    .modifier(LockShake(animatableData: shakes))
+    .animation(.easeOut(duration: 0.2), value: isUnlocked)
+  }
+
+  // MARK: Password
+
+  private var passwordEntry: some View {
+    VStack(spacing: 14) {
+      HStack(spacing: 10) {
+        Image(systemName: "key")
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .accessibilityHidden(true)
+        Group {
+          if revealPassword {
+            TextField("Password", text: $password)
+          } else {
+            SecureField("Password", text: $password)
+          }
+        }
+        .textFieldStyle(.plain)
+        .focused($passwordFieldFocused)
+        .submitLabel(.go)
+        .onSubmit(unlockWithPassword)
+
+        iconButton(revealPassword ? "eye.slash" : "eye", label: revealPassword ? "Hide password" : "Show password") {
+          revealPassword.toggle()
+        }
+        if isUnlockingWithPassword {
+          ProgressView()
+            .controlSize(.small)
+            .frame(width: 22, height: 22)
+        } else {
+          iconButton("return", label: "Unlock", action: unlockWithPassword)
+            .disabled(unlockDisabled)
+            .opacity(unlockDisabled ? 0.45 : 1)
+        }
+      }
+      .serenityInputField()
+      .frame(maxWidth: 300)
+      .disabled(isLockedOut || isUnlockingWithPassword || isUnlocked)
+      .onAppear { passwordFieldFocused = true }
+      .alignmentGuide(.lockEntry) { $0[VerticalAlignment.center] }
+
+      HStack(spacing: 18) {
+        if isBiometricAvailable {
+          textButton(biometricButtonTitle) {
+            prefersPassword = false
+            misses = 0
+            unlockWithBiometrics()
+          }
+          .disabled(isLockedOut || isUnlockingWithPassword || isUnlockingWithBiometrics)
+        }
+        textButton("Forgot your password?") {
+          appState.setSection(.settings)
+          appState.showToast("Open Settings to reset your local lock password.")
+        }
+      }
+    }
+  }
+
+  private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Image(systemName: symbol)
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(SerenityPalette.textSecondary)
+        .frame(width: 22, height: 22)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .hoverCursor(.pointingHand)
+    .accessibilityLabel(label)
+  }
+
+  private func textButton(_ title: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Text(title)
+        .font(.system(size: compactLayout ? 15 : 12))
+        .foregroundStyle(SerenityPalette.textSecondary)
+        .frame(minHeight: compactLayout ? SerenityTouchMetrics.minimumTarget : 0)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .hoverCursor(.pointingHand)
+  }
+
+  // MARK: State
+
+  private var showsPassword: Bool {
+    guard checkedBiometry, !isUnlocked else { return false }
+    return prefersPassword || isLockedOut || !isBiometricAvailable || biometry == .none || misses >= Self.missesBeforePassword
+  }
+
+  private var biometryName: String {
+    biometry == .faceID ? "Face ID" : "Touch ID"
+  }
+
+  /// With no sensor the same system prompt still takes the account password or passcode.
+  private var biometricButtonTitle: String {
+    if biometry != .none { return "Use \(biometryName)" }
+#if os(macOS)
+    return "Use Mac password"
+#else
+    return "Use device passcode"
+#endif
+  }
+
+  private var isUnlocked: Bool {
+    !appState.isLockOverlayVisible
   }
 
   private var unlockDisabled: Bool {
     password.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isLockedOut || isUnlockingWithPassword || isUnlockingWithBiometrics
-  }
-
-  private func lockColor(_ light: Color, dark: Color) -> Color {
-    colorScheme == .dark ? dark : light
-  }
-
-  private var unlockButtonForeground: Color {
-    if colorScheme == .dark {
-      return unlockDisabled ? SerenityPalette.textSecondary : SerenityPalette.primaryActionForeground
-    }
-    return unlockDisabled ? Color.white.opacity(0.62) : Color(red: 0.08, green: 0.11, blue: 0.20)
   }
 
   private var isLockedOut: Bool {
@@ -12597,39 +12634,6 @@ private struct LocalLockOverlayView: View {
       return true
     }
     return false
-  }
-
-  private var unlockButtonFill: LinearGradient {
-    if colorScheme == .dark {
-      let fill = unlockDisabled
-        ? SerenityPalette.activeItemBackground
-        : SerenityPalette.primaryActionBackground
-      return LinearGradient(
-        colors: [fill, fill],
-        startPoint: .leading,
-        endPoint: .trailing
-      )
-    }
-
-    if unlockDisabled {
-      return LinearGradient(
-        colors: [
-          Color(red: 0.49, green: 0.53, blue: 0.60),
-          Color(red: 0.43, green: 0.48, blue: 0.56),
-        ],
-        startPoint: .leading,
-        endPoint: .trailing
-      )
-    }
-
-    return LinearGradient(
-      colors: [
-        Color(red: 0.74, green: 0.77, blue: 0.82),
-        Color(red: 0.66, green: 0.70, blue: 0.77),
-      ],
-      startPoint: .leading,
-      endPoint: .trailing
-    )
   }
 
   private var attemptsWarning: String? {
@@ -12659,31 +12663,6 @@ private struct LocalLockOverlayView: View {
     return "\(remainder)s"
   }
 
-  @ViewBuilder
-  private func statusMessageBox(text: String, tint: Color, border: Color, background: Color) -> some View {
-    HStack(alignment: .top, spacing: 8) {
-      Image(systemName: "exclamationmark.triangle.fill")
-        .font(SerenityType.scaledSystem(size: 12, weight: .semibold))
-        .foregroundStyle(tint)
-        .padding(.top, 2)
-      Text(text)
-        .font(SerenityType.scaledSystem(size: 13, weight: .medium, design: .rounded))
-        .foregroundStyle(tint.opacity(0.95))
-        .fixedSize(horizontal: false, vertical: true)
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.horizontal, 12)
-    .padding(.vertical, 11)
-    .background(
-      RoundedRectangle(cornerRadius: 13, style: .continuous)
-        .fill(background.opacity(0.72))
-    )
-    .overlay(
-      RoundedRectangle(cornerRadius: 13, style: .continuous)
-        .stroke(border.opacity(0.70), lineWidth: 1)
-    )
-  }
-
   private func unlockWithPassword() {
     guard !unlockDisabled else { return }
 
@@ -12701,14 +12680,50 @@ private struct LocalLockOverlayView: View {
   }
 
   private func unlockWithBiometrics() {
-    guard isBiometricAvailable else { return }
+    guard isBiometricAvailable, !isLockedOut else { return }
     guard !isUnlockingWithBiometrics else { return }
 
     isUnlockingWithBiometrics = true
+    autoPrompt.markUsed()
+    lastTryMissed = false
     Task {
-      await appState.unlockAppWithBiometrics()
+      let outcome = await appState.unlockAppWithBiometrics()
       isUnlockingWithBiometrics = false
+      guard !isUnlocked else { return }
+      // The sensor may have locked itself out.
+      biometry = BiometricAuthService.readyBiometry()
+      guard outcome != .cancelled else { return }
+      misses += 1
+      lastTryMissed = true
+      if !reduceMotion {
+        withAnimation(.linear(duration: 0.3)) { shakes += 1 }
+      }
     }
+  }
+}
+
+private extension VerticalAlignment {
+  private enum LockEntry: AlignmentID {
+    static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
+  }
+  /// The middle of the lock screen's ring or password field, whatever is written under it.
+  static let lockEntry = VerticalAlignment(LockEntry.self)
+}
+
+/// The plain style fades a disabled button, and this one is disabled while it shows the tick.
+private struct LockRingButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .opacity(configuration.isPressed ? 0.7 : 1)
+  }
+}
+
+/// One small side-to-side shake per whole step of `animatableData`.
+private struct LockShake: GeometryEffect {
+  var animatableData: CGFloat
+
+  func effectValue(size: CGSize) -> ProjectionTransform {
+    ProjectionTransform(CGAffineTransform(translationX: 5 * sin(animatableData * .pi * 4), y: 0))
   }
 }
 

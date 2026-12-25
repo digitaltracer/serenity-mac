@@ -133,6 +133,8 @@ final class AppState: ObservableObject {
   private var settingsSyncObserver: NSObjectProtocol?
 
   @Published var selectedSection: AppSection? = .home
+  /// Where Today's header last sat beside the sidebar, in window coordinates. The lock screen greets there.
+  var todayHeaderOrigin: CGPoint?
   @Published var pendingSettingsTab: SettingsTab?
   @Published var settings = AppSettings()
   @Published var themePreference: AppThemePreference = .system {
@@ -890,33 +892,37 @@ final class AppState: ObservableObject {
     )
   }
 
-  func unlockAppWithBiometrics() async {
-    guard await assertRateLimit(for: .biometricUnlock, operationName: "Biometric unlock") else { return }
+  @discardableResult
+  func unlockAppWithBiometrics() async -> BiometricAuthOutcome {
+    guard await assertRateLimit(for: .biometricUnlock, operationName: "Biometric unlock") else { return .failed }
 
     biometricAvailability = biometricAuthService.availability()
 
     guard case .available = biometricAvailability else {
       showToast("Biometric or device authentication is unavailable on this Mac")
-      return
+      return .failed
     }
 
-    let authenticated = await biometricAuthService.authenticate(reason: "Unlock Serenity")
-    if authenticated {
+    // The lock screen's own tick says it there.
+    let showsTick = isLockOverlayVisible
+    let outcome = await biometricAuthService.attempt(reason: "Unlock Serenity")
+    if outcome == .success {
       localLockStatus = await localLockManager.unlockWithBiometric()
-      showToast("Unlocked with biometrics")
+      if !showsTick { showToast("Unlocked with biometrics") }
       await securityAuditService.record(
         eventType: .biometricUnlock,
         severity: .info,
         message: "Unlocked with biometrics"
       )
     } else {
-      showToast("Biometric authentication failed")
+      if outcome == .failed { showToast("Biometric authentication failed") }
       await securityAuditService.record(
         eventType: .biometricUnlock,
-        severity: .warning,
-        message: "Biometric authentication failed"
+        severity: outcome == .cancelled ? .info : .warning,
+        message: outcome == .cancelled ? "Biometric prompt dismissed" : "Biometric authentication failed"
       )
     }
+    return outcome
   }
 
   var isLockOverlayVisible: Bool {
