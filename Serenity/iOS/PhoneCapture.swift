@@ -33,6 +33,8 @@ final class PhoneCaptureModel: ObservableObject {
   @Published var showTranscript = false
   /// Started by holding the button, so letting go sorts it; a tap start shows Stop and sort instead.
   @Published private(set) var holding = false
+  /// The hold began on the tab bar's button, so the bar shows the recorder instead of the sheet.
+  @Published private(set) var heldFromBar = false
   @Published var armedToCancel = false
   @Published private(set) var recordedSeconds: TimeInterval = 0
   @Published private(set) var source: Source = .voice
@@ -47,6 +49,7 @@ final class PhoneCaptureModel: ObservableObject {
   weak var appState: AppState?
 
   var isHidden: Bool { phase == .hidden }
+  var isRecordingFromBar: Bool { phase == .listening && holding && heldFromBar }
 
   func openTyping() {
     guard phase == .hidden || phase == .review || isFailed else { return }
@@ -67,7 +70,7 @@ final class PhoneCaptureModel: ObservableObject {
     }
   }
 
-  func beginListening(holding: Bool) async {
+  func beginListening(holding: Bool, fromBar: Bool = false) async {
     guard appState != nil, phase != .listening, !isWorking else { return }
     var holding = holding
     let micUndecided = AVAudioApplication.shared.recordPermission == .undetermined
@@ -90,6 +93,7 @@ final class PhoneCaptureModel: ObservableObject {
     }
     live.start()
     self.holding = holding
+    heldFromBar = fromBar
     armedToCancel = false
     source = .voice
     phase = .listening
@@ -507,7 +511,7 @@ struct PhoneCaptureOverlay: View {
     }
     .padding(.horizontal, 20)
     .padding(.top, 8)
-    .padding(.bottom, 16)
+    .padding(.bottom, model.isRecordingFromBar ? PhoneTabBarMetrics.reserved : 16)
     .frame(maxWidth: .infinity, maxHeight: isReview ? .infinity : nil, alignment: .top)
     .background(alignment: .top) {
       UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
@@ -539,7 +543,7 @@ struct PhoneCaptureOverlay: View {
             .foregroundStyle(SerenityPalette.textSecondary)
         }
       }
-      if model.phase == .listening {
+      if model.phase == .listening, !model.isRecordingFromBar {
         Text(VoiceCaptureView.elapsedText(recorder.elapsed))
           .font(SerenityType.body)
           .monospacedDigit()
@@ -674,17 +678,19 @@ struct PhoneCaptureOverlay: View {
 
   private var listeningBody: some View {
     VStack(alignment: .leading, spacing: 16) {
-      HStack(alignment: .center, spacing: 3) {
-        ForEach(Array(recorder.levels.suffix(40).enumerated()), id: \.offset) { _, level in
-          Capsule()
-            .fill(SerenityPalette.accent)
-            .frame(maxWidth: .infinity)
-            .frame(height: max(6, 64 * level))
+      if !model.isRecordingFromBar {
+        HStack(alignment: .center, spacing: 3) {
+          ForEach(Array(recorder.levels.suffix(40).enumerated()), id: \.offset) { _, level in
+            Capsule()
+              .fill(SerenityPalette.accent)
+              .frame(maxWidth: .infinity)
+              .frame(height: max(6, 64 * level))
+          }
         }
+        .frame(height: 64)
+        .animation(.linear(duration: 0.08), value: recorder.levels)
+        .accessibilityHidden(true)
       }
-      .frame(height: 64)
-      .animation(.linear(duration: 0.08), value: recorder.levels)
-      .accessibilityHidden(true)
 
       Text(live.text.isEmpty ? (live.isRunning ? "Listening…" : "Recording. The words appear after you stop.") : live.text)
         .font(.system(size: 18))
@@ -694,9 +700,14 @@ struct PhoneCaptureOverlay: View {
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityLabel(live.text.isEmpty ? "Listening" : "Heard so far: \(live.text)")
 
-      micArea(hint: model.holding
-        ? (model.armedToCancel ? "Release to cancel" : "Release to sort · slide away to cancel")
-        : "Tap the button or Stop and sort when you're done")
+      if model.isRecordingFromBar {
+        micHint(model.armedToCancel ? "Release to cancel" : "Release to sort")
+          .frame(maxWidth: .infinity)
+      } else {
+        micArea(hint: model.holding
+          ? (model.armedToCancel ? "Release to cancel" : "Release to sort · slide away to cancel")
+          : "Tap the button or Stop and sort when you're done")
+      }
 
       if !model.holding {
         HStack(spacing: 10) {
@@ -725,12 +736,16 @@ struct PhoneCaptureOverlay: View {
           .padding(-10)
           .allowsHitTesting(false)
       )
-      Text(hint)
-        .font(SerenityType.body)
-        .foregroundStyle(model.armedToCancel ? SerenityPalette.attention : SerenityPalette.textSecondary)
+      micHint(hint)
     }
     .frame(maxWidth: .infinity)
     .padding(.vertical, 6)
+  }
+
+  private func micHint(_ hint: String) -> some View {
+    Text(hint)
+      .font(SerenityType.body)
+      .foregroundStyle(model.armedToCancel ? SerenityPalette.attention : SerenityPalette.textSecondary)
   }
 
   private var reviewBody: some View {

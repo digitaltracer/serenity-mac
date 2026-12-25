@@ -15,6 +15,7 @@ enum PhoneHaptics {
 
 enum PhoneTabBarMetrics {
   static let height: CGFloat = 62
+  static let captureDiameter: CGFloat = 48
   /// Room each tab keeps clear under its content so the floating bar never covers the last row.
   static let reserved: CGFloat = height + 18
 }
@@ -47,6 +48,8 @@ struct SerenityPhoneTabShell: View {
       .padding(.horizontal, 14)
       .padding(.bottom, 2)
       .ignoresSafeArea(.keyboard, edges: .bottom)
+      // Above the capture sheet's dimming while the bar itself is the recorder.
+      .zIndex(capture.isRecordingFromBar ? 2 : 0)
 
       if !capture.isHidden {
         PhoneCaptureOverlay(model: capture)
@@ -181,19 +184,28 @@ private struct PhoneTabBar: View {
   @ObservedObject var capture: PhoneCaptureModel
 
   var body: some View {
-    HStack(spacing: 10) {
-      HStack(spacing: 0) {
+    HStack(spacing: 0) {
+      if capture.isRecordingFromBar {
+        PhoneRecorderStrip(recorder: capture.recorder, armedToCancel: capture.armedToCancel)
+      } else {
         ForEach(SerenityPhoneTab.allCases) { tab in
           tabButton(tab)
         }
       }
-      .padding(4)
-      .background(.regularMaterial, in: Capsule())
-      .overlay(Capsule().stroke(SerenityPalette.border, lineWidth: 1))
-      .shadow(color: Color.black.opacity(0.18), radius: 14, y: 6)
-
-      PhoneCaptureButton(model: capture, diameter: PhoneTabBarMetrics.height)
+      PhoneCaptureButton(model: capture, diameter: PhoneTabBarMetrics.captureDiameter, inBar: true)
+        .overlay(
+          Circle()
+            .stroke(SerenityPalette.accent.opacity(capture.isRecordingFromBar ? 0.3 : 0), lineWidth: 4)
+            .padding(-3)
+            .allowsHitTesting(false)
+        )
+        .padding(.leading, 6)
+        .padding(.trailing, 3)
     }
+    .padding(4)
+    .background(.regularMaterial, in: Capsule())
+    .overlay(Capsule().stroke(SerenityPalette.border, lineWidth: 1))
+    .shadow(color: Color.black.opacity(0.18), radius: 14, y: 6)
   }
 
   private func tabButton(_ tab: SerenityPhoneTab) -> some View {
@@ -208,8 +220,9 @@ private struct PhoneTabBar: View {
           .font(.system(size: 10, weight: .semibold))
       }
       .frame(maxWidth: .infinity, minHeight: 54)
-      .foregroundStyle(isSelected ? SerenityPalette.accent : SerenityPalette.textSecondary)
-      .background(Capsule().fill(isSelected ? SerenityPalette.accent.opacity(0.14) : Color.clear))
+      .foregroundStyle(isSelected ? SerenityPalette.textPrimary : SerenityPalette.textSecondary)
+      // Over the bar's material a tint of the text colour reads in light and both dark styles.
+      .background(Capsule().fill(isSelected ? SerenityPalette.textPrimary.opacity(0.10) : Color.clear))
       .contentShape(Capsule())
     }
     .buttonStyle(.plain)
@@ -218,11 +231,50 @@ private struct PhoneTabBar: View {
   }
 }
 
+/// What the tabs give way to while the bar's button is held.
+private struct PhoneRecorderStrip: View {
+  @ObservedObject var recorder: VoiceRecorder
+  let armedToCancel: Bool
+
+  var body: some View {
+    HStack(spacing: 10) {
+      Circle()
+        .fill(SerenityPalette.attention)
+        .frame(width: 8, height: 8)
+      Text(VoiceCaptureView.elapsedText(recorder.elapsed))
+        .font(.system(size: 14, weight: .medium))
+        .monospacedDigit()
+        .foregroundStyle(SerenityPalette.textPrimary)
+      HStack(spacing: 2.5) {
+        ForEach(Array(recorder.levels.suffix(22).enumerated()), id: \.offset) { _, level in
+          Capsule()
+            .fill(SerenityPalette.accent)
+            .frame(maxWidth: 3)
+            .frame(height: max(3, 28 * level))
+        }
+      }
+      .frame(maxWidth: .infinity)
+      .animation(.linear(duration: 0.08), value: recorder.levels)
+      Label(armedToCancel ? "release to cancel" : "slide to cancel", systemImage: "chevron.left")
+        .labelStyle(.titleAndIcon)
+        .font(.system(size: 13))
+        .foregroundStyle(armedToCancel ? SerenityPalette.attention : SerenityPalette.textSecondary)
+        .fixedSize()
+    }
+    .padding(.leading, 14)
+    .padding(.trailing, 6)
+    .frame(maxWidth: .infinity, minHeight: 54)
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel("Recording. Slide away to cancel.")
+  }
+}
+
 /// Tap to type, hold to talk. Sliding well away from the button while holding cancels.
 struct PhoneCaptureButton: View {
   @ObservedObject var model: PhoneCaptureModel
   var diameter: CGFloat
   var symbol = "mic.fill"
+  var inBar = false
 
   @State private var tracker = CaptureHoldTracker()
   @State private var holdTask: Task<Void, Never>?
@@ -235,9 +287,7 @@ struct PhoneCaptureButton: View {
           .font(.system(size: diameter * 0.38, weight: .semibold))
           .foregroundStyle(SerenityPalette.primaryActionForeground)
       )
-      .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 1).padding(1))
       .frame(width: diameter, height: diameter)
-      .shadow(color: SerenityPalette.accent.opacity(0.35), radius: 12, y: 6)
       .scaleEffect(tracker.isPressed ? 0.93 : 1)
       .animation(.easeOut(duration: 0.12), value: tracker.isPressed)
       .contentShape(Circle())
@@ -257,7 +307,7 @@ struct PhoneCaptureButton: View {
           holdTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(CaptureHoldTracker.holdDelay * 1_000_000_000))
             guard !Task.isCancelled, tracker.holdBegins(at: Date()) else { return }
-            await model.beginListening(holding: true)
+            await model.beginListening(holding: true, fromBar: inBar)
           }
         }
         tracker.move(width: value.translation.width, height: value.translation.height)
