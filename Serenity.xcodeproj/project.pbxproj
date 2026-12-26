@@ -212,6 +212,10 @@
 		A000000000000000000001DD /* GymPageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001DB /* GymPageViews.swift */; };
 		A000000000000000000001DF /* HealthKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A000000000000000000001DE /* HealthKit.framework */; };
 		A000000000000000000001E1 /* PhoneHealth.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E0 /* PhoneHealth.swift */; };
+		A00000000000000000000227 /* Movements.pack in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000226 /* Movements.pack */; };
+		A00000000000000000000228 /* Movements.pack in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000226 /* Movements.pack */; };
+		A0000000000000000000022A /* MovementLicences.txt in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000229 /* MovementLicences.txt */; };
+		A0000000000000000000022B /* MovementLicences.txt in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000229 /* MovementLicences.txt */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -390,6 +394,8 @@
 		A000000000000000000001DB /* GymPageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymPageViews.swift; sourceTree = "<group>"; };
 		A000000000000000000001DE /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = System/Library/Frameworks/HealthKit.framework; sourceTree = SDKROOT; };
 		A000000000000000000001E0 /* PhoneHealth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneHealth.swift; sourceTree = "<group>"; };
+		A00000000000000000000226 /* Movements.pack */ = {isa = PBXFileReference; lastKnownFileType = file; path = Movements.pack; sourceTree = "<group>"; };
+		A00000000000000000000229 /* MovementLicences.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = MovementLicences.txt; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -460,6 +466,7 @@
 			children = (
 				A0000000000000000000019C /* Widgets */,
 				A000000000000000000000EF /* Assets.xcassets */,
+				A0000000000000000000022D /* Resources */,
 				A00000000000000000000005 /* Shared */,
 				A0000000000000000000000D /* macOS */,
 				A0000000000000000000000E /* iOS */,
@@ -731,6 +738,15 @@
 			path = SerenityUITests;
 			sourceTree = "<group>";
 		};
+		A0000000000000000000022D /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000226 /* Movements.pack */,
+				A00000000000000000000229 /* MovementLicences.txt */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -874,6 +890,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				A000000000000000000000EC /* Assets.xcassets in Resources */,
+				A00000000000000000000227 /* Movements.pack in Resources */,
+				A0000000000000000000022A /* MovementLicences.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -882,6 +900,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				A000000000000000000000ED /* Assets.xcassets in Resources */,
+				A00000000000000000000228 /* Movements.pack in Resources */,
+				A0000000000000000000022B /* MovementLicences.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

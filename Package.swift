@@ -33,6 +33,8 @@ let package = Package(
       ],
       resources: [
         .process("Assets.xcassets"),
+        .copy("Resources/Movements.pack"),
+        .copy("Resources/MovementLicences.txt"),
       ]
     ),
     .target(

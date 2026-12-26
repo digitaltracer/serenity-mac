@@ -1,0 +1,682 @@
+library_id,clip,how,library_name,clip_name
+0002,seated-lateral-neck-flexion-hold,name,Seated Lateral Neck Flexion (Hold),Seated Lateral Neck Flexion Hold
+0003,selectorized-overhead-press-machine,name,Selectorized Overhead Press Machine,Selectorized Overhead Press Machine
+0004,seated-barbell-military-press,name,Seated Barbell Military Press,Seated Barbell Military Press
+0005,dumbbell-shrug,name,Dumbbell Shrug,Dumbbell Shrug
+0006,arnold-press,name,Arnold Press,Arnold Press
+0007,barbell-front-raise,name,Barbell Front Raise,Barbell Front Raise
+0008,cable-front-raise,name,Cable Front Raise,Cable Front Raise
+0009,cable-30-degree-shrug,name,Cable 30 Degree Shrug,Cable 30 Degree Shrug
+0012,dumbbell-seated-overhead-press,name,Dumbbell Seated Overhead Press,Dumbbell Seated Overhead Press
+0014,barbell-upright-row,name,Barbell Upright Row,Barbell Upright Row
+0015,cable-upright-row,name,Cable Upright Row,Cable Upright Row
+0016,dumbbell-upright-row,name,Dumbbell Upright Row,Dumbbell Upright Row
+0018,dumbbell-lateral-raise,name,Dumbbell Lateral Raise,Dumbbell Lateral Raise
+0025,machine-seated-cable-row,name,Machine Seated Cable Row,Machine Seated Cable Row
+0026,underhand-barbell-row,name,Underhand Barbell Row,Underhand Barbell Row
+0028,barbell-rear-delt-row,name,Barbell Rear Delt Row,Barbell Rear Delt Row
+0029,machine-plate-loaded-t-bar-row,name,Machine Plate Loaded T Bar Row,Machine Plate Loaded T Bar Row
+0030,barbell-shrug,name,Barbell Shrug,Barbell Shrug
+0032,dumbbell-rear-delt-fly,name,Dumbbell Rear Delt Fly,Dumbbell Rear Delt Fly
+0033,dumbbell-front-raise,name,Dumbbell Front Raise,Dumbbell Front Raise
+0037,dumbbell-lying-single-arm-rear-lateral-raise,reviewed,Dumbbell Lying One-Arm Rear Lateral Raise,Dumbbell Lying Single Arm Rear Lateral Raise
+0038,single-arm-dumbbell-overhead-press,name,Single-Arm Dumbbell Overhead Press,Single-Arm Dumbbell Overhead Press
+0039,dumbbell-single-arm-upright-row,name,Dumbbell Single Arm Upright Row,Dumbbell Single Arm Upright Row
+0041,smith-machine-standing-shrugs,name,Smith Machine Standing Shrugs,Smith Machine Standing Shrugs
+0042,barbell-bench-press,name,Barbell Bench Press,Barbell Bench Press
+0043,barbell-incline-bench-press,name,Barbell Incline Bench Press,Barbell Incline Bench Press
+0045,barbell-pullover,name,Barbell Pullover,Barbell Pullover
+0047,machine-pec-fly,name,Machine Pec Fly,Machine Pec Fly
+0048,cable-pec-fly,name,Cable Pec Fly,Cable Pec Fly
+0049,barbell-close-grip-bench-press,name,Barbell Close Grip Bench Press,Barbell Close Grip Bench Press
+0051,decline-barbell-bench-press,name,Decline Barbell Bench Press,Decline Barbell Bench Press
+0052,dumbbell-decline-bench-press,name,Dumbbell Decline Bench Press,Dumbbell Decline Bench Press
+0053,dumbbell-decline-chest-fly,name,Dumbbell Decline Chest Fly,Dumbbell Decline Chest Fly
+0054,parallel-bar-dips,name,Parallel Bar Dips,Parallel Bar Dips
+0055,dumbbell-bench-press,name,Dumbbell Bench Press,Dumbbell Bench Press
+0056,dumbbell-chest-fly,name,Dumbbell Chest Fly,Dumbbell Chest Fly
+0057,cable-bench-chest-fly,name,Cable Bench Chest Fly,Cable Bench Chest Fly
+0058,front-raise-and-pullover,reviewed,Barbell front raise and pullover,Front Raise and Pullover
+0061,dumbbell-incline-bench-press,name,Dumbbell Incline Bench Press,Dumbbell Incline Bench Press
+0062,dumbbell-incline-chest-fly,name,Dumbbell Incline Chest Fly,Dumbbell Incline Chest Fly
+0063,incline-dumbbell-fly-with-twist,name,Incline Dumbbell Flyes With A Twist,Incline Dumbbell Fly with Twist
+0066,machine-chest-press,name,Machine Chest Press,Machine Chest Press
+0075,decline-push-up,name,Decline Push Up,Decline Push Up
+0077,push-up,name,Push Up,Push Up
+0078,smith-machine-bench-press,name,Smith Machine Bench Press,Smith Machine Bench Press
+0079,dumbbell-pullover,name,Dumbbell Pullover,Dumbbell Pullover
+0081,smith-machine-incline-bench-press,name,Smith Machine Incline Bench Press,Smith Machine Incline Bench Press
+0082,wide-grip-barbell-bench-press,name,Wide-Grip Barbell Bench Press,Wide-Grip Barbell Bench Press
+0084,incline-machine-chest-press,name,Incline Machine Chest Press,Incline Machine Chest Press
+0085,decline-machine-chest-press,name,Decline Machine Chest Press,Decline Machine Chest Press
+0086,inverted-row,name,Inverted Row,Inverted Row
+0087,pull-ups,name,Pull Ups,Pull Ups
+0089,chin-ups,name,Chin Ups,Chin Ups
+0092,straight-arm-lat-pulldown,name,Straight-Arm Lat Pulldown,Straight-Arm Lat Pulldown
+0096,neutral-grip-lat-pulldown,name,Neutral-Grip Lat Pulldown,Neutral-Grip Lat Pulldown
+0097,wide-grip-lat-pulldown,name,Wide-Grip Lat Pulldown,Wide-Grip Lat Pulldown
+0099,barbell-deadlift,name,Barbell Deadlift,Barbell Deadlift
+0101,good-mornings,reviewed,Good mornings: barbell,Good Mornings
+0103,back-extension,name,Back Extension,Back Extension
+0105,supermans,name,Supermans,Supermans
+0107,dumbbell-deadlift,name,Dumbbell Deadlift,Dumbbell Deadlift
+0109,glute-bridge,name,Glute Bridge,Glute Bridge
+0112,cable-kickback,name,Cable Kickback,Cable Kickback
+0113,elbow-side-plank,name,Elbow Side Plank,Elbow Side Plank
+0115,dumbbell-alternating-forward-lunge,name,Dumbbell Alternating Forward Lunge,Dumbbell Alternating Forward Lunge
+0117,lying-leg-curl,name,Lying Leg Curl,Lying Leg Curl
+0118,barbell-romanian-deadlift,name,Barbell Romanian Deadlift,Barbell Romanian Deadlift
+0119,seated-leg-curl,name,Seated Leg Curl,Seated Leg Curl
+0121,dumbbell-walking-lunges,name,Dumbbell Walking Lunges,Dumbbell Walking Lunges
+0122,barbell-squat,name,Barbell Squat,Barbell Squat
+0123,machine-hack-squat,name,Machine Hack Squat,Machine Hack Squat
+0124,smith-machine-squat,name,Smith Machine Squat,Smith Machine Squat
+0125,barbell-hack-squat,name,Barbell Hack Squat,Barbell Hack Squat
+0127,machine-leg-press,name,Machine Leg Press,Machine Leg Press
+0128,barbell-reverse-lunge,name,Barbell Reverse Lunge,Barbell Reverse Lunge
+0129,dumbbell-reverse-lunge,name,Dumbbell Rear Lunge,Dumbbell Reverse Lunge
+0130,dumbbell-squat,name,Dumbbell Squat,Dumbbell Squat
+0133,barbell-box-squats,name,Box Squats,Barbell Box Squats
+0135,machine-hip-adduction,reviewed,Hip adduction,Machine Hip Adduction
+0137,dumbbell-step-up-low,name,Dumbbell Step-Up (Low),Dumbbell Step-Up (Low)
+0138,front-squat,name,Front Squat,Front Squat
+0142,machine-leg-extension,name,Machine Leg Extension,Machine Leg Extension
+0152,dumbbell-sumo-squat,name,Dumbbell Sumo Squat,Dumbbell Sumo Squat
+0155,band-squat,name,Band Squat,Band Squat
+0156,machine-hip-abduction,name,Machine Hip Abduction,Machine Hip Abduction
+0157,machine-hip-adduction,name,Machine Hip Adduction,Machine Hip Adduction
+0161,zercher-squat,name,Zercher Squat,Zercher Squat
+0162,bench-dips,name,Bench Dips,Bench Dips
+0169,dumbbell-decline-skullcrusher,name,Dumbbell Decline Skullcrusher,Dumbbell Decline Skullcrusher
+0171,machine-dips,name,Machine Dips,Machine Dips
+0173,single-arm-tricep-extension,name,Single-Arm Tricep Extension,Single-Arm Tricep Extension
+0175,jm-press,name,JM Press,JM Press
+0181,dumbbell-skullcrusher,name,Dumbbell Skullcrusher,Dumbbell Skullcrusher
+0183,barbell-skullcrusher,name,Barbell Skullcrusher,Barbell Skullcrusher
+0189,reverse-grip-tricep-pushdown,name,Reverse-Grip Tricep Pushdown,Reverse-Grip Tricep Pushdown
+0190,reverse-grip-barbell-bench-press,name,Reverse-Grip Barbell Bench Press,Reverse-Grip Barbell Bench Press
+0194,dumbbell-seated-overhead-tricep-extension,name,Dumbbell Seated Overhead Tricep Extension,Dumbbell Seated Overhead Tricep Extension
+0195,smith-machine-close-grip-bench-press,name,Smith Machine Close Grip Bench Press,Smith Machine Close Grip Bench Press
+0203,tate-press,name,Tate Press,Tate Press
+0204,dumbbell-tricep-kickback,name,Dumbbell Tricep Kickback,Dumbbell Tricep Kickback
+0205,cable-bar-pushdown,name,Cable Bar Pushdown,Cable Bar Pushdown
+0206,cable-rope-pushdown,name,Cable Rope Pushdown,Cable Rope Pushdown
+0207,machine-cable-v-bar-push-downs,name,Machine Cable V Bar Push Downs,Machine Cable V Bar Push Downs
+0210,machine-tricep-extension,name,Machine Tricep Extension,Machine Tricep Extension
+0211,barbell-curl,name,Barbell Curl,Barbell Curl
+0212,cable-bar-curl,name,Cable Bar Curl,Cable Bar Curl
+0213,alternating-hammer-curl,name,Alternate Hammer Curl,Alternating Hammer Curl
+0214,dumbbell-incline-curl,name,Dumbbell Incline Curl,Dumbbell Incline Curl
+0216,cable-rope-hammer-curl,name,Cable Rope Hammer Curl,Cable Rope Hammer Curl
+0218,close-grip-barbell-curl,reviewed,Close grip EZ bar curl with barbell,Close-Grip Barbell Curl
+0219,close-grip-barbell-curl,name,Close-Grip Barbell Curl,Close-Grip Barbell Curl
+0220,dumbbell-concentration-curl,name,Dumbbell Concentration Curl,Dumbbell Concentration Curl
+0221,cross-body-hammer-curl,name,Cross-Body Hammer Curl,Cross-Body Hammer Curl
+0222,barbell-drag-curl,name,Barbell Drag Curl,Barbell Drag Curl
+0223,dumbbell-curl,name,Dumbbell Curl,Dumbbell Curl
+0225,spider-curl,name,Spider Curl,Spider Curl
+0227,dumbbell-hammer-curl,name,Dumbbell Hammer Curl,Dumbbell Hammer Curl
+0228,dumbbell-incline-curl,reviewed,Flexor incline curls with dumbbell,Dumbbell Incline Curl
+0236,machine-preacher-curl,name,Machine Preacher Curl,Machine Preacher Curl
+0240,dumbbell-hammer-preacher-curl,name,Dumbbell Hammer Preacher Curl,Dumbbell Hammer Preacher Curl
+0243,seated-dumbbell-curl,name,Seated Dumbbell Curl,Seated Dumbbell Curl
+0248,dumbbell-single-arm-incline-bench-preacher-curl,reviewed,Single-Arm Dumbbell Preacher Curl on an Incline Bench Backrest,Dumbbell Single Arm Incline Bench Preacher Curl
+0249,dumbbell-preacher-curl,name,Dumbbell Preacher Curl,Dumbbell Preacher Curl
+0250,wide-grip-barbell-curl,name,Wide-Grip Barbell Curl,Wide-Grip Barbell Curl
+0251,zottman-curl,name,Zottman Curl,Zottman Curl
+0261,band-curl,name,Band Curl,Band Curl
+0270,seated-ankle-circles,name,Seated Ankle Circles,Seated Ankle Circles
+0275,bodyweight-donkey-calf-raise,name,Bodyweight Donkey Calf Raise,Bodyweight Donkey Calf Raise
+0279,machine-seated-calf-raise,name,Machine Seated Calf Raises,Machine Seated Calf Raise
+0282,standing-calf-raise-machine,name,Standing Calf Raise (Machine),Standing Calf Raise (Machine)
+0284,bicycle-crunches,name,Bicycle Crunches,Bicycle Crunches
+0291,crunches,name,Crunches,Crunches
+0292,decline-crunch,name,Decline Crunch,Decline Crunch
+0294,dumbbell-side-bend,name,Dumbbell Side Bend,Dumbbell Side Bend
+0298,barbell-bent-over-row,name,Barbell Bent Over Row,Barbell Bent Over Row
+0300,cuban-press,name,Cuban Press,Cuban Press
+mk-2-to-1-landing,2-to-1-landing,slug,2-to-1 Landing,2-to-1 Landing
+mk-90-90-hip-switches,90-90-hip-switches,slug,90/90 Hip Switches,90/90 Hip Switches
+mk-abdominals-stretch-variation-four,abdominals-stretch-variation-four,slug,Abdominals Stretch Variation Four,Abdominals Stretch Variation Four
+mk-abdominals-stretch-variation-one,abdominals-stretch-variation-one,slug,Abdominals Stretch Variation One,Abdominals Stretch Variation One
+mk-abdominals-stretch-variation-three,abdominals-stretch-variation-three,slug,Abdominals Stretch Variation Three,Abdominals Stretch Variation Three
+mk-abdominals-stretch-variation-two,abdominals-stretch-variation-two,slug,Abdominals Stretch Variation Two,Abdominals Stretch Variation Two
+mk-adductor-groin-stretch,adductor-groin-stretch,slug,Adductor / Groin Stretch,Adductor Groin Stretch
+mk-anti-gravity-press,anti-gravity-press,slug,Anti-Gravity Press,Anti Gravity Press
+mk-arc-trainer,arc-trainer,slug,Arc Trainer,Arc Trainer
+mk-archer-push-up,archer-push-up,slug,Archer Push-Up,Archer Push-Up
+mk-arm-circles-front-back,arm-circles-front-back,slug,Arm Circles (Front & Back),Arm Circles Front / Back
+mk-assault-bike,assault-bike,slug,Assault Bike,Assault Bike
+mk-assisted-pistol-squat,assisted-pistol-squat,slug,Pistol Squat (Assisted),Assisted Pistol Squat
+mk-b-stance-hip-thrust,b-stance-hip-thrust,slug,B-Stance Hip Thrust,B-Stance Hip Thrust
+mk-backpack-curls,backpack-curls,slug,Backpack Curls,Backpack Curls
+mk-backpack-row,backpack-row,slug,Backpack Row,Backpack Row
+mk-backstroke-swim,backstroke-swim,slug,Backstroke Swim,Backstroke Swim
+mk-band-assisted-pull-up,band-assisted-pull-up,slug,Band Assisted Pull-Up,Band Assisted Pull-Up
+mk-band-external-rotation,band-external-rotation,slug,Band External Rotation,Band External Rotation
+mk-band-glute-bridge,band-glute-bridge,slug,Band Glute Bridge,Band Glute Bridge
+mk-band-good-morning,band-good-morning,slug,Band Good Morning,Band Good Morning
+mk-band-high-face-pull,band-high-face-pull,slug,Band High Face Pull,Band High Face Pull
+mk-band-hip-abduction,band-hip-abduction,slug,Band Hip Abduction,Band Hip Abduction
+mk-band-internal-rotation-endurance-test,band-internal-rotation-endurance-test,slug,"Rotator Cuff Endurance Test (internal rotation, resistance band)",Band Internal Rotation Endurance Test
+mk-band-kneeling-pulldown,band-kneeling-pulldown,slug,Band Kneeling Pulldown,Band Kneeling Pulldown
+mk-band-lateral-raise,band-lateral-raise,slug,Band Lateral Raise,Band Lateral Raise
+mk-band-leg-curl,band-leg-curl,slug,Band Leg Curl,Band Leg Curl
+mk-band-overhead-press,band-overhead-press,slug,Band Overhead Press,Band Overhead Press
+mk-band-pull-through,band-pull-through,slug,Band Pull-Through,Band Pull Through
+mk-band-pullover,band-pullover,slug,Band Pullover,Band Pullover
+mk-band-romanian-deadlift,band-romanian-deadlift,slug,Band Romanian Deadlift,Band Romanian Deadlift
+mk-band-row,band-row,slug,Band Row,Band Row
+mk-band-seated-pulldown,band-seated-pulldown,slug,Band Seated Pulldown,Band Seated Pulldown
+mk-band-shoulder-dislocates,band-shoulder-dislocates,slug,Band Shoulder Dislocates,Band Shoulder Dislocates
+mk-band-shrug,band-shrug,slug,Band Shrug,Band Shrug
+mk-band-single-arm-lateral-raise,band-single-arm-lateral-raise,slug,Band Single Arm Lateral Raise,Band Single Arm Lateral Raise
+mk-band-tricep-kickbacks,band-tricep-kickbacks,slug,Band Tricep Kickbacks,Band Tricep Kickbacks
+mk-band-wood-chopper,band-wood-chopper,slug,Band Wood Chopper,Band Wood Chopper
+mk-banded-ankle-dorsiflexion-mobilization,banded-ankle-dorsiflexion-mobilization,slug,Banded Ankle Dorsiflexion Mobilization,Banded Ankle Dorsiflexion Mobilization
+mk-banded-clamshell,banded-clamshell,slug,Banded Clamshell,Banded Clamshell
+mk-banded-eccentric-tibialis-raise,banded-eccentric-tibialis-raise,slug,Banded Eccentric Tibialis Raise,Banded Eccentric Tibialis Raise
+mk-banded-monster-walk,banded-monster-walk,slug,Banded Monster Walk,Banded Monster Walk
+mk-barbell-banded-back-squat,barbell-banded-back-squat,slug,Barbell Banded Back Squat,Barbell Banded Back Squat
+mk-barbell-behind-the-back-30-degree-shrug,barbell-behind-the-back-30-degree-shrug,slug,Barbell Behind The Back 30 Degree Shrug,Barbell Behind The Back 30 Degree Shrug
+mk-barbell-bent-over-row-overhand,barbell-bent-over-row-overhand,slug,Barbell Bent Over Row - Overhand,Barbell Bent Over Row - Overhand
+mk-barbell-bulgarian-split-squat,barbell-bulgarian-split-squat,slug,Barbell Bulgarian Split Squat,Barbell Bulgarian Split Squat
+mk-barbell-clean-and-jerk,barbell-clean-and-jerk,slug,Barbell Clean And Jerk,Barbell Clean and Jerk
+mk-barbell-clean-and-press,barbell-clean-and-press,slug,Barbell Clean And Press,Barbell Clean And Press
+mk-barbell-floor-press,barbell-floor-press,slug,Barbell Floor Press,Barbell Floor Press
+mk-barbell-front-rack-step-up-knee-drive,barbell-front-rack-step-up-knee-drive,slug,Barbell Front Rack Step Up Knee Drive,Barbell Front Rack Step Up Knee Drive
+mk-barbell-glute-bridge,barbell-glute-bridge,slug,Barbell Glute Bridge,Barbell Glute Bridge
+mk-barbell-high-incline-bench-press,barbell-high-incline-bench-press,slug,Barbell High Incline Bench Press,Barbell High Incline Bench Press
+mk-barbell-hip-thrust,barbell-hip-thrust,slug,Barbell Hip Thrust,Barbell Hip Thrust
+mk-barbell-muscle-snatch,barbell-muscle-snatch,slug,Barbell Muscle Snatch,Barbell Muscle Snatch
+mk-barbell-overhead-press,barbell-overhead-press,slug,Barbell Overhead Press,Barbell Overhead Press
+mk-barbell-power-snatch,barbell-power-snatch,slug,Barbell Power Snatch,Barbell Power Snatch
+mk-barbell-rack-pull,barbell-rack-pull,slug,Barbell Rack Pull,Barbell Rack Pull
+mk-barbell-snatch,barbell-snatch,slug,Barbell Snatch,Barbell Snatch
+mk-barbell-spinal-jefferson-curl,barbell-spinal-jefferson-curl,slug,Barbell Spinal Jefferson Curl,Barbell Spinal Jefferson Curl
+mk-barbell-split-squat,barbell-split-squat,slug,Barbell Split Squat,Barbell Split Squat
+mk-barbell-step-up-knee-drive,barbell-step-up-knee-drive,slug,Barbell Step Up Knee Drive,Barbell Step Up Knee Drive
+mk-barbell-stiff-leg-deadlifts,barbell-stiff-leg-deadlifts,slug,Barbell Stiff Leg Deadlifts,Barbell Stiff Leg Deadlifts
+mk-barbell-thruster,barbell-thruster,slug,Barbell Thruster,Barbell Thruster
+mk-barbell-walking-lunge,barbell-walking-lunge,slug,Barbell Walking Lunge,Barbell Walking Lunge
+mk-barbell-wrist-curl,barbell-wrist-curl,slug,Barbell Wrist Curl,Barbell Wrist Curl
+mk-battle-ropes,battle-ropes,slug,Battle Ropes,Battle Ropes
+mk-bayesian-curl,bayesian-curl,slug,Bayesian Curl,Bayesian Curl
+mk-bear-crawl,bear-crawl,slug,Bear Crawl,Bear Crawl
+mk-behind-the-neck-press,behind-the-neck-press,slug,Behind-the-Neck Press,Behind-the-Neck Press
+mk-belt-squat,belt-squat,slug,Belt Squat,Belt Squat
+mk-bench-dragon-flag,bench-dragon-flag,slug,Dragon Flag (bench-anchored),Bench Dragon Flag
+mk-bent-knee-soleus-raise,bent-knee-soleus-raise,slug,Bent-Knee Soleus Raise,Bent Knee Soleus Raise
+mk-bird-dog,bird-dog,slug,Bird Dog,Bird Dog
+mk-body-saw,body-saw,slug,Body Saw,Body Saw
+mk-bodyweight-alternating-lateral-lunge,bodyweight-alternating-lateral-lunge,slug,Bodyweight Alternating Lateral Lunge,Bodyweight Alternating Lateral Lunge
+mk-bodyweight-alternating-reverse-lunges,bodyweight-alternating-reverse-lunges,slug,Bodyweight Alternating Reverse Lunges,Bodyweight Alternating Reverse Lunges
+mk-bodyweight-box-squat,bodyweight-box-squat,slug,Bodyweight Box Squat,Bodyweight Box Squat
+mk-bodyweight-deadlift,bodyweight-deadlift,slug,Bodyweight Deadlift,Bodyweight Deadlift
+mk-bodyweight-deficit-reverse-lunge,bodyweight-deficit-reverse-lunge,slug,Bodyweight Deficit Reverse Lunge,Bodyweight Deficit Reverse Lunge
+mk-bodyweight-elevated-push-up,bodyweight-elevated-push-up,slug,Bodyweight Elevated Push Up,Bodyweight Elevated Push Up
+mk-bodyweight-hip-abduction,bodyweight-hip-abduction,slug,Bodyweight Hip Abduction,Bodyweight Hip Abduction
+mk-bodyweight-knee-push-ups,bodyweight-knee-push-ups,slug,Bodyweight Knee Push Ups,Bodyweight Knee Push Ups
+mk-bodyweight-reverse-lunge,bodyweight-reverse-lunge,slug,Bodyweight Reverse Lunge,Bodyweight Reverse Lunge
+mk-bodyweight-russian-twist,bodyweight-russian-twist,slug,Bodyweight Russian Twist,Bodyweight Russian Twist
+mk-bodyweight-spinal-jefferson-curl,bodyweight-spinal-jefferson-curl,slug,Bodyweight Spinal Jefferson Curl,Bodyweight Spinal Jefferson Curl
+mk-bodyweight-squat,bodyweight-squat,slug,Bodyweight Squat,Bodyweight Squat
+mk-bodyweight-squat-to-stand,bodyweight-squat-to-stand,slug,Bodyweight Squat to Stand,Bodyweight Squat to Stand
+mk-bodyweight-step-up,bodyweight-step-up,slug,Bodyweight Step-Up,Bodyweight Step-Up
+mk-bounds,bounds,slug,Bounds,Bounds
+mk-box-jump,box-jump,slug,Box Jump,Box Jump
+mk-bradford-press,bradford-press,slug,Bradford/Rocky Presses,Bradford Press
+mk-breaststroke-swim,breaststroke-swim,slug,Breaststroke Swim,Breaststroke Swim
+mk-broad-jump,broad-jump,slug,Broad Jump,Broad Jump
+mk-broomstick-pass-throughs,broomstick-pass-throughs,slug,Broomstick Pass-Throughs,Broomstick Pass Throughs
+mk-bulgarian-split-squat,bulgarian-split-squat,slug,Bulgarian Split Squat,Bulgarian Split Squat
+mk-burpee,burpee,slug,Burpee,Burpee
+mk-butterfly-swim,butterfly-swim,slug,Butterfly Swim,Butterfly Swim
+mk-cable-bar-face-pull,cable-bar-face-pull,slug,Cable Bar Face Pull,Cable Bar Face Pull
+mk-cable-bar-reverse-grip-curl,cable-bar-reverse-grip-curl,slug,Cable Bar Reverse Grip Curl,Cable Bar Reverse Grip Curl
+mk-cable-bench-press,cable-bench-press,slug,Cable Bench Press,Cable Bench Press
+mk-cable-bench-straight-leg-kickback,cable-bench-straight-leg-kickback,slug,Cable Bench Straight Leg Kickback,Cable Bench Straight Leg Kickback
+mk-cable-chest-press,cable-chest-press,slug,Cable Chest Press,Cable Chest Press
+mk-cable-crossover-rear-delt-fly,cable-crossover-rear-delt-fly,slug,"Cable Rear Delt Fly (crossover, shoulder height)",Cable Crossover Rear Delt Fly
+mk-cable-decline-bench-press,cable-decline-bench-press,slug,Seated Cable Decline Press,Cable Decline Bench Press
+mk-cable-external-rotation,cable-external-rotation,slug,Cable External Rotation,Cable External Rotation
+mk-cable-high-to-low-fly,cable-high-to-low-fly,slug,Cable High-to-Low Fly,Cable High-to-Low Fly
+mk-cable-hip-abduction,cable-hip-abduction,slug,Cable Hip Abduction,Cable Hip Abduction
+mk-cable-incline-bench-press,cable-incline-bench-press,slug,Cable Incline Bench Press,Cable Incline Bench Press
+mk-cable-low-single-arm-lateral-raise,cable-low-single-arm-lateral-raise,slug,Cable Low Single Arm Lateral Raise,Cable Low Single Arm Lateral Raise
+mk-cable-low-to-high-fly,cable-low-to-high-fly,slug,Cable Low-to-High Fly,Cable Low-to-High Fly
+mk-cable-overhead-press,cable-overhead-press,slug,Cable Overhead Press,Cable Overhead Press
+mk-cable-overhead-straight-bar-extensions,cable-overhead-straight-bar-extensions,slug,Cable Overhead Straight Bar Extensions,Cable Overhead Straight Bar Extensions
+mk-cable-overhead-tricep-press,cable-overhead-tricep-press,slug,Cable Overhead Tricep Press,Cable Overhead Tricep Press
+mk-cable-pallof-press,cable-pallof-press,slug,Cable Pallof Press,Cable Pallof Press
+mk-cable-pull-through,cable-pull-through,slug,Cable Pull Through,Cable Pull Through
+mk-cable-rope-kneeling-face-pull,cable-rope-kneeling-face-pull,slug,Cable Rope Kneeling Face Pull,Cable Rope Kneeling Face Pull
+mk-cable-rope-overhead-tricep-extension,cable-rope-overhead-tricep-extension,slug,Cable Rope Overhead Tricep Extension,Cable Rope Overhead Tricep Extension
+mk-cable-rope-pullover,cable-rope-pullover,slug,Cable Rope Pullover,Cable Rope Pullover
+mk-cable-rope-upright-row,cable-rope-upright-row,slug,Cable Rope Upright Row,Cable Rope Upright Row
+mk-cable-row-bar-standing-row,cable-row-bar-standing-row,slug,Cable Row Bar Standing Row,Cable Row Bar Standing Row
+mk-cable-seated-rope-face-pull,cable-seated-rope-face-pull,slug,Cable Seated Rope Face Pull,Cable Seated Rope Face Pull
+mk-cable-seated-single-arm-row,cable-seated-single-arm-row,slug,Seated Single-Arm Cable Row,Cable Seated Single Arm Row
+mk-cable-side-bend,cable-side-bend,slug,Cable Side Bend,Cable Side Bend
+mk-cable-single-arm-high-row-bench-supported,cable-single-arm-high-row-bench-supported,slug,"Single-Arm High Cable Row, Seated on a Bench (chest-supported)",Cable Single Arm High Row Bench Supported
+mk-cable-single-arm-neutral-grip-row,cable-single-arm-neutral-grip-row,slug,Cable Single Arm Neutral Grip Row,Cable Single Arm Neutral Grip Row
+mk-cable-single-arm-rear-delt-row,cable-single-arm-rear-delt-row,slug,Cable Single Arm Rear Delt Row,Cable Single Arm Rear Delt Row
+mk-cable-single-arm-rope-pushdown,cable-single-arm-rope-pushdown,slug,Cable Single Arm Rope Pushdown,Cable Single Arm Rope Pushdown
+mk-cable-single-arm-underhand-grip-row,cable-single-arm-underhand-grip-row,slug,Cable Single Arm Underhand Grip Row,Cable Single Arm Underhand Grip Row
+mk-cable-single-leg-laying-leg-curl,cable-single-leg-laying-leg-curl,slug,Machine Single Leg Lying Leg Curl,Cable Single Leg Laying Leg Curl
+mk-cable-standing-low-to-high-wood-chopper,cable-standing-low-to-high-wood-chopper,slug,Cable Standing Low To High Wood Chopper,Cable Standing Low To High Wood Chopper
+mk-cable-standing-single-arm-chest-press,cable-standing-single-arm-chest-press,slug,Cable Standing Single Arm Chest Press,Cable Standing Single Arm Chest Press
+mk-cable-supinating-row,cable-supinating-row,slug,Cable Supinating Row,Cable Supinating Row
+mk-cable-tricep-kickback,cable-tricep-kickback,slug,Cable Tricep Kickback,Cable Tricep Kickback
+mk-cable-wood-chopper,cable-wood-chopper,slug,Cable Wood Chopper,Cable Wood Chopper
+mk-cable-wrist-curl,cable-wrist-curl,slug,Cable Wrist Curl,Cable Wrist Curl
+mk-calf-raise-seated,machine-seated-calf-raise,name,Machine Seated Calf Raise,Machine Seated Calf Raise
+mk-captains-chair-knee-raise,captains-chair-knee-raise,slug,Captain's Chair Knee Raise,Captain's Chair Knee Raise
+mk-cat-camel,cat-camel,slug,Cat-Camel,Cat Camel
+mk-chest-supported-dumbbell-row,chest-supported-dumbbell-row,slug,Chest-Supported Dumbbell Row,Chest-Supported Dumbbell Row
+mk-chest-supported-t-bar-row,chest-supported-t-bar-row,slug,Chest-Supported T-Bar Row,Chest-Supported T-Bar Row
+mk-close-grip-incline-push-up,close-grip-incline-push-up,slug,Incline Push-Up Close-Grip,Close Grip Incline Push-Up
+mk-controlled-forearm-pronation-supination,controlled-forearm-pronation-supination,slug,Controlled Forearm Pronation and Supination,Controlled Forearm Pronation Supination
+mk-copenhagen-plank,copenhagen-plank,slug,Copenhagen Plank,Copenhagen Plank
+mk-cossack-squat,cossack-squat,slug,Cossack Squat,Cossack Squat
+mk-cross-body-cable-tricep-extension,cross-body-cable-tricep-extension,slug,Cross-Body Cable Tricep Extension,Cross Body Cable Tricep Extension
+mk-cycling-cooldown,cycling-cooldown,slug,Cycling Cooldown,Cycling Cooldown
+mk-cycling-intervals,cycling-intervals,slug,Cycling Intervals,Cycling Intervals
+mk-cycling-sprint,cycling-sprint,slug,Cycling Sprint,Cycling Sprint
+mk-cycling-warmup,cycling-warmup,slug,Cycling Warmup,Cycling Warmup
+mk-dead-bug,dead-bug,slug,Dead Bug,Dead Bug
+mk-dead-bug-weighted,dead-bug-weighted,slug,Dead Bug (Weighted),Dead Bug Weighted
+mk-dead-hang,dead-hang,slug,Dead Hang,Dead Hang
+mk-decline-sit-up,decline-sit-up,slug,Decline Sit-Up,Decline Sit-Up
+mk-deficit-barbell-romanian-deadlift,deficit-barbell-romanian-deadlift,slug,Romanian Deadlift from Deficit,Deficit Barbell Romanian Deadlift
+mk-deficit-deadlift,deficit-deadlift,slug,Deficit Deadlift,Deficit Deadlift
+mk-deficit-dumbbell-romanian-deadlift,deficit-dumbbell-romanian-deadlift,slug,Deficit Dumbbell Romanian Deadlift,Deficit Dumbbell Romanian Deadlift
+mk-devil-press,devil-press,slug,Devil Press,Devil Press
+mk-dip-bar-knee-raise,dip-bar-knee-raise,slug,Dip-Bar Knee Raise,Dip Bar Knee Raise
+mk-double-kettlebell-clean-and-press,double-kettlebell-clean-and-press,slug,Kettlebell Clean & Press (Double),Double Kettlebell Clean and Press
+mk-dumbbell-back-extension,dumbbell-back-extension,slug,Dumbbell Back Extension,Dumbbell Back Extension
+mk-dumbbell-bulgarian-split-squat,dumbbell-bulgarian-split-squat,slug,Dumbbell Bulgarian Split Squat,Dumbbell Bulgarian Split Squat
+mk-dumbbell-close-grip-push-up,dumbbell-close-grip-push-up,slug,Close-Grip Push-Up off a Dumbbell,Dumbbell Close Grip Push-Up
+mk-dumbbell-cossack-squat,dumbbell-cossack-squat,slug,Dumbbell Cossack Squat,Dumbbell Cossack Squat
+mk-dumbbell-cross-body-romanian-deadlift,dumbbell-cross-body-romanian-deadlift,slug,Dumbbell Cross Body Romanian Deadlift,Dumbbell Cross Body Romanian Deadlift
+mk-dumbbell-decline-crunch-behind-head,dumbbell-decline-crunch-behind-head,slug,Dumbbell Decline Crunch (Behind Head),Dumbbell Decline Crunch Behind Head
+mk-dumbbell-farmer-carry,dumbbell-farmer-carry,slug,Dumbbell Farmer Carry,Dumbbell Farmer Carry
+mk-dumbbell-feet-elevated-glute-bridge,dumbbell-feet-elevated-glute-bridge,slug,Dumbbell Feet Elevated Glute Bridge,Dumbbell Feet Elevated Glute Bridge
+mk-dumbbell-figure-four-heels-elevated-hip-thrust,dumbbell-figure-four-heels-elevated-hip-thrust,slug,Dumbbell Figure Four Heels Elevated Hip Thrust,Dumbbell Figure Four Heels Elevated Hip Thrust
+mk-dumbbell-front-squat,dumbbell-front-squat,slug,Dumbbell Front Squat,Dumbbell Front Squat
+mk-dumbbell-front-squat-tempo,dumbbell-front-squat-tempo,slug,Dumbbell Front Squat (Tempo),Dumbbell Front Squat (Tempo)
+mk-dumbbell-goblet-alternating-curtsy-lunge,dumbbell-goblet-alternating-curtsy-lunge,slug,Dumbbell Goblet Alternating Curtsy Lunge,Dumbbell Goblet Alternating Curtsy Lunge
+mk-dumbbell-goblet-bulgarian-split-squat,dumbbell-goblet-bulgarian-split-squat,slug,Dumbbell Goblet Bulgarian Split Squat,Dumbbell Goblet Bulgarian Split Squat
+mk-dumbbell-goblet-forward-lunge,dumbbell-goblet-forward-lunge,slug,Dumbbell Goblet Forward Lunge,Dumbbell Goblet Forward Lunge
+mk-dumbbell-goblet-reverse-lunge,dumbbell-goblet-reverse-lunge,slug,Dumbbell Goblet Reverse Lunge,Dumbbell Goblet Reverse Lunge
+mk-dumbbell-goblet-split-squat,dumbbell-goblet-split-squat,slug,Dumbbell Goblet Split Squat,Dumbbell Goblet Split Squat
+mk-dumbbell-goblet-squat,dumbbell-goblet-squat,slug,Dumbbell Goblet Squat,Dumbbell Goblet Squat
+mk-dumbbell-good-morning,dumbbell-good-morning,slug,Dumbbell Good Morning,Dumbbell Good Morning
+mk-dumbbell-halo,dumbbell-halo,slug,Dumbbell Halo,Dumbbell Halo
+mk-dumbbell-heels-elevated-hip-thrust,dumbbell-heels-elevated-hip-thrust,slug,Dumbbell Feet-Elevated Hip Thrust,Dumbbell Heels Elevated Hip Thrust
+mk-dumbbell-incline-front-raise,dumbbell-incline-front-raise,slug,Dumbbell Incline Front Raise,Dumbbell Incline Front Raise
+mk-dumbbell-incline-hammer-curl,dumbbell-incline-hammer-curl,slug,Dumbbell Incline Hammer Curl,Dumbbell Incline Hammer Curl
+mk-dumbbell-lateral-lunge,dumbbell-lateral-lunge,slug,Dumbbell Lateral Lunge,Dumbbell Lateral Lunge
+mk-dumbbell-laying-reverse-fly,dumbbell-laying-reverse-fly,slug,Chest-Supported Dumbbell Rear-Delt Row,Dumbbell Laying Reverse Fly
+mk-dumbbell-leg-curl,dumbbell-leg-curl,slug,Dumbbell Leg Curl,Dumbbell Leg Curl
+mk-dumbbell-neutral-high-incline-bench-press,dumbbell-neutral-high-incline-bench-press,slug,Dumbbell Neutral High Incline Bench Press,Dumbbell Neutral High Incline Bench Press
+mk-dumbbell-overhead-squat,dumbbell-overhead-squat,slug,Dumbbell Overhead Squat,Dumbbell Overhead Squat
+mk-dumbbell-push-press,dumbbell-push-press,slug,Dumbbell Push Press,Dumbbell Push Press
+mk-dumbbell-row-bilateral,dumbbell-row-bilateral,slug,Dumbbell Row Bilateral,Dumbbell Row Bilateral
+mk-dumbbell-row-unilateral,dumbbell-row-unilateral,slug,Dumbbell Row Unilateral,Dumbbell Row Unilateral
+mk-dumbbell-russian-twist,dumbbell-russian-twist,slug,Dumbbell Russian Twist,Dumbbell Russian Twist
+mk-dumbbell-seated-full-lateral-raise,dumbbell-seated-full-lateral-raise,slug,Dumbbell Seated Full Lateral Raise,Dumbbell Seated Full Lateral Raise
+mk-dumbbell-seated-lateral-raises,dumbbell-seated-lateral-raises,slug,Dumbbell Seated Lateral Raises,Dumbbell Seated Lateral Raises
+mk-dumbbell-seated-rear-delt-fly,dumbbell-seated-rear-delt-fly,slug,Dumbbell Seated Rear Delt Fly,Dumbbell Seated Rear Delt Fly
+mk-dumbbell-seated-shrug,dumbbell-seated-shrug,slug,Dumbbell Seated Shrug,Dumbbell Seated Shrug
+mk-dumbbell-side-plank,dumbbell-side-plank,slug,Dumbbell Side Plank,Dumbbell Side Plank
+mk-dumbbell-single-arm-chest-press,dumbbell-single-arm-chest-press,slug,Dumbbell Single Arm Chest Press,Dumbbell Single Arm Chest Press
+mk-dumbbell-single-arm-clean-and-press,dumbbell-single-arm-clean-and-press,slug,Dumbbell Single Arm Clean And Press,Dumbbell Single Arm Clean And Press
+mk-dumbbell-single-arm-neutral-overhead-press,dumbbell-single-arm-neutral-overhead-press,slug,Dumbbell Single Arm Neutral Overhead Press,Dumbbell Single Arm Neutral Overhead Press
+mk-dumbbell-single-arm-row,dumbbell-single-arm-row,slug,Dumbbell Single Arm Row,Dumbbell Single Arm Row
+mk-dumbbell-single-leg-calf-raise,dumbbell-single-leg-calf-raise,slug,Dumbbell Single Leg Calf Raise,Dumbbell Single Leg Calf Raise
+mk-dumbbell-single-leg-hip-thrust,dumbbell-single-leg-hip-thrust,slug,Dumbbell Single Leg Hip Thrust,Dumbbell Single Leg Hip Thrust
+mk-dumbbell-situp,dumbbell-situp,slug,Dumbbell Situp,Dumbbell Situp
+mk-dumbbell-spinal-jefferson-curl,dumbbell-spinal-jefferson-curl,slug,Dumbbell Spinal Jefferson Curl,Dumbbell Spinal Jefferson Curl
+mk-dumbbell-standing-single-arm-curl,dumbbell-standing-single-arm-curl,slug,Dumbbell Standing Single Arm Curl,Dumbbell Standing Single Arm Curl
+mk-dumbbell-standing-single-arm-hammer-curl,dumbbell-standing-single-arm-hammer-curl,slug,Dumbbell Standing Single Arm Hammer Curl,Dumbbell Standing Single Arm Hammer Curl
+mk-dumbbell-step-up-high,dumbbell-step-up-high,slug,Dumbbell Step-Up (High),Dumbbell Step-Up High
+mk-dumbbell-stiff-leg-deadlift,dumbbell-stiff-leg-deadlift,slug,Stiff-Legged Dumbbell Deadlift,Dumbbell Stiff Leg Deadlift
+mk-dumbbell-suitcase-carry,dumbbell-suitcase-carry,slug,Dumbbell Suitcase Carry,Dumbbell Suitcase Carry
+mk-dumbbell-superman,dumbbell-superman,slug,Dumbbell Superman,Dumbbell Superman
+mk-dumbbell-thruster,dumbbell-thruster,slug,Dumbbell Thruster,Dumbbell Thruster
+mk-dumbbell-tibialis-raise,dumbbell-tibialis-raise,slug,Dumbbell Tibialis Raise,Dumbbell Tibialis Raise
+mk-dumbbell-turkish-get-up,dumbbell-turkish-get-up,slug,Turkish Get-Up (Dumbbell),Dumbbell Turkish Get-Up
+mk-dumbbell-windmill,dumbbell-windmill,slug,Dumbbell Windmill,Dumbbell Windmill
+mk-dumbbell-wrist-curl,dumbbell-wrist-curl,slug,Dumbbell Wrist Curl,Dumbbell Wrist Curl
+mk-dumbbell-wrist-extension,dumbbell-wrist-extension,slug,Dumbbell Wrist Extension,Dumbbell Wrist Extension
+mk-eccentric-calf-lowers,eccentric-calf-lowers,slug,Eccentric Calf Lowers,Eccentric Calf Lowers
+mk-eccentric-nordic-assisted,eccentric-nordic-assisted,slug,Eccentric Nordic (Assisted),Eccentric Nordic Assisted
+mk-elliptical,elliptical,slug,Elliptical,Elliptical
+mk-ez-bar-preacher-curl,ez-bar-preacher-curl,slug,EZ Bar Preacher Curl,EZ Bar Preacher Curl
+mk-ez-bar-reverse-preacher-curl,ez-bar-reverse-preacher-curl,slug,EZ Bar Reverse Preacher Curl,EZ Bar Reverse Preacher Curl
+mk-ez-bar-skullcrusher,ez-bar-skullcrusher,slug,EZ Bar Skullcrusher,EZ Bar Skullcrusher
+mk-ez-bar-upright-row,ez-bar-upright-row,slug,EZ-Bar Upright Row,EZ Bar Upright Row
+mk-fire-hydrants,fire-hydrants,slug,Fire Hydrants,Fire Hydrants
+mk-floor-press,floor-press,slug,Floor Press,Floor Press
+mk-foot-assisted-pull-up,foot-assisted-pull-up,slug,Foot-Assisted Pull-Up,Foot Assisted Pull-Up
+mk-forward-lunge,forward-lunge,slug,Forward Lunge,Forward Lunge
+mk-freestyle-swim,freestyle-swim,slug,Freestyle Swim,Freestyle Swim
+mk-frog-pump,frog-pump,slug,Frog Pump,Frog Pump
+mk-frog-rock-backs,frog-rock-backs,slug,Frog Rock-Backs,Frog Rock Backs
+mk-front-foot-elevated-split-squat,front-foot-elevated-split-squat,slug,Front-Foot-Elevated Split Squat,Front-Foot-Elevated Split Squat
+mk-front-plank,front-plank-on-elbows,name,Front Plank on Elbows,Front Plank on Elbows
+mk-front-raise-and-pullover,front-raise-and-pullover,slug,Front Raise And Pullover,Front Raise and Pullover
+mk-glute-kickback-machine,glute-kickback-machine,slug,Glute Kickback Machine,Glute Kickback Machine
+mk-goblet-squat-prying-hold,goblet-squat-prying-hold,slug,Goblet Squat Prying Hold,Goblet Squat Prying Hold
+mk-good-mornings,good-mornings,slug,Good Mornings,Good Mornings
+mk-half-kneeling-hip-flexor-rock,half-kneeling-hip-flexor-rock,slug,Half-Kneeling Hip Flexor Rock,Half Kneeling Hip Flexor Rock
+mk-hammer-strength-high-row,hammer-strength-high-row,slug,Hammer Strength High Row,Hammer Strength High Row
+mk-hammer-strength-iso-lateral-row,hammer-strength-iso-lateral-row,slug,Hammer Strength Iso-Lateral Row,Hammer Strength Iso-Lateral Row
+mk-hammer-strength-single-arm-high-row,hammer-strength-single-arm-high-row,slug,Single-Arm Hammer Strength High Row,Hammer Strength Single Arm High Row
+mk-hammer-strength-single-arm-iso-lateral-row,hammer-strength-single-arm-iso-lateral-row,slug,Single-Arm Hammer Strength Iso-Lateral Row,Hammer Strength Single Arm Iso Lateral Row
+mk-hamstring-curl,hamstring-curl,slug,Hamstring Curl,Hamstring Curl
+mk-hand-plank,hand-plank,slug,Hand Plank,Hand Plank
+mk-hang-clean,hang-clean,slug,Hang Clean,Hang Clean
+mk-hang-power-clean,hang-power-clean,slug,Hang Power Clean,Hang Power Clean
+mk-hang-snatch,hang-snatch,slug,Hang Snatch,Hang Snatch
+mk-hanging-knee-raises,hanging-knee-raises,slug,Hanging Knee Raises,Hanging Knee Raises
+mk-hanging-leg-raise,hanging-leg-raise,slug,Hanging Leg Raise,Hanging Leg Raise
+mk-heel-and-toe-walks,heel-and-toe-walks,slug,Heel and Toe Walks,Heel and Toe Walks
+mk-heel-elevated-dumbbell-front-squat,heel-elevated-dumbbell-front-squat,slug,Heel Elevated Dumbbell Front Squat,Heel Elevated Dumbbell Front Squat
+mk-high-knees-running,high-knees-running,slug,High-Knees Running,High Knees Running
+mk-hiking,hiking,slug,Hiking,Hiking
+mk-hill-climb-repeats,hill-climb-repeats,slug,Hill Climb Repeats,Hill Climb Repeats
+mk-hip-circles,hip-circles,slug,Hip Circles,Hip Circles
+mk-hip-hinge-drill,hip-hinge-drill,slug,Hip Hinge Drill,Hip Hinge Drill
+mk-hip-hinge-speed-romanian-deadlift,hip-hinge-speed-romanian-deadlift,slug,Hip Hinge Speed Romanian Deadlift,Hip Hinge Speed Romanian Deadlift
+mk-hollow-body-hold,hollow-body-hold,slug,Hollow Body Hold,Hollow Body Hold
+mk-horizontal-leg-press-calf-press,calf-press,name,Calf Press,Calf Press
+mk-incline-push-up,incline-push-up,slug,Incline Push Up,Incline Push Up
+mk-incline-push-up-depth-jump,incline-push-up-depth-jump,slug,Decline Push-Up Depth Jump,Incline Push-Up Depth Jump
+mk-incline-treadmill-walk,incline-treadmill-walk,slug,Incline Treadmill Walk,Incline Treadmill Walk
+mk-indoor-cycling-spin,indoor-cycling-spin-bike,name,Indoor Cycling (Spin Bike),Indoor Cycling (Spin Bike)
+mk-jump-rope,jump-rope,slug,Jump Rope,Jump Rope
+mk-jump-squats,jump-squats,slug,Jump Squats,Jump Squats
+mk-jumping-jack,jumping-jack,slug,Jumping Jack,Jumping Jack
+mk-kettlebell-alternating-curtsy-lunge,kettlebell-alternating-curtsy-lunge,slug,Kettlebell Alternating Curtsy Lunge,Kettlebell Alternating Curtsy Lunge
+mk-kettlebell-assisted-bulgarian-split-squat,kettlebell-assisted-bulgarian-split-squat,slug,Kettlebell Assisted Bulgarian Split Squat,Kettlebell Assisted Bulgarian Split Squat
+mk-kettlebell-bench-press,kettlebell-bench-press,slug,Kettlebell Bench Press,Kettlebell Bench Press
+mk-kettlebell-calf-raise,kettlebell-calf-raise,slug,Kettlebell Calf Raise,Kettlebell Calf Raise
+mk-kettlebell-curl,kettlebell-curl,slug,Kettlebell Curl,Kettlebell Curl
+mk-kettlebell-farmers-carry,kettlebell-farmers-carry,slug,Kettlebell Farmers Carry,Kettlebell Farmers Carry
+mk-kettlebell-floor-press,kettlebell-floor-press,slug,Double Kettlebell Floor Press,Kettlebell Floor Press
+mk-kettlebell-front-raise,kettlebell-front-raise,slug,Kettlebell Front Raise,Kettlebell Front Raise
+mk-kettlebell-goblet-curl,kettlebell-goblet-curl,slug,Kettlebell Goblet Curl,Kettlebell Goblet Curl
+mk-kettlebell-goblet-squat,kettlebell-goblet-squat,slug,Kettlebell Goblet Squat,Kettlebell Goblet Squat
+mk-kettlebell-gorilla-row,kettlebell-gorilla-row,slug,Kettlebell Gorilla Row,Kettlebell Gorilla Row
+mk-kettlebell-halo,kettlebell-halo,slug,Kettlebell Halo,Kettlebell Halo
+mk-kettlebell-hip-thrust,kettlebell-hip-thrust,slug,Kettlebell Hip Thrust,Kettlebell Hip Thrust
+mk-kettlebell-incline-bench-press,kettlebell-incline-bench-press,slug,Kettlebell Incline Bench Press,Kettlebell Incline Bench Press
+mk-kettlebell-push-press,kettlebell-push-press,slug,Kettlebell Push Press,Kettlebell Push Press
+mk-kettlebell-renegade-rows,kettlebell-renegade-rows,slug,Kettlebell Renegade Rows,Kettlebell Renegade Rows
+mk-kettlebell-romanian-deadlift,kettlebell-romanian-deadlift,slug,Kettlebell Romanian Deadlift,Kettlebell Romanian Deadlift
+mk-kettlebell-row,kettlebell-row,slug,Kettlebell Row,Kettlebell Row
+mk-kettlebell-row-single,kettlebell-row-single,slug,Kettlebell Row (Single),Kettlebell Row (Single)
+mk-kettlebell-seated-overhead-press,kettlebell-seated-overhead-press,slug,Kettlebell Seated Overhead Press,Kettlebell Seated Overhead Press
+mk-kettlebell-shrug,kettlebell-shrug,slug,Kettlebell Shrug,Kettlebell Shrug
+mk-kettlebell-single-arm-row,kettlebell-single-arm-row,slug,Kettlebell Single Arm Row,Kettlebell Single Arm Row
+mk-kettlebell-spinal-jefferson-curl,kettlebell-spinal-jefferson-curl,slug,Kettlebell Spinal Jefferson Curl,Kettlebell Spinal Jefferson Curl
+mk-kettlebell-suitcase-carry,kettlebell-suitcase-carry,slug,Kettlebell Suitcase Carry,Kettlebell Suitcase Carry
+mk-kettlebell-sumo-deadlift,kettlebell-sumo-deadlift,slug,Kettlebell Sumo Deadlift,Kettlebell Sumo Deadlift
+mk-kettlebell-swing,kettlebell-swing,slug,Kettlebell Swing,Kettlebell Swing
+mk-kettlebell-thruster,kettlebell-thruster,slug,Kettlebell Thruster,Kettlebell Thruster
+mk-kettlebell-turkish-get-up,kettlebell-turkish-get-up,slug,Kettlebell Turkish Get-Up,Kettlebell Turkish Get-Up
+mk-kettlebell-walking-lunges,kettlebell-walking-lunges,slug,Kettlebell Walking Lunges,Kettlebell Walking Lunges
+mk-kettlebell-windmill,kettlebell-windmill,slug,Kettlebell Windmill,Kettlebell Windmill
+mk-kickstand-dumbbell-romanian-deadlift,kickstand-dumbbell-romanian-deadlift,slug,Kickstand Dumbbell Romanian Deadlift,Kickstand Dumbbell Romanian Deadlift
+mk-knee-flexion-extension-range-of-motion,knee-flexion-extension-range-of-motion,slug,Knee Flexion / Extension Range of Motion,Knee Flexion Extension Range of Motion
+mk-knee-to-wall-ankle-dorsiflexion-test,knee-to-wall-ankle-dorsiflexion-test,slug,Knee-to-Wall Test (weight-bearing ankle dorsiflexion lunge),Knee to Wall Ankle Dorsiflexion Test
+mk-kneeling-cable-crunch,kneeling-cable-crunch,slug,Kneeling Cable Crunch,Kneeling Cable Crunch
+mk-l-sit-hold-parallel-bars,l-sit-hold-parallel-bars,slug,L-Sit Hold (parallel bars),L-Sit Hold Parallel Bars
+mk-l-sit-pull-up,l-sit-pull-up,slug,L-Sit Pull-Up,L-Sit Pull-Up
+mk-landmine-press,landmine-press,slug,Landmine Press,Landmine Press
+mk-landmine-t-bar-rows,landmine-t-bar-rows,slug,Landmine T Bar Rows,Landmine T Bar Rows
+mk-lat-pulldown,lat-pulldown,slug,Lat Pulldown,Lat Pulldown
+mk-lateral-raise-to-front-raise,lateral-raise-to-front-raise,slug,Side Laterals to Front Raise,Lateral Raise to Front Raise
+mk-leaning-cable-lateral-raise,leaning-cable-lateral-raise,slug,Leaning Cable Lateral Raise,Leaning Cable Lateral Raise
+mk-leaning-single-arm-dumbbell-lateral-raise,leaning-single-arm-dumbbell-lateral-raise,slug,Leaning Single Arm Lateral Raise,Leaning Single Arm Dumbbell Lateral Raise
+mk-leg-swings-front-to-back,leg-swings-front-to-back,slug,Leg Swings (Front-to-Back),Leg Swings (Front to Back)
+mk-lever-incline-single-arm-chest-press,lever-incline-single-arm-chest-press,slug,Lever Incline Single Arm Chest Press,Lever Incline Single Arm Chest Press
+mk-lever-lateral-wide-pulldown,lever-lateral-wide-pulldown,slug,Lever Lateral Wide Pulldown,Lever Lateral Wide Pulldown
+mk-lever-lying-chest-press-plate-loaded,lever-lying-chest-press-plate-loaded,slug,Lever Lying Chest Press (plate loaded),Lever Lying Chest Press Plate Loaded
+mk-lever-romanian-deadlift-plate-loaded,lever-romanian-deadlift-plate-loaded,slug,Machine Romanian Deadlift (plate-loaded lever),Lever Romanian Deadlift Plate Loaded
+mk-loaded-wrist-extensor-eccentric,loaded-wrist-extensor-eccentric,slug,Loaded Wrist-Extensor Eccentric,Loaded Wrist Extensor Eccentric
+mk-loaded-wrist-flexor-eccentric,loaded-wrist-flexor-eccentric,slug,Loaded Wrist-Flexor Eccentric,Loaded Wrist Flexor Eccentric
+mk-long-run,long-run,slug,Long Run,Long Run
+mk-lunge-sprint,lunge-sprint,slug,Lunge Sprint,Lunge Sprint
+mk-lunge-walking,walking-lunge,name,Walking Lunge,Walking Lunge
+mk-lying-cambered-barbell-row,lying-cambered-barbell-row,slug,Lying Cambered Barbell Row,Lying Cambered Barbell Row
+mk-lying-single-arm-lateral-raise,lying-single-arm-lateral-raise,slug,Lying One-Arm Lateral Raise,Lying Single Arm Lateral Raise
+mk-lying-straight-leg-raise,lying-straight-leg-raise,slug,"Lying Leg Raise, straight legs",Lying Straight Leg Raise
+mk-machine-45-degree-back-extension,machine-45-degree-back-extension,slug,Machine 45 Degree Back Extension,Machine 45 Degree Back Extension
+mk-machine-45-degree-single-leg-press,machine-45-degree-single-leg-press,slug,Single-Leg 45° Leg Press,Machine 45 Degree Single Leg Press
+mk-machine-assisted-pull-up,machine-assisted-pull-up,slug,Machine Assisted Pull Up,Machine Assisted Pull Up
+mk-machine-back-extension,machine-back-extension,slug,Machine Back Extension,Machine Back Extension
+mk-machine-crunch,machine-crunch,slug,Machine Crunch,Machine Crunch
+mk-machine-face-pulls,cable-rope-face-pulls,name,Cable Rope Face Pulls,Cable Rope Face Pulls
+mk-machine-front-military-press,machine-plate-loaded-front-military-press,name,Machine Plate Loaded Front Military Press,Machine Plate Loaded Front Military Press
+mk-machine-goblet-sissy-squat,machine-goblet-sissy-squat,slug,Machine Goblet Sissy Squat,Machine Goblet Sissy Squat
+mk-machine-hip-thrust,machine-hip-thrust,slug,Machine Hip Thrust,Machine Hip Thrust
+mk-machine-horizontal-leg-press,machine-horizontal-leg-press,slug,Machine Horizontal Leg Press,Machine Horizontal Leg Press
+mk-machine-lat-pullover,machine-lat-pullover,slug,Machine Lat Pullover,Machine Lat Pullover
+mk-machine-lateral-raise,machine-lateral-raise,slug,Machine Lateral Raise,Machine Lateral Raise
+mk-machine-neutral-row,machine-neutral-row,slug,Machine Neutral Row,Machine Neutral Row
+mk-machine-plate-loaded-leg-extension,machine-plate-loaded-leg-extension,slug,Machine Plate Loaded Leg Extension,Machine Plate Loaded Leg Extension
+mk-machine-pulldown,machine-pulldown,slug,Machine Pulldown,Machine Pulldown
+mk-machine-underhand-row,machine-underhand-row,slug,Machine Underhand Row,Machine Underhand Row
+mk-man-maker,man-maker,slug,Man Maker,Man Maker
+mk-meadows-row,meadows-row,slug,Meadows Row,Meadows Row
+mk-medicine-ball-throw,medicine-ball-throw,slug,MB Throw,Medicine Ball Throw
+mk-mountain-climber,mountain-climber,slug,Mountain Climber,Mountain Climber
+mk-muscle-up,muscle-up,slug,Muscle-up,Muscle Up
+mk-narrow-pulldown,narrow-pulldown,slug,Narrow Pulldown,Narrow Pulldown
+mk-neck-curl,neck-curl,slug,Neck Curl,Neck Curl
+mk-neck-extension,neck-extension,slug,Neck Extension,Neck Extension
+mk-neutral-grip-dumbbell-bench-press,neutral-grip-dumbbell-bench-press,slug,Neutral-Grip Dumbbell Bench Press,Neutral-Grip Dumbbell Bench Press
+mk-neutral-grip-pull-up,neutral-grip-pull-up,slug,Neutral-Grip Pull-Up,Neutral-Grip Pull-Up
+mk-nordic-hamstring-curl,nordic-hamstring-curl,slug,Nordic Hamstring Curl,Nordic Hamstring Curl
+mk-open-book-rotation,open-book-rotation,slug,Open Book Rotation,Open Book Rotation
+mk-open-book-rotations,open-book-rotation,name,Open Book Rotations,Open Book Rotation
+mk-overhead-hold-with-load,overhead-hold-with-load,slug,Overhead Hold with Load,Overhead Hold with Load
+mk-pallof-press,pallof-press,slug,Pallof Press,Pallof Press
+mk-parallel-bar-support-hold,parallel-bar-support-hold,slug,Parallel Support Hold (chairs or parallel bars),Parallel Bar Support Hold
+mk-pause-squat,pause-squat,slug,Pause Squat,Pause Squat
+mk-pendlay-row,pendlay-row,slug,Pendlay Row,Pendlay Row
+mk-pendulum-squat-v-squat,pendulum-squat-v-squat,slug,Pendulum Squat,Pendulum Squat / V-Squat
+mk-pike-push-up,pike-push-up,slug,Pike Push-Up,Pike Push-Up
+mk-pilates-mermaid,pilates-mermaid,slug,Mermaid,Pilates Mermaid
+mk-pistol-squat,pistol-squat,slug,Pistol Squat,Pistol Squat
+mk-plate-forward-lunge,plate-forward-lunge,slug,Plate Forward Lunge,Plate Forward Lunge
+mk-plate-front-raise,plate-front-raise,slug,Plate Front Raise,Plate Front Raise
+mk-plate-pinch,plate-pinch,slug,One-Hand Plate Hold,Plate Pinch
+mk-plyometric-kettlebell-push-up,plyometric-kettlebell-push-up,slug,Plyo Kettlebell Pushups,Plyometric Kettlebell Push-Up
+mk-plyometric-push-up-test,plyometric-push-up-test,slug,Plyometric Push-Up Test (hands off the floor),Plyometric Push-Up Test
+mk-pogo-hops,pogo-hops,slug,Pogo Hops,Pogo Hops
+mk-power-clean,power-clean-no-overhead-press,name,Power Clean - no overhead press,Power Clean - no overhead press
+mk-press-sit-up,press-sit-up,slug,Press Sit-Up,Press Sit-Up
+mk-prone-press-up-spinal-extension,prone-press-up-spinal-extension,slug,Spinal Extension Mobility (prone press-up),Prone Press Up Spinal Extension
+mk-prone-y-t-raises,prone-y-t-raises,slug,Prone Y-T Raises,Prone Y T Raises
+mk-prying-goblet-squat,prying-goblet-squat,slug,Prying Goblet Squat,Prying Goblet Squat
+mk-push-jerk,push-jerk,slug,Push Jerk,Push Jerk
+mk-push-up-plus,push-up-plus,slug,Push-Up Plus on the Floor: Repetitions,Push-Up Plus
+mk-quadruped-bent-knee-hip-extension,quadruped-bent-knee-hip-extension,slug,Quadruped Bent-Knee Hip Extension,Quadruped Bent Knee Hip Extension
+mk-quadruped-thoracic-rotation,quadruped-thoracic-rotation,slug,Quadruped Thoracic Rotation,Quadruped Thoracic Rotation
+mk-reverse-crunch,reverse-crunch,slug,Reverse Crunch,Reverse Crunch
+mk-reverse-grip-barbell-curl,reverse-grip-barbell-curl,slug,Reverse Grip Barbell Curl,Reverse Grip Barbell Curl
+mk-reverse-grip-incline-push-up,reverse-grip-incline-push-up,slug,Incline Push-Up Reverse Grip,Reverse Grip Incline Push-Up
+mk-reverse-hack-squat,reverse-hack-squat,slug,Reverse Hack Squat,Reverse Hack Squat
+mk-reverse-hyperextension,reverse-hyperextension,slug,Reverse Hyperextension,Reverse Hyperextension
+mk-reverse-pec-deck,reverse-pec-deck,slug,Reverse Pec Deck,Reverse Pec Deck
+mk-rkc-plank,rkc-plank,slug,RKC Plank,RKC Plank
+mk-roman-chair-45-degree-side-bend,roman-chair-45-degree-side-bend,slug,45° Roman Chair Side Bend (oblique hyperextension),Roman Chair 45 Degree Side Bend
+mk-romanian-deadlift-hamstring-sweeps,romanian-deadlift-hamstring-sweeps,slug,Romanian Deadlift Hamstring Sweeps,Romanian Deadlift Hamstring Sweeps
+mk-rowing-intervals,rowing-intervals,slug,Rowing Intervals,Rowing Intervals
+mk-rowing-machine-steady-state,steady-state-rowing-machine,name,Steady-State Rowing Machine,Steady-State Rowing Machine
+mk-rowing-sprint,rowing-sprint,slug,Rowing Sprint,Rowing Sprint
+mk-running-cooldown,running-cooldown,slug,Running Cooldown,Running Cooldown
+mk-running-intervals,running-intervals,slug,Running Intervals,Running Intervals
+mk-scapular-pull-up,scapular-pull-up,slug,Scapular Pull-up,Scapular Pull-Up
+mk-seal-row,seal-row,slug,Seal Row,Seal Row
+mk-seated-calf-raise,seated-calf-raise,slug,Seated Calf Raise,Seated Calf Raise
+mk-seated-chin-tuck-neck-retraction,seated-chin-tuck-neck-retraction,slug,Seated Chin Tuck / Neck Retraction,Seated Chin Tuck Neck Retraction
+mk-seated-hip-rotation-range-test,seated-hip-rotation-range-test,slug,Seated Hip Rotation (internal/external rotation range),Seated Hip Rotation Range Test
+mk-seated-pelvic-tilt-anterior-posterior,seated-pelvic-tilt-anterior-posterior,slug,Seated Pelvic Tilt (Anterior / Posterior),Seated Pelvic Tilt Anterior Posterior
+mk-seated-shoulder-rolls-scapular-retraction,seated-shoulder-rolls-scapular-retraction,slug,Seated Scapular Retraction,Seated Shoulder Rolls Scapular Retraction
+mk-seated-thoracic-extension-chest-opener,seated-thoracic-extension-chest-opener,slug,Seated Thoracic Extension (Chest Opener),Seated Thoracic Extension Chest Opener
+mk-seated-wrist-extensor-stretch,seated-wrist-extensor-stretch,slug,Seated Wrist Extensor Stretch,Seated Wrist Extensor Stretch
+mk-seated-wrist-flexor-stretch,seated-wrist-flexor-stretch,slug,Seated Wrist Flexor Stretch,Seated Wrist Flexor Stretch
+mk-selectorized-torso-rotation-machine,selectorized-torso-rotation-machine,slug,Selectorized Torso Rotation Machine,Selectorized Torso Rotation Machine
+mk-shadow-boxing,shadow-boxing,slug,Shadow Boxing,Shadow Boxing
+mk-side-plank-lateral-raise,side-plank-lateral-raise,slug,Side Plank Lateral Raise,Side Plank Lateral Raise
+mk-single-arm-cable-fly,single-arm-cable-fly,slug,Single-Arm Cable Fly,Single-Arm Cable Fly
+mk-single-arm-dumbbell-snatch,single-arm-dumbbell-snatch,slug,Single-Arm DB Snatch,Single Arm Dumbbell Snatch
+mk-single-arm-incline-lateral-raise,single-arm-incline-lateral-raise,slug,One-Arm Incline Lateral Raise,Single Arm Incline Lateral Raise
+mk-single-arm-kettlebell-military-press-to-side,single-arm-kettlebell-military-press-to-side,slug,One-Arm Kettlebell Military Press To Side,Single Arm Kettlebell Military Press to Side
+mk-single-arm-landmine-press,single-arm-landmine-press,slug,Single-Arm Landmine Press,Single-Arm Landmine Press
+mk-single-arm-landmine-row,single-arm-landmine-row,slug,Bent Over One-Arm Long Bar Row,Single-Arm Landmine Row
+mk-single-arm-lat-pulldown,single-arm-lat-pulldown,slug,Single-Arm Lat Pulldown,Single-Arm Lat Pulldown
+mk-single-arm-overhead-cable-extension,single-arm-overhead-cable-extension,slug,Single-Arm Overhead Cable Extension,Single-Arm Overhead Cable Extension
+mk-single-leg-balance,single-leg-balance,slug,Single-Leg Balance (Ankle Proprioception),Single Leg Balance
+mk-single-leg-balance-reach,single-leg-balance-reach,slug,Single-Leg Balance Reach,Single Leg Balance Reach
+mk-single-leg-bound,single-leg-bound,slug,Single-Leg Bound,Single Leg Bound
+mk-single-leg-dumbbell-romanian-deadlift,single-leg-dumbbell-romanian-deadlift,slug,Single-Leg Dumbbell Romanian Deadlift,Single-Leg Dumbbell Romanian Deadlift
+mk-single-leg-glute-bridge,single-leg-glute-bridge,slug,Single Leg Glute Bridge,Single Leg Glute Bridge
+mk-single-leg-hip-thrust,single-leg-hip-thrust,slug,Single-Leg Hip Thrust,Single-Leg Hip Thrust
+mk-single-leg-hop,single-leg-hop,slug,Single-Leg Hop,Single Leg Hop
+mk-single-leg-press,single-leg-press,slug,Single-Leg Press,Single-Leg Press
+mk-single-leg-standing-calf-raise,single-leg-standing-calf-raise,slug,Single-Leg Standing Calf Raise,Single-Leg Standing Calf Raise
+mk-single-leg-step-down,single-leg-step-down,slug,Single-Leg Step-Down,Single-Leg Step-Down
+mk-single-legged-romanian-deadlifts,single-legged-romanian-deadlifts,slug,Single Legged Romanian Deadlifts,Single Legged Romanian Deadlifts
+mk-sissy-squat,sissy-squat,slug,Sissy Squat,Sissy Squat
+mk-sit-up,sit-up,slug,Sit-Up,Sit-Up
+mk-skater-bound,skater-bound,slug,Skater Bound,Skater Bound
+mk-ski-erg,ski-erg,slug,Ski Erg,Ski Erg
+mk-sled-pull,sled-pull,slug,Sled Pull,Sled Pull
+mk-sled-push,sled-push-pull,reviewed,Sled Push,Sled Push/Pull
+mk-slider-adductor-slide,slider-adductor-slide,slug,Adductor Slide (slider adduction test),Slider Adductor Slide
+mk-smith-machine-bent-over-row,smith-machine-bent-over-row,slug,Smith Machine Bent-Over Row,Smith Machine Bent-Over Row
+mk-smith-machine-bulgarian-split-squat,smith-machine-bulgarian-split-squat,slug,Smith Machine Bulgarian Split Squat (rear foot on bench),Smith Machine Bulgarian Split Squat
+mk-smith-machine-calf-raise,smith-machine-calf-raise,slug,Smith Machine Calf Raise,Smith Machine Calf Raise
+mk-smith-machine-decline-bench-press,smith-machine-decline-bench-press,slug,Smith Machine Decline Bench Press,Smith Machine Decline Bench Press
+mk-smith-machine-front-squat,smith-machine-front-squat,slug,Smith Machine Front Squat,Smith Machine Front Squat
+mk-smith-machine-overhead-press,smith-machine-seated-overhead-press,reviewed,Smith Machine Overhead Press,Smith Machine Seated Overhead Press
+mk-smith-machine-seated-overhead-press,smith-machine-seated-overhead-press,slug,Smith Machine Seated Overhead Press,Smith Machine Seated Overhead Press
+mk-smith-machine-single-arm-shoulder-press-seated-side-on,smith-machine-single-arm-shoulder-press-seated-side-on,slug,"Single-Arm Smith Machine Shoulder Press (seated, side-on)",Smith Machine Single Arm Shoulder Press Seated Side On
+mk-smith-machine-sumo-romanian-deadlift,smith-machine-sumo-romanian-deadlift,slug,Smith Machine Sumo Romanian Deadlift,Smith Machine Sumo Romanian Deadlift
+mk-snap-down-landing,snap-down-landing,slug,Snap-Down Landing,Snap Down Landing
+mk-snatch-grip-deadlift,snatch-grip-deadlift,slug,Snatch-Grip Deadlift,Snatch-Grip Deadlift
+mk-snatch-grip-high-pull,snatch-grip-high-pull,slug,Snatch-Grip High Pull,Snatch-Grip High Pull
+mk-snatch-pull,snatch-pull,slug,Snatch Pull,Snatch Pull
+mk-spiderman-stretch,spiderman-stretch,slug,Spiderman Stretch,Spiderman Stretch
+mk-split-jerk,split-jerk,slug,Split Jerk,Split Jerk
+mk-split-squat-isometric-hold,split-squat-isometric-hold,slug,Split Squat Isometric Hold,Split Squat Isometric Hold
+mk-squat-thrusts,squat-thrusts,slug,Squat Thrusts,Squat Thrusts
+mk-squat-to-calf-raise,squat-to-calf-raise,slug,Squat to Calf Raise,Squat to Calf Raise
+mk-stability-ball-leg-curl,stability-ball-leg-curl,slug,Stability Ball Leg Curl,Stability Ball Leg Curl
+mk-stair-climber,stair-climber,slug,Stair Climber,Stair Climber
+mk-standing-alternating-dumbbell-overhead-press,standing-alternating-dumbbell-overhead-press,slug,Standing Alternating Dumbbell Press,Standing Alternating Dumbbell Overhead Press
+mk-standing-cable-hip-abduction,standing-cable-hip-abduction,slug,Standing Cable Hip Abduction,Standing Cable Hip Abduction
+mk-standing-calf-raise-machine-shrug,standing-calf-raise-machine-shrug,slug,Shrug on a standing calf raise machine,Standing Calf Raise Machine Shrug
+mk-standing-dumbbell-overhead-press,standing-dumbbell-overhead-press,slug,Standing Dumbbell Press,Standing Dumbbell Overhead Press
+mk-standing-neutral-grip-dumbbell-overhead-press,standing-neutral-grip-dumbbell-overhead-press,slug,Standing Palms-In Dumbbell Press,Standing Neutral Grip Dumbbell Overhead Press
+mk-standing-wall-shoulder-opening-stretch,standing-wall-shoulder-opening-stretch,slug,Standing Wall Shoulder Opening Stretch,Standing Wall Shoulder Opening Stretch
+mk-steady-state-ride,steady-state-ride,slug,Steady State Ride,Steady State Ride
+mk-step-up,bodyweight-step-up,reviewed,Step Up,Bodyweight Step-Up
+mk-straight-bar-bench-mid-row,straight-bar-bench-mid-row,slug,Straight Bar Bench Mid Rows,Straight Bar Bench Mid Row
+mk-sumo-deadlift,sumo-deadlift,slug,Sumo Deadlift,Sumo Deadlift
+mk-supine-overhead-shoulder-flexion-test,supine-overhead-shoulder-flexion-test,slug,Supine Shoulder Flexion (arms overhead to the floor),Supine Overhead Shoulder Flexion Test
+mk-suspension-assisted-hip-hinge,suspension-assisted-hip-hinge,slug,Suspension Assisted Hip Hinge,Suspension Assisted Hip Hinge
+mk-suspension-assisted-jump-squat,suspension-assisted-jump-squat,slug,Suspension Assisted Jump Squat,Suspension Assisted Jump Squat
+mk-suspension-assisted-lateral-lunge,suspension-assisted-lateral-lunge,slug,Suspension Assisted Lateral Lunge,Suspension Assisted Lateral Lunge
+mk-suspension-assisted-reverse-lunge,suspension-assisted-reverse-lunge,slug,Suspension Assisted Reverse Lunge,Suspension Assisted Reverse Lunge
+mk-suspension-assisted-single-leg-hinge,suspension-assisted-single-leg-hinge,slug,Suspension Assisted Single-Leg Hinge,Suspension Assisted Single Leg Hinge
+mk-suspension-assisted-single-leg-squat,suspension-assisted-single-leg-squat,slug,Suspension Assisted Single-Leg Squat,Suspension Assisted Single Leg Squat
+mk-suspension-atomic-push-up,suspension-atomic-push-up,slug,Suspension Atomic Push-Up,Suspension Atomic Push-Up
+mk-suspension-biceps-curl,suspension-biceps-curl,slug,Suspension Biceps Curl,Suspension Biceps Curl
+mk-suspension-body-saw,suspension-body-saw,slug,Suspension Body Saw,Suspension Body Saw
+mk-suspension-burpee,suspension-burpee,slug,Suspension Burpee,Suspension Burpee
+mk-suspension-chest-fly,suspension-chest-fly,slug,Suspension Chest Fly,Suspension Chest Fly
+mk-suspension-chest-press,suspension-chest-press,slug,Suspension Chest Press,Suspension Chest Press
+mk-suspension-chest-stretch,suspension-chest-stretch,slug,Suspension Chest Stretch,Suspension Chest Stretch
+mk-suspension-clock-press,suspension-clock-press,slug,Suspension Clock Press,Suspension Clock Press
+mk-suspension-crossing-balance-lunge,suspension-crossing-balance-lunge,slug,Suspension Crossing Balance Lunge,Suspension Crossing Balance Lunge
+mk-suspension-face-pull,suspension-face-pull,slug,Suspension Face Pull,Suspension Face Pull
+mk-suspension-feet-elevated-push-up,suspension-feet-elevated-push-up,slug,Suspension Feet-Elevated Push-Up,Suspension Feet Elevated Push-Up
+mk-suspension-half-kneeling-hip-flexor-stretch,suspension-half-kneeling-hip-flexor-stretch,slug,Suspension Half-Kneeling Hip Flexor Stretch,Suspension Half Kneeling Hip Flexor Stretch
+mk-suspension-hamstring-curl,suspension-hamstring-curl,slug,Suspension Hamstring Curl,Suspension Hamstring Curl
+mk-suspension-hamstring-stretch,suspension-hamstring-stretch,slug,Suspension Hamstring Stretch,Suspension Hamstring Stretch
+mk-suspension-high-plank,suspension-high-plank,slug,Suspension High Plank,Suspension High Plank
+mk-suspension-hip-press,suspension-hip-press,slug,Suspension Hip Press,Suspension Hip Press
+mk-suspension-i-raise,suspension-i-raise,slug,Suspension I Raise,Suspension I Raise
+mk-suspension-inverted-biceps-curl,suspension-inverted-biceps-curl,slug,Suspension Inverted Biceps Curl,Suspension Inverted Biceps Curl
+mk-suspension-inverted-row,suspension-inverted-row,slug,Suspension Inverted Row,Suspension Inverted Row
+mk-suspension-inverted-shoulder-press,suspension-inverted-shoulder-press,slug,Suspension Inverted Shoulder Press,Suspension Inverted Shoulder Press
+mk-suspension-knee-tuck,suspension-knee-tuck,slug,Suspension Knee Tuck,Suspension Knee Tuck
+mk-suspension-kneeling-rollout,suspension-kneeling-rollout,slug,Suspension Kneeling Rollout,Suspension Kneeling Rollout
+mk-suspension-kneeling-triceps-extension,suspension-kneeling-triceps-extension,slug,Suspension Kneeling Triceps Extension,Suspension Kneeling Triceps Extension
+mk-suspension-lunge,suspension-lunge,slug,Suspension Lunge,Suspension Lunge
+mk-suspension-mountain-climber,suspension-mountain-climber,slug,Suspension Mountain Climber,Suspension Mountain Climber
+mk-suspension-pike,suspension-pike,slug,Suspension Pike,Suspension Pike
+mk-suspension-power-pull,suspension-power-pull,slug,Suspension Power Pull,Suspension Power Pull
+mk-suspension-resisted-rotation,suspension-resisted-rotation,slug,Suspension Resisted Rotation,Suspension Resisted Rotation
+mk-suspension-reverse-biceps-curl,suspension-reverse-biceps-curl,slug,Suspension Reverse Biceps Curl,Suspension Reverse Biceps Curl
+mk-suspension-row,suspension-row,slug,Suspension Row,Suspension Row
+mk-suspension-shoulder-scarecrow,suspension-shoulder-scarecrow,slug,Suspension Shoulder Scarecrow,Suspension Shoulder Scarecrow
+mk-suspension-side-plank,suspension-side-plank,slug,Suspension Side Plank,Suspension Side Plank
+mk-suspension-single-arm-biceps-curl,suspension-single-arm-biceps-curl,slug,Suspension Single-Arm Biceps Curl,Suspension Single Arm Biceps Curl
+mk-suspension-single-arm-chest-press,suspension-single-arm-chest-press,slug,Suspension Single-Arm Chest Press,Suspension Single Arm Chest Press
+mk-suspension-single-arm-row,suspension-single-arm-row,slug,Suspension Single-Arm Row,Suspension Single Arm Row
+mk-suspension-single-leg-chest-press,suspension-single-leg-chest-press,slug,Suspension Single-Leg Chest Press,Suspension Single Leg Chest Press
+mk-suspension-split-fly,suspension-split-fly,slug,Suspension Split Fly,Suspension Split Fly
+mk-suspension-sprinter-start,suspension-sprinter-start,slug,Suspension Sprinter Start,Suspension Sprinter Start
+mk-suspension-squat,suspension-squat,slug,Suspension Squat,Suspension Squat
+mk-suspension-squat-row,suspension-squat-row,slug,Suspension Squat Row,Suspension Squat Row
+mk-suspension-standing-triceps-extension,suspension-standing-triceps-extension,slug,Suspension Standing Triceps Extension,Suspension Standing Triceps Extension
+mk-suspension-t-fly,suspension-t-fly,slug,Suspension T Fly,Suspension T Fly
+mk-suspension-w-fly,suspension-w-fly,slug,Suspension W Fly,Suspension W Fly
+mk-suspension-y-raise,suspension-y-raise,slug,Suspension Y Raise,Suspension Y Raise
+mk-swim-kick-drill,swim-kick-drill,slug,Swim Kick Drill,Swim Kick Drill
+mk-swim-pull-drill,swim-pull-drill,slug,Swim Pull Drill,Swim Pull Drill
+mk-swim-sprint-intervals,swim-sprint-intervals,slug,Swim Sprint Intervals,Swim Sprint Intervals
+mk-tempo-run,tempo-run,slug,Tempo Run,Tempo Run
+mk-thomas-test-hip-extension,thomas-test-hip-extension,slug,Hip Extension Test (Thomas Test),Thomas Test Hip Extension
+mk-thoracic-extension-over-foam-roller,thoracic-extension-over-foam-roller,slug,Thoracic Extension over Foam Roller,Thoracic Extension over Foam Roller
+mk-tibialis-raise,tibialis-raise,slug,Tibialis Raise,Tibialis Raise
+mk-timed-side-hop-test,timed-side-hop-test,slug,Timed Side Hop Test,Timed Side Hop Test
+mk-toes-to-bar,toes-to-bar,slug,Toes-to-Bar,Toes-to-Bar
+mk-towel-doorframe-row,towel-doorframe-row,slug,Towel Doorframe Row,Towel Doorframe Row
+mk-towel-hang,towel-hang,slug,Towel Hang,Towel Hang
+mk-towel-isometric-curls,towel-isometric-curls,slug,Towel Isometric Curls,Towel Isometric Curls
+mk-towel-slide-leg-curl,towel-slide-leg-curl,slug,Towel Slide Leg Curl,Towel Slide Leg Curl
+mk-trail-run,trail-run,slug,Running,Trail Run
+mk-trap-bar-carry,trap-bar-carry,slug,Trap Bar Carry,Trap Bar Carry
+mk-trap-bar-deadlift,trap-bar-deadlift,slug,Trap Bar Deadlift,Trap Bar Deadlift
+mk-trap-bar-shrug,trap-bar-shrug,slug,Trap Bar Shrug,Trap Bar Shrug
+mk-treadmill-run,treadmill-run,slug,Treadmill Run,Treadmill Run
+mk-tuck-jump,tuck-jump,slug,Tuck Jumps,Tuck Jump
+mk-turkish-get-up,dumbbell-turkish-get-up,reviewed,Turkish Get-Up,Dumbbell Turkish Get-Up
+mk-two-arm-kettlebell-military-press,two-arm-kettlebell-military-press,slug,Two-Arm Kettlebell Military Press,Two Arm Kettlebell Military Press
+mk-v-up,v-up,slug,V-Up,V-Up
+mk-versaclimber,versaclimber,slug,VersaClimber,VersaClimber
+mk-vertical-jump,vertical-jump,slug,Vertical Jump,Vertical Jump
+mk-walking-knee-hugs,walking-knee-hugs,slug,Walking Knee Hugs,Walking Knee Hugs
+mk-walking-lunge-with-twist,walking-lunge-with-twist,slug,Walking Lunge with Twist,Walking Lunge with Twist
+mk-wall-ball,wall-ball,slug,Wall Ball,Wall Ball
+mk-wall-sit,wall-sit,slug,Wall Sit,Wall Sit
+mk-weighted-parallel-bar-straight-leg-raise,weighted-parallel-bar-straight-leg-raise,slug,Weighted Parallel-Bar Straight-Leg Raise,Weighted Parallel Bar Straight Leg Raise
+mk-weighted-pull-ups,weighted-pull-ups,slug,Weighted Pull Ups,Weighted Pull Ups
+mk-wide-grip-pull-up,wide-grip-pull-up,slug,Wide-Grip Pull-Up,Wide-Grip Pull-Up
+mk-wide-grip-seated-cable-row,wide-grip-seated-cable-row,slug,Wide-Grip Seated Cable Row,Wide-Grip Seated Cable Row
+mk-wide-incline-push-up,wide-incline-push-up,slug,Incline Push-Up Wide,Wide Incline Push-Up
+mk-wide-push-up,wide-push-up,slug,Push-Up Wide,Wide Push-Up
+mk-wide-push-ups,wide-push-up,name,Wide Push-Ups,Wide Push-Up
+mk-worlds-greatest-stretch,worlds-greatest-stretch,slug,Worlds Greatest Stretch,World’s Greatest Stretch
+mk-wrist-roller,wrist-roller,slug,Wrist Roller,Wrist Roller
+mk-yates-row,yates-row,slug,Yates Row,Yates Row
+mk-z-press,z-press,slug,Z Press,Z Press
