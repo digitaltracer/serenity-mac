@@ -38,6 +38,8 @@ struct ExerciseDrawingView: View {
   var animated = false
   var cornerRadius: CGFloat = 12
   var emptySymbol = "camera"
+  /// Width over height of the still, for tiles that aren't square.
+  var stillAspect: CGFloat = 1
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var showEnd = false
@@ -60,7 +62,7 @@ struct ExerciseDrawingView: View {
         MovementView(clip: movement.id, playing: animated)
           .clipShape(shape)
       } else if let movement {
-        MovementStillView(clip: movement.id, side: side) { SerenityPalette.innerCardBackground }
+        MovementStillView(clip: movement.id, side: side, aspect: stillAspect) { SerenityPalette.innerCardBackground }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .clipShape(shape)
       } else if frames != nil || showsMap {
@@ -130,6 +132,11 @@ struct MuscleHighlight: Equatable {
     secondary = Set(exercise.secondary.flatMap(MuscleMap.regions(for:))).subtracting(primary)
   }
 
+  init() {
+    primary = []
+    secondary = []
+  }
+
   var isEmpty: Bool { primary.isEmpty && secondary.isEmpty }
 }
 
@@ -143,6 +150,8 @@ enum MuscleColors {
 struct MuscleMapView: View {
   let highlight: MuscleHighlight
   var sides: [MuscleMap.Side] = MuscleMap.Side.allCases
+  /// Colour strength by region, 0 to 1; replaces the highlight.
+  var levels: [String: Double]?
 
   private static let gap = 10.0
 
@@ -169,6 +178,7 @@ struct MuscleMapView: View {
   }
 
   private func color(_ region: String) -> Color {
+    if let levels { return levels[region].map { MuscleColors.primary.opacity(0.12 + 0.88 * $0) } ?? MuscleColors.body }
     if highlight.primary.contains(region) { return MuscleColors.primary }
     if highlight.secondary.contains(region) { return MuscleColors.secondary }
     return MuscleColors.body

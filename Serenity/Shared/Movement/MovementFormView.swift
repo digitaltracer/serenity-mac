@@ -14,7 +14,7 @@ struct MovementFormView: View {
     VStack(alignment: .leading, spacing: 10) {
       MovementView(clip: movement.id, kg: kg, mistake: chosen)
         .frame(height: height)
-        .overlay(alignment: .bottom) { if let chosen { label(chosen) } }
+        .overlay(alignment: .bottom) { if let chosen { MovementMistakeLabel(mistake: chosen) } }
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(SerenityPalette.border, lineWidth: 1))
       if !ghosts.isEmpty {
@@ -45,10 +45,17 @@ struct MovementFormView: View {
       .accessibilityHint(mistake == nil ? "" : "Shows this mistake as a faint outline behind the right form")
   }
 
-  private func label(_ mistake: MovementMistake) -> some View {
+  private static func lowercased(_ text: String) -> String { text.prefix(1).lowercased() + text.dropFirst() }
+}
+
+/// Says which body to follow while a mistake's ghost is showing.
+struct MovementMistakeLabel: View {
+  let mistake: MovementMistake
+
+  var body: some View {
     HStack(spacing: 6) {
       key("Do this", SerenityPalette.textPrimary, Capsule().fill(LinearGradient(colors: [Color(white: 0.62), Color(white: 0.38)], startPoint: .leading, endPoint: .trailing)))
-      key("Avoid: \(Self.lowercased(mistake.label))", SerenityPalette.textSecondary, Capsule().strokeBorder(SerenityPalette.textSecondary.opacity(0.6), lineWidth: 1))
+      key("Avoid: \(mistake.label.prefix(1).lowercased() + mistake.label.dropFirst())", SerenityPalette.textSecondary, Capsule().strokeBorder(SerenityPalette.textSecondary.opacity(0.6), lineWidth: 1))
     }
     .padding(10)
     .accessibilityElement(children: .combine)
@@ -67,6 +74,4 @@ struct MovementFormView: View {
     .padding(.vertical, 5)
     .background(SerenityPalette.panelBackground.opacity(0.8), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
   }
-
-  private static func lowercased(_ text: String) -> String { text.prefix(1).lowercased() + text.dropFirst() }
 }

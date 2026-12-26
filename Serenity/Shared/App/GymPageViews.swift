@@ -16,12 +16,40 @@ struct GymPageView: View {
   let onBack: () -> Void
 
   @State private var tab: Tab = .plan
+  @State private var sessionId: String?
   @State private var historySelection: String?
+  @State private var editing = false
 
   var body: some View {
     let routine = appState.routine(id: routineId)
     let summary = appState.routineSummaries().first { $0.routine.id == routineId }
-    VStack(alignment: .leading, spacing: 16) {
+    VStack(alignment: .leading, spacing: 12) {
+      titleRow(routine, summary)
+      HStack(spacing: 10) {
+        Button(action: onBack) {
+          Label("Routines", systemImage: "chevron.left")
+            .font(SerenityType.scaledSystem(size: 13.5, weight: .medium))
+            .foregroundStyle(SerenityPalette.accent)
+            .frame(height: 32)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hoverCursor(.pointingHand)
+        if tab == .plan {
+          GymSessionTabs(routineId: routineId, sessionId: $sessionId)
+        } else {
+          Spacer(minLength: 0)
+        }
+        ForEach(Tab.allCases) { item in
+          Button(item.rawValue) { tab = item }
+            .buttonStyle(GymTabStyle(selected: tab == item))
+            .hoverCursor(.pointingHand)
+            .accessibilityAddTraits(tab == item ? .isSelected : [])
+        }
+        Button("Edit") { editing = true }
+          .buttonStyle(GymQuietButtonStyle())
+          .help("Name, days and time of day")
+      }
       if appState.settings.backendProfile != .sqliteLocal {
         Text(AppState.routinesNeedLocalStorageMessage)
           .font(SerenityType.body)
@@ -30,72 +58,57 @@ struct GymPageView: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .gymPanel()
       }
-      HStack(spacing: 4) {
-        Button("Routines", action: onBack)
-          .buttonStyle(.plain)
-          .foregroundStyle(SerenityPalette.accent)
-          .hoverCursor(.pointingHand)
-        Image(systemName: "chevron.right")
-          .font(SerenityType.scaledSystem(size: 10, weight: .semibold))
-        Text(routine?.title ?? "Workout")
-      }
-      .font(SerenityType.scaledSystem(size: 12.5, weight: .regular))
-      .foregroundStyle(SerenityPalette.textSecondary)
-
-      HStack(alignment: .center, spacing: 12) {
-        Text(routine?.title ?? "Workout")
-          .font(SerenityType.scaledSystem(size: 26, weight: .semibold))
-        if let routine {
-          ForEach(chips(routine), id: \.self) { chip in
-            Text(chip)
-              .font(SerenityType.scaledSystem(size: 12.5, weight: .medium))
-              .padding(.horizontal, 10)
-              .frame(height: 26)
-              .background(SerenityPalette.panelBackgroundRaised, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-              .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(SerenityPalette.thinBorder, lineWidth: 1))
-          }
-        }
-        Spacer(minLength: 8)
-        if let summary {
-          GymWeekDots(marks: summary.lastSevenDays)
-          Text(weekLine(summary))
-            .font(SerenityType.bodyMedium)
-            .monospacedDigit()
-        }
-      }
-
-      HStack(spacing: 12) {
-        HStack(spacing: 6) {
-          ForEach(Tab.allCases) { item in
-            Button(item.rawValue) { tab = item }
-              .buttonStyle(GymTabStyle(selected: tab == item))
-              .hoverCursor(.pointingHand)
-          }
-        }
-        if tab == .plan {
-          Text("Drag a session to reorder it. You choose which one to do when you start.")
-            .font(SerenityType.scaledSystem(size: 12.5, weight: .regular))
-            .foregroundStyle(SerenityPalette.textSecondary)
-        }
-        Spacer()
-      }
-
       switch tab {
       case .plan:
-        GymPlanTab(routineId: routineId)
+        GymWorkbench(routineId: routineId, sessionId: $sessionId)
       case .history:
-        GymHistoryTab(routineId: routineId, selection: $historySelection)
-      case .progress:
-        GymProgressTab(routineId: routineId) { workoutId in
-          historySelection = workoutId
-          tab = .history
+        SerenityThemedScrollView {
+          GymHistoryTab(routineId: routineId, selection: $historySelection)
         }
+      case .progress:
+        SerenityThemedScrollView {
+          GymProgressTab(routineId: routineId) { workoutId in
+            historySelection = workoutId
+            tab = .history
+          }
+        }
+      }
+    }
+    .sheet(isPresented: $editing) {
+      if let routine {
+        RoutineEditorSheet(routine: routine) { _, _, _ in }
+          .withKind { title, schedule, timeOfDay, kind, _ in
+            Task { await appState.saveRoutine(routine, title: title, schedule: schedule, timeOfDay: timeOfDay, kind: kind) }
+          }
       }
     }
   }
 
-  private func chips(_ routine: RoutineEntity) -> [String] {
-    ["Workout", routine.schedule.title, routine.timeOfDay.rawValue.capitalizedFirst.replacingOccurrences(of: "Anytime", with: "Any time")]
+  /// Text only: on the Mac this row shares the window's title strip, which keeps clicks for itself.
+  private func titleRow(_ routine: RoutineEntity?, _ summary: RoutineSummary?) -> some View {
+    HStack(alignment: .center, spacing: 12) {
+      Text(routine?.title ?? "Workout")
+        .font(SerenityType.scaledSystem(size: 24, weight: .semibold))
+        .lineLimit(1)
+      if let routine {
+        Text("\(routine.schedule.title) · \(routine.timeOfDay.rawValue.capitalizedFirst.replacingOccurrences(of: "Anytime", with: "Any time"))")
+          .foregroundStyle(SerenityPalette.textSecondary)
+      }
+      if let summary {
+        GymWeekDots(marks: summary.lastSevenDays)
+        Text(weekLine(summary))
+          .monospacedDigit()
+          .foregroundStyle(SerenityPalette.textSecondary)
+      }
+      Spacer(minLength: 0)
+    }
+    .font(SerenityType.scaledSystem(size: 14, weight: .regular))
+    .lineLimit(1)
+    .frame(height: 34)
+    #if os(macOS)
+    // Search, help and theme sit at the end of this strip.
+    .padding(.trailing, 130)
+    #endif
   }
 
   private func weekLine(_ summary: RoutineSummary) -> String {
@@ -126,13 +139,14 @@ private struct GymTabStyle: ButtonStyle {
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .font(SerenityType.bodyMedium)
-      .padding(.horizontal, 13)
-      .padding(.vertical, 6)
+      .font(SerenityType.scaledSystem(size: 14, weight: .medium))
       .foregroundStyle(selected ? SerenityPalette.textPrimary : SerenityPalette.textSecondary)
-      .background(selected ? SerenityPalette.activeItemBackground : SerenityPalette.panelBackgroundRaised, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-      .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(selected ? SerenityPalette.border : SerenityPalette.thinBorder, lineWidth: 1))
-      .opacity(configuration.isPressed ? 0.8 : 1)
+      .frame(height: 32)
+      .overlay(alignment: .bottom) { if selected { Capsule().fill(SerenityPalette.textPrimary).frame(height: 1.5) } }
+      .padding(.horizontal, 3)
+      .fixedSize()
+      .contentShape(Rectangle())
+      .opacity(configuration.isPressed ? 0.7 : 1)
   }
 }
 
@@ -140,367 +154,6 @@ extension View {
   func gymPanel(cornerRadius: CGFloat = 14) -> some View {
     background(SerenityPalette.panelBackground, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
       .overlay(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous).stroke(SerenityPalette.border, lineWidth: 1))
-  }
-}
-
-// MARK: - Plan
-
-private enum GymPickerTarget: Identifiable {
-  case add(sessionId: String)
-  case swap(sessionId: String, exercise: PlannedExercise)
-
-  var id: String {
-    switch self {
-    case .add(let id): return "add-\(id)"
-    case .swap(let id, let exercise): return "swap-\(id)-\(exercise.id)"
-    }
-  }
-}
-
-private struct GymSelection: Equatable {
-  var sessionId: String
-  var exerciseId: String
-}
-
-private struct GymPlanTab: View {
-  @EnvironmentObject private var appState: AppState
-  let routineId: String
-
-  @State private var selection: GymSelection?
-  @State private var pickerTarget: GymPickerTarget?
-  @State private var renaming: WorkoutSession?
-  @State private var renameText = ""
-  @State private var deleting: WorkoutSession?
-
-  var body: some View {
-    let sessions = appState.routine(id: routineId)?.plan?.sessions ?? []
-    VStack(alignment: .leading, spacing: 10) {
-      HStack(alignment: .top, spacing: 12) {
-        ScrollView(.horizontal) {
-          HStack(alignment: .top, spacing: 12) {
-            ForEach(sessions) { session in
-              column(session)
-                .frame(width: 214)
-                .onDrag { NSItemProvider(object: "session:\(session.id)" as NSString) }
-                .onDrop(of: [UTType.text], delegate: GymSessionDrop(target: session.id, sessions: sessions) { from, to in
-                  Task { await appState.moveSessions(routineId: routineId, from: IndexSet(integer: from), to: to) }
-                })
-            }
-            Button {
-              Task { await appState.createSession(routineId: routineId, name: "New session") }
-            } label: {
-              VStack(spacing: 6) {
-                Image(systemName: "plus")
-                  .font(SerenityType.scaledSystem(size: 18, weight: .regular))
-                Text("New session")
-                  .font(SerenityType.scaledSystem(size: 12.5, weight: .medium))
-              }
-              .foregroundStyle(SerenityPalette.accent)
-              .frame(width: 96, height: 150)
-              .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(SerenityPalette.border, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
-              .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .hoverCursor(.pointingHand)
-          }
-          .padding(.bottom, 8)
-        }
-        inspector
-          .frame(width: selectedMovement == nil ? 230 : 452)
-      }
-      Text(sessions.isEmpty ? "A new session starts empty. Add the exercises you do, in order." : "The three dots on a session rename, duplicate or delete it. Drag an exercise to reorder it.")
-        .font(SerenityType.scaledSystem(size: 12.5, weight: .regular))
-        .foregroundStyle(SerenityPalette.textSecondary)
-    }
-    .sheet(item: $pickerTarget) { target in
-      picker(target)
-        .padding(20)
-        .frame(width: 520, height: 620)
-    }
-    .alert("Rename session", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-      TextField("Name", text: $renameText)
-      Button("Cancel", role: .cancel) { renaming = nil }
-      Button("Save") {
-        if let session = renaming {
-          Task { await appState.renameSession(routineId: routineId, sessionId: session.id, name: renameText) }
-        }
-        renaming = nil
-      }
-    }
-    .confirmationDialog("Delete \(deleting?.name ?? "session")?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
-      Button("Delete session", role: .destructive) {
-        if let session = deleting {
-          if selection?.sessionId == session.id { selection = nil }
-          Task { await appState.deleteSession(routineId: routineId, sessionId: session.id) }
-        }
-        deleting = nil
-      }
-    } message: {
-      Text("Past workouts stay in History.")
-    }
-  }
-
-  private func column(_ session: WorkoutSession) -> some View {
-    VStack(alignment: .leading, spacing: 0) {
-      HStack {
-        Text(session.name)
-          .font(SerenityType.scaledSystem(size: 14, weight: .semibold))
-          .lineLimit(1)
-        Spacer()
-        Menu {
-          Button("Rename") {
-            renameText = session.name
-            renaming = session
-          }
-          Button("Duplicate") { Task { await appState.duplicateSession(routineId: routineId, sessionId: session.id) } }
-          Divider()
-          Button("Delete", role: .destructive) { deleting = session }
-        } label: {
-          Image(systemName: "ellipsis")
-            .foregroundStyle(SerenityPalette.textSecondary)
-            .frame(width: 24, height: 24)
-            .contentShape(Rectangle())
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
-        .accessibilityLabel("More for \(session.name)")
-      }
-      .padding(.horizontal, 12)
-      .padding(.vertical, 10)
-      Text(lastLine(session))
-        .font(SerenityType.scaledSystem(size: 12, weight: .regular))
-        .foregroundStyle(SerenityPalette.textSecondary)
-        .padding(.horizontal, 12)
-        .padding(.bottom, 8)
-      ForEach(session.exercises) { exercise in
-        let selected = selection == GymSelection(sessionId: session.id, exerciseId: exercise.id)
-        VStack(alignment: .leading, spacing: 1) {
-          Text(exercise.name)
-            .font(SerenityType.scaledSystem(size: 13, weight: .medium))
-          Text(targetLine(exercise))
-            .font(SerenityType.scaledSystem(size: 12, weight: .regular))
-            .foregroundStyle(SerenityPalette.textSecondary)
-            .monospacedDigit()
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(selected ? SerenityPalette.activeItemBackground : Color.clear)
-        .overlay(alignment: .top) { Rectangle().fill(SerenityPalette.thinBorder).frame(height: 1) }
-        .contentShape(Rectangle())
-        .onTapGesture { selection = GymSelection(sessionId: session.id, exerciseId: exercise.id) }
-        .accessibilityAddTraits(.isButton)
-        .onDrag { NSItemProvider(object: "exercise:\(session.id):\(exercise.id)" as NSString) }
-        .onDrop(of: [UTType.text], delegate: GymExerciseDrop(sessionId: session.id, target: exercise.id, exercises: session.exercises) { from, to in
-          Task { await appState.updateSession(routineId: routineId, sessionId: session.id) { $0.exercises.move(fromOffsets: IndexSet(integer: from), toOffset: to) } }
-        })
-      }
-      Button("Add exercise") { pickerTarget = .add(sessionId: session.id) }
-        .buttonStyle(.plain)
-        .font(SerenityType.scaledSystem(size: 13, weight: .medium))
-        .foregroundStyle(SerenityPalette.accent)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .top) { Rectangle().fill(SerenityPalette.thinBorder).frame(height: 1) }
-        .hoverCursor(.pointingHand)
-    }
-    .gymPanel()
-  }
-
-  private func lastLine(_ session: WorkoutSession) -> String {
-    let today = appState.workoutDayKey()
-    guard let last = WorkoutLogic.lastDoneDay(sessionId: session.id, routineId: routineId, in: appState.workouts) else { return "not done yet" }
-    let label = WorkoutFormat.day(last, today: today)
-    return last == today ? "done today" : label == "yesterday" ? "yesterday" : "last \(label)"
-  }
-
-  private func targetLine(_ exercise: PlannedExercise) -> String {
-    let target = WorkoutFormat.target(exercise.sets, exercise.reps)
-    let key = WorkoutExerciseKey(libraryId: exercise.libraryId, name: exercise.name)
-    if let last = WorkoutLogic.lastTime(of: key, before: "9999-12-31", in: appState.workouts), let top = last.sets.map(\.weight).max(), top > 0 {
-      return "\(target) · \(WorkoutFormat.weight(top)) kg"
-    }
-    return exercise.libraryId == nil ? "\(target) · yours" : target
-  }
-
-  private var selectedMovement: MovementEntry? {
-    let session = selection.flatMap { appState.routine(id: routineId)?.plan?.session(id: $0.sessionId) }
-    return MovementLibrary.shared.entry(libraryId: session?.exercises.first { $0.id == selection?.exerciseId }?.libraryId)
-  }
-
-  private func lastWeight(_ exercise: PlannedExercise) -> Double? {
-    WorkoutLogic.lastTime(of: WorkoutExerciseKey(libraryId: exercise.libraryId, name: exercise.name), before: "9999-12-31", in: appState.workouts)?.sets.map(\.weight).max()
-  }
-
-  /// "Last 82.5 kg: 20 kg bar, 20, 10 and 1.25 on each side".
-  private func lastLoad(_ kg: Double) -> String {
-    let caption = selectedMovement.flatMap { MovementLibrary.shared.mount(clip: $0.id) }.flatMap { MovementPlates.caption($0, kg: kg) }
-    return "Last \(WorkoutFormat.weight(kg)) kg" + (caption.map { ": \($0)" } ?? "")
-  }
-
-  @ViewBuilder private var inspector: some View {
-    let session = selection.flatMap { appState.routine(id: routineId)?.plan?.session(id: $0.sessionId) }
-    let exercise = session?.exercises.first { $0.id == selection?.exerciseId }
-    VStack(alignment: .leading, spacing: 10) {
-      if let session, let exercise {
-        let kg = lastWeight(exercise)
-        if let movement = selectedMovement {
-          MovementFormView(movement: movement, kg: kg, height: 372)
-            .id(movement.id)
-        } else {
-          ExerciseDrawingView(libraryId: exercise.libraryId, size: 140, height: 140, animated: true)
-        }
-        VStack(alignment: .leading, spacing: 2) {
-          Text(exercise.name)
-            .font(SerenityType.scaledSystem(size: 15, weight: .semibold))
-          Group {
-            if let entry = ExerciseLibrary.shared.exercise(id: exercise.libraryId) { exerciseMusclesText(entry) } else { Text("Yours · no picture") }
-          }
-            .font(SerenityType.scaledSystem(size: 12.5, weight: .regular))
-            .foregroundStyle(SerenityPalette.textSecondary)
-          if let kg, kg > 0 {
-            Text(lastLoad(kg))
-              .font(SerenityType.scaledSystem(size: 12.5, weight: .regular))
-              .foregroundStyle(SerenityPalette.textSecondary)
-              .monospacedDigit()
-          }
-        }
-        // Side by side under a wide stage, so they stay in view.
-        let steppers = selectedMovement == nil ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 14))
-        steppers {
-          inspectorStepper("Sets", value: "\(exercise.sets)", change: change(session, exercise) { $0.sets = max(1, min(12, $0.sets + $1)) })
-          inspectorStepper("Reps", value: "\(exercise.reps)", change: change(session, exercise) { $0.reps = max(1, min(60, $0.reps + $1)) })
-          inspectorStepper("Weight step", value: "\(WorkoutFormat.weight(exercise.weightStep)) kg", change: change(session, exercise) { $0.weightStep = max(0.5, min(20, $0.weightStep + Double($1) * 0.5)) })
-        }
-        HStack(spacing: 6) {
-          Button { pickerTarget = .swap(sessionId: session.id, exercise: exercise) } label: { Text("Swap").frame(maxWidth: .infinity) }
-            .buttonStyle(SerenitySecondaryButtonStyle())
-          Button {
-            selection = nil
-            Task { await appState.updateSession(routineId: routineId, sessionId: session.id) { $0.exercises.removeAll { $0.id == exercise.id } } }
-          } label: { Text("Remove").frame(maxWidth: .infinity) }
-            .buttonStyle(SerenitySecondaryButtonStyle())
-        }
-        ForEach(ExerciseLibrary.shared.exercise(id: exercise.libraryId)?.credits ?? [], id: \.self) { line in
-          Text(line)
-            .font(SerenityType.scaledSystem(size: 10.5, weight: .regular))
-            .foregroundStyle(SerenityPalette.textSecondary)
-        }
-      } else {
-        Text("Pick an exercise to see how it moves, its sets and reps.")
-          .font(SerenityType.body)
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .frame(maxWidth: .infinity, minHeight: 140)
-          .multilineTextAlignment(.center)
-      }
-    }
-    .padding(12)
-    .gymPanel()
-  }
-
-  private func inspectorStepper(_ label: String, value: String, change: @escaping (Int) -> Void) -> some View {
-    HStack(spacing: selectedMovement == nil ? nil : 4) {
-      Text(label)
-        .foregroundStyle(SerenityPalette.textSecondary)
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
-      Spacer(minLength: 0)
-      Button { change(-1) } label: { Image(systemName: "minus") }
-        .buttonStyle(.borderless)
-        .accessibilityLabel("Less \(label.lowercased())")
-      Text(value)
-        .fontWeight(.semibold)
-        .monospacedDigit()
-        .lineLimit(1)
-        .fixedSize()
-        .frame(minWidth: selectedMovement == nil ? 44 : 20)
-      Button { change(1) } label: { Image(systemName: "plus") }
-        .buttonStyle(.borderless)
-        .accessibilityLabel("More \(label.lowercased())")
-    }
-    .font(SerenityType.scaledSystem(size: 13.5, weight: .regular))
-    .frame(minHeight: 36)
-    .overlay(alignment: .top) { Rectangle().fill(SerenityPalette.thinBorder).frame(height: 1) }
-  }
-
-  private func change(_ session: WorkoutSession, _ exercise: PlannedExercise, _ update: @escaping (inout PlannedExercise, Int) -> Void) -> (Int) -> Void {
-    { delta in
-      Task {
-        await appState.updateSession(routineId: routineId, sessionId: session.id) { session in
-          guard let index = session.exercises.firstIndex(where: { $0.id == exercise.id }) else { return }
-          update(&session.exercises[index], delta)
-        }
-      }
-    }
-  }
-
-  @ViewBuilder private func picker(_ target: GymPickerTarget) -> some View {
-    let plans = appState.routines.compactMap(\.plan)
-    switch target {
-    case .add(let sessionId):
-      ExercisePickerView(title: "Add exercise", workouts: appState.workouts, plans: plans) { picked in
-        pickerTarget = nil
-        Task {
-          await appState.updateSession(routineId: routineId, sessionId: sessionId) {
-            $0.exercises.append(PlannedExercise(libraryId: picked.libraryId, name: picked.name))
-          }
-        }
-      } onCancel: { pickerTarget = nil }
-    case .swap(let sessionId, let exercise):
-      ExercisePickerView(title: "Swap \(exercise.name)", baseLibraryId: exercise.libraryId, workouts: appState.workouts, plans: plans) { picked in
-        pickerTarget = nil
-        Task {
-          await appState.updateSession(routineId: routineId, sessionId: sessionId) { session in
-            guard let index = session.exercises.firstIndex(where: { $0.id == exercise.id }) else { return }
-            session.exercises[index].libraryId = picked.libraryId
-            session.exercises[index].name = picked.name
-          }
-        }
-      } onCancel: { pickerTarget = nil }
-    }
-  }
-}
-
-/// Dropping a dragged session onto another moves it there.
-private struct GymSessionDrop: DropDelegate {
-  let target: String
-  let sessions: [WorkoutSession]
-  let move: (Int, Int) -> Void
-
-  func performDrop(info: DropInfo) -> Bool {
-    guard let provider = info.itemProviders(for: [UTType.text]).first else { return false }
-    _ = provider.loadObject(ofClass: NSString.self) { object, _ in
-      guard let text = object as? String, text.hasPrefix("session:") else { return }
-      let id = String(text.dropFirst("session:".count))
-      DispatchQueue.main.async {
-        guard let from = sessions.firstIndex(where: { $0.id == id }), let to = sessions.firstIndex(where: { $0.id == target }), from != to else { return }
-        move(from, to > from ? to + 1 : to)
-      }
-    }
-    return true
-  }
-}
-
-private struct GymExerciseDrop: DropDelegate {
-  let sessionId: String
-  let target: String
-  let exercises: [PlannedExercise]
-  let move: (Int, Int) -> Void
-
-  func performDrop(info: DropInfo) -> Bool {
-    guard let provider = info.itemProviders(for: [UTType.text]).first else { return false }
-    _ = provider.loadObject(ofClass: NSString.self) { object, _ in
-      guard let text = object as? String else { return }
-      let parts = text.split(separator: ":").map(String.init)
-      guard parts.count == 3, parts[0] == "exercise", parts[1] == sessionId else { return }
-      DispatchQueue.main.async {
-        guard let from = exercises.firstIndex(where: { $0.id == parts[2] }), let to = exercises.firstIndex(where: { $0.id == target }), from != to else { return }
-        move(from, to > from ? to + 1 : to)
-      }
-    }
-    return true
   }
 }
 

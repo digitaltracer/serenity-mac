@@ -797,9 +797,12 @@ struct SectionView: View {
   @State private var editorDraft: TaskEditorDraft?
   @State private var pendingEditorAction: PendingEditorAction?
   @State private var showUnsavedChangesConfirmation = false
+  /// The workout routine whose page fills the section.
+  @State private var gymRoutineID: String?
 
   var body: some View {
     presentedSectionContent
+      .onChange(of: section) { _, _ in gymRoutineID = nil }
       .confirmationDialog(
         "Save changes before continuing?",
         isPresented: $showUnsavedChangesConfirmation,
@@ -844,48 +847,56 @@ struct SectionView: View {
     GeometryReader { proxy in
       let density = SerenityContentDensity.from(width: proxy.size.width)
 
-      VStack(alignment: .leading, spacing: 0) {
-        if showsPageHeader {
-          pageHeader(density: density)
-            .padding(.top, Self.headerTopPadding(density))
+      if let gymRoutineID, section == .routines, appState.routine(id: gymRoutineID)?.isWorkout == true {
+        // Its panes scroll on their own, so it takes the whole section rather than a place in the scroll view.
+        GymPageView(routineId: gymRoutineID) { self.gymRoutineID = nil }
+          .padding(.top, Self.headerTopPadding(density))
+          .padding(.horizontal, density.contentPadding)
+          .padding(.bottom, density.contentPadding)
+      } else {
+        VStack(alignment: .leading, spacing: 0) {
+          if showsPageHeader {
+            pageHeader(density: density)
+              .padding(.top, Self.headerTopPadding(density))
+              .padding(.leading, density.contentPadding)
+              .padding(.trailing, density.contentPadding + trailingScrollbarGutter)
+              .padding(.bottom, Self.headerScrollGap)
+          }
+
+          sectionScrollView(density: density) {
+            VStack(alignment: .leading, spacing: density.sectionSpacing) {
+              switch section {
+              case .home:
+                HomeSectionView(density: density, onEditTask: openTaskEditor)
+              case .actionHub:
+                ActionHubSectionView(onEditTask: openTaskEditor)
+              case .journal:
+                JournalSectionView()
+              case .goals:
+                GoalsSectionView()
+              case .routines:
+                RoutinesSectionView(gymRoutineID: $gymRoutineID)
+              case .review:
+                WeeklyReviewSectionView()
+              case .projects:
+                ProjectsSectionView()
+              case .integrations:
+                IntegrationsSectionView()
+              case .standup:
+                StandupSectionView()
+              case .settings:
+                SettingsSectionView()
+              }
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .padding(.top, showsPageHeader ? density.pageHeaderSpacing + density.contentPadding - Self.headerScrollGap : 8)
             .padding(.leading, density.contentPadding)
             .padding(.trailing, density.contentPadding + trailingScrollbarGutter)
-            .padding(.bottom, Self.headerScrollGap)
-        }
-
-        sectionScrollView(density: density) {
-          VStack(alignment: .leading, spacing: density.sectionSpacing) {
-            switch section {
-            case .home:
-              HomeSectionView(density: density, onEditTask: openTaskEditor)
-            case .actionHub:
-              ActionHubSectionView(onEditTask: openTaskEditor)
-            case .journal:
-              JournalSectionView()
-            case .goals:
-              GoalsSectionView()
-            case .routines:
-              RoutinesSectionView()
-            case .review:
-              WeeklyReviewSectionView()
-            case .projects:
-              ProjectsSectionView()
-            case .integrations:
-              IntegrationsSectionView()
-            case .standup:
-              StandupSectionView()
-            case .settings:
-              SettingsSectionView()
-            }
+            .padding(.bottom, density.contentBottomPadding)
           }
-          .frame(maxWidth: .infinity, alignment: .topLeading)
-          .padding(.top, showsPageHeader ? density.pageHeaderSpacing + density.contentPadding - Self.headerScrollGap : 8)
-          .padding(.leading, density.contentPadding)
-          .padding(.trailing, density.contentPadding + trailingScrollbarGutter)
-          .padding(.bottom, density.contentBottomPadding)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 #if os(macOS)
     .ignoresSafeArea(.container, edges: .top)
@@ -15739,17 +15750,9 @@ private struct RoutinesSectionView: View {
   @State private var editorTarget: RoutineEditorTarget?
   @State private var showArchived = false
   @State private var highlightedRoutineID: String?
-  @State private var gymRoutineID: String?
+  @Binding var gymRoutineID: String?
 
   var body: some View {
-    if let gymRoutineID, appState.routine(id: gymRoutineID)?.isWorkout == true {
-      GymPageView(routineId: gymRoutineID) { self.gymRoutineID = nil }
-    } else {
-      routineList
-    }
-  }
-
-  @ViewBuilder private var routineList: some View {
     let summaries = appState.routineSummaries()
     let scheduledToday = summaries.filter(\.isScheduledToday)
     let notToday = summaries.filter { !$0.isScheduledToday }
@@ -15816,8 +15819,11 @@ private struct RoutinesSectionView: View {
           }
         }
       }
-      .withKind { title, schedule, timeOfDay, kind in
-        Task { await appState.saveRoutine(target.routine, title: title, schedule: schedule, timeOfDay: timeOfDay, kind: kind) }
+      .withKind { title, schedule, timeOfDay, kind, starter in
+        Task {
+          let id = await appState.saveRoutine(target.routine, title: title, schedule: schedule, timeOfDay: timeOfDay, kind: kind, starter: starter)
+          if target.routine == nil, kind == .workout { gymRoutineID = id }
+        }
       }
     }
   }
@@ -16072,7 +16078,7 @@ struct RoutineEditorSheet: View {
   let routine: RoutineEntity?
   let onSave: (String, RoutineSchedule, RoutineTimeOfDay) -> Void
   /// Set by `withKind`: the editor then offers Routine or Workout and saves through this instead.
-  private var onSaveWithKind: ((String, RoutineSchedule, RoutineTimeOfDay, RoutineKind) -> Void)?
+  private var onSaveWithKind: ((String, RoutineSchedule, RoutineTimeOfDay, RoutineKind, WorkoutStarter?) -> Void)?
 
   @State private var title: String
   @State private var frequency: Frequency
@@ -16080,6 +16086,7 @@ struct RoutineEditorSheet: View {
   @State private var weekdays: Set<Int>
   @State private var timeOfDay: RoutineTimeOfDay
   @State private var kind: RoutineKind
+  @State private var starter: WorkoutStarter = .pushPullLegs
 
   init(routine: RoutineEntity?, onSave: @escaping (String, RoutineSchedule, RoutineTimeOfDay) -> Void) {
     self.routine = routine
@@ -16118,7 +16125,7 @@ struct RoutineEditorSheet: View {
     !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && (frequency != .weekdays || !weekdays.isEmpty)
   }
 
-  func withKind(_ save: @escaping (String, RoutineSchedule, RoutineTimeOfDay, RoutineKind) -> Void) -> RoutineEditorSheet {
+  func withKind(_ save: @escaping (String, RoutineSchedule, RoutineTimeOfDay, RoutineKind, WorkoutStarter?) -> Void) -> RoutineEditorSheet {
     var copy = self
     copy.onSaveWithKind = save
     return copy
@@ -16136,109 +16143,153 @@ struct RoutineEditorSheet: View {
     VStack(alignment: .leading, spacing: 22) {
       header
 
-      field("Name") {
-        TextField("Read, stretch, gym…", text: $title)
-          .textFieldStyle(.plain)
-          .font(SerenityType.bodyLarge)
-          .serenityInputField()
-      }
-
-      field("How often") {
-        VStack(alignment: .leading, spacing: 10) {
-          RoutineSegmentedControl(
-            options: [(Frequency.daily, "Every day"), (.timesPerWeek, "Times a week"), (.weekdays, "Set days")],
-            selection: $frequency
-          )
-          switch frequency {
-          case .daily:
-            EmptyView()
-          case .timesPerWeek:
-            choiceRow(timesPerWeek == 1 ? "Once a week" : "\(timesPerWeek) times a week") {
-              ForEach(1...7, id: \.self) { count in
-                RoutineDayCircle(label: "\(count)", selected: timesPerWeek == count) { timesPerWeek = count }
-                  .accessibilityLabel(count == 1 ? "Once a week" : "\(count) times a week")
-              }
-            }
-          case .weekdays:
-            choiceRow(weekdays.isEmpty ? "Pick days" : (weekdays.count == 1 ? "1 day" : "\(weekdays.count) days")) {
-              ForEach(Self.mondayFirst, id: \.self) { weekday in
-                RoutineDayCircle(label: Self.dayInitial(weekday), selected: weekdays.contains(weekday)) {
-                  if weekdays.contains(weekday) {
-                    weekdays.remove(weekday)
-                  } else {
-                    weekdays.insert(weekday)
-                  }
-                }
-                .accessibilityLabel(Calendar.current.standaloneWeekdaySymbols[weekday - 1])
-              }
-            }
-          }
-        }
-      }
-
-      field("Time of day") {
-        HStack(spacing: 8) {
-          ForEach(RoutineTimeOfDay.allCases, id: \.self) { value in
-            RoutineTimeTile(icon: Self.icon(for: value), title: value.title, selected: timeOfDay == value) { timeOfDay = value }
-          }
-        }
-      }
-
       if onSaveWithKind != nil {
         field("Kind") {
           HStack(spacing: 10) {
             RoutineKindCard(title: "Check-off", detail: "One tap a day marks it done.", selected: kind == .standard) { kind = .standard }
-            RoutineKindCard(title: "Workout", detail: "Log sessions and sets. One tap still ticks it.", selected: kind == .workout) { kind = .workout }
+            RoutineKindCard(title: "Workout", detail: "Log sessions and sets. One tap still ticks it.", selected: kind == .workout, action: chooseWorkout)
           }
           .fixedSize(horizontal: false, vertical: true)
         }
       }
 
-      HStack(alignment: .firstTextBaseline, spacing: 10) {
-        Image(systemName: "checkmark")
-          .font(SerenityType.scaledSystem(size: 13, weight: .bold))
-          .foregroundStyle(SerenityPalette.routineAccent)
-        Text(summary)
-          .font(SerenityType.bodyMedium)
-          .foregroundStyle(SerenityPalette.textPrimary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-      .padding(.horizontal, 14)
-      .padding(.vertical, 12)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background(SerenityPalette.routineAccent.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-      .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(SerenityPalette.routineAccent.opacity(0.30), lineWidth: 1))
-      .accessibilityElement(children: .combine)
-
-      VStack(spacing: 16) {
-        Divider().overlay(SerenityPalette.thinBorder)
-        HStack(spacing: 10) {
+      if offersStarters {
 #if os(macOS)
-          Text(routine == nil ? "⌘↩ to add · Esc to cancel" : "⌘↩ to save · Esc to cancel")
-            .font(SerenityType.scaledSystem(size: 12))
-            .foregroundStyle(SerenityPalette.textSecondary)
-#endif
-          Spacer(minLength: 0)
-          Button("Cancel") {
-            dismiss()
-          }
-          .buttonStyle(SerenitySecondaryButtonStyle())
-          .hoverCursor(.pointingHand)
-          .keyboardShortcut(.cancelAction)
-          Button(routine == nil ? "Add routine" : "Save") {
-            save()
-          }
-          .buttonStyle(SerenityPrimaryButtonStyle())
-          .hoverCursor(.pointingHand)
-          .disabled(!canSave)
-          .keyboardShortcut(.return, modifiers: .command)
+        HStack(alignment: .top, spacing: 24) {
+          VStack(alignment: .leading, spacing: 22) { details }
+            .frame(width: 400)
+          startFrom
         }
+#else
+        details
+        startFrom
+#endif
+      } else {
+        details
       }
+
+      footer
     }
     .padding(24)
 #if os(macOS)
-    .frame(minWidth: 420, idealWidth: 560)
+    .frame(minWidth: 420, idealWidth: offersStarters ? 860 : 560)
 #endif
+  }
+
+  /// Only a new workout has nothing planned yet.
+  private var offersStarters: Bool { routine == nil && onSaveWithKind != nil && kind == .workout }
+
+  private var startFrom: some View {
+    field("Start from") {
+      VStack(spacing: 8) {
+        ForEach(WorkoutStarter.allCases) { item in
+          WorkoutStarterCard(starter: item, selected: starter == item) { starter = item }
+        }
+      }
+    }
+  }
+
+  /// Few people train every day, so an untouched schedule becomes three times a week.
+  private func chooseWorkout() {
+    if routine == nil, kind != .workout {
+      if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { title = "Gym" }
+      if frequency == .daily { frequency = .timesPerWeek }
+    }
+    kind = .workout
+  }
+
+  @ViewBuilder private var details: some View {
+    field("Name") {
+      TextField("Read, stretch, gym…", text: $title)
+        .textFieldStyle(.plain)
+        .font(SerenityType.bodyLarge)
+        .serenityInputField()
+    }
+
+    field("How often") {
+      VStack(alignment: .leading, spacing: 10) {
+        RoutineSegmentedControl(
+          options: [(Frequency.daily, "Every day"), (.timesPerWeek, "Times a week"), (.weekdays, "Set days")],
+          selection: $frequency
+        )
+        switch frequency {
+        case .daily:
+          EmptyView()
+        case .timesPerWeek:
+          choiceRow(timesPerWeek == 1 ? "Once a week" : "\(timesPerWeek) times a week") {
+            ForEach(1...7, id: \.self) { count in
+              RoutineDayCircle(label: "\(count)", selected: timesPerWeek == count) { timesPerWeek = count }
+                .accessibilityLabel(count == 1 ? "Once a week" : "\(count) times a week")
+            }
+          }
+        case .weekdays:
+          choiceRow(weekdays.isEmpty ? "Pick days" : (weekdays.count == 1 ? "1 day" : "\(weekdays.count) days")) {
+            ForEach(Self.mondayFirst, id: \.self) { weekday in
+              RoutineDayCircle(label: Self.dayInitial(weekday), selected: weekdays.contains(weekday)) {
+                if weekdays.contains(weekday) {
+                  weekdays.remove(weekday)
+                } else {
+                  weekdays.insert(weekday)
+                }
+              }
+              .accessibilityLabel(Calendar.current.standaloneWeekdaySymbols[weekday - 1])
+            }
+          }
+        }
+      }
+    }
+
+    field("Time of day") {
+      HStack(spacing: 8) {
+        ForEach(RoutineTimeOfDay.allCases, id: \.self) { value in
+          RoutineTimeTile(icon: Self.icon(for: value), title: value.title, selected: timeOfDay == value) { timeOfDay = value }
+        }
+      }
+    }
+
+  }
+
+  @ViewBuilder private var footer: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 10) {
+      Image(systemName: "checkmark")
+        .font(SerenityType.scaledSystem(size: 13, weight: .bold))
+        .foregroundStyle(SerenityPalette.routineAccent)
+      Text(summary)
+        .font(SerenityType.bodyMedium)
+        .foregroundStyle(SerenityPalette.textPrimary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(.horizontal, 14)
+    .padding(.vertical, 12)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(SerenityPalette.routineAccent.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(SerenityPalette.routineAccent.opacity(0.30), lineWidth: 1))
+    .accessibilityElement(children: .combine)
+
+    VStack(spacing: 16) {
+      Divider().overlay(SerenityPalette.thinBorder)
+      HStack(spacing: 10) {
+#if os(macOS)
+        Text(routine == nil ? "⌘↩ to add · Esc to cancel" : "⌘↩ to save · Esc to cancel")
+          .font(SerenityType.scaledSystem(size: 12))
+          .foregroundStyle(SerenityPalette.textSecondary)
+#endif
+        Spacer(minLength: 0)
+        Button("Cancel") {
+          dismiss()
+        }
+        .buttonStyle(SerenitySecondaryButtonStyle())
+        .hoverCursor(.pointingHand)
+        .keyboardShortcut(.cancelAction)
+        Button(offersStarters ? "Create and open" : routine == nil ? "Add routine" : "Save") {
+          save()
+        }
+        .buttonStyle(SerenityPrimaryButtonStyle())
+        .hoverCursor(.pointingHand)
+        .disabled(!canSave)
+        .keyboardShortcut(.return, modifiers: .command)
+      }
+    }
   }
 
   private var header: some View {
@@ -16262,7 +16313,7 @@ struct RoutineEditorSheet: View {
   private func save() {
     guard canSave else { return }
     if let onSaveWithKind {
-      onSaveWithKind(title, schedule, timeOfDay, kind)
+      onSaveWithKind(title, schedule, timeOfDay, kind, offersStarters ? starter : nil)
     } else {
       onSave(title, schedule, timeOfDay)
     }
@@ -16459,7 +16510,7 @@ private struct RoutineKindCard: View {
           .fixedSize(horizontal: false, vertical: true)
       }
       .padding(14)
-      .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+      .frame(maxWidth: .infinity, minHeight: 72, alignment: .topLeading)
       .background(
         RoundedRectangle(cornerRadius: 12, style: .continuous)
           .fill(selected ? SerenityPalette.activeItemBackground.opacity(0.4) : SerenityPalette.panelBackgroundRaised)

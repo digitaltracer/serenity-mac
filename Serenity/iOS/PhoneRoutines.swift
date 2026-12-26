@@ -83,8 +83,11 @@ struct PhoneRoutinesView: View {
           }
         }
       }
-      .withKind { title, schedule, timeOfDay, kind in
-        Task { await appState.saveRoutine(target.routine, title: title, schedule: schedule, timeOfDay: timeOfDay, kind: kind) }
+      .withKind { title, schedule, timeOfDay, kind, starter in
+        Task {
+          let id = await appState.saveRoutine(target.routine, title: title, schedule: schedule, timeOfDay: timeOfDay, kind: kind, starter: starter)
+          if target.routine == nil, kind == .workout { gymRoutineID = id }
+        }
       }
     }
     .navigationDestination(item: $gymRoutineID) { id in

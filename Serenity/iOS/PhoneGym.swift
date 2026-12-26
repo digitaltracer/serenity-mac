@@ -193,7 +193,7 @@ struct PhoneGymView: View {
     .sheet(isPresented: $editingRoutine) {
       if let routine {
         RoutineEditorSheet(routine: routine) { _, _, _ in }
-          .withKind { title, schedule, timeOfDay, kind in
+          .withKind { title, schedule, timeOfDay, kind, _ in
             Task { await appState.saveRoutine(routine, title: title, schedule: schedule, timeOfDay: timeOfDay, kind: kind) }
           }
           .presentationDetents([.medium, .large])
