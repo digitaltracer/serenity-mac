@@ -156,4 +156,40 @@ final class MovementTests: XCTestCase {
     let red = stride(from: 0, to: data.count, by: 4).filter { Int(data[$0 + 2]) > 120 && Int(data[$0 + 1]) < 90 }.count
     XCTAssertGreaterThan(red, 60)
   }
+
+  // MARK: Week
+
+  private func workout(_ day: String, _ exercises: [(String?, String, Int)]) -> WorkoutEntity {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    return WorkoutEntity(routineId: "gym", day: day, log: WorkoutLog(exercises: exercises.map { id, name, sets in
+      LoggedExercise(libraryId: id, name: name, targetSets: 3, targetReps: 8, sets: (0..<sets).map { _ in LoggedSet(weight: 60, reps: 8) })
+    }), createdAt: now, updatedAt: now)
+  }
+
+  func testWeekCountsThisWeeksSetsByShare() {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.firstWeekday = 2
+    let workouts = [
+      workout("2026-12-23", [("0042", "Barbell Bench Press", 4), (nil, "My press", 2)]),
+      workout("2026-12-25", [("0122", "Barbell Squat", 3), ("0042", "Barbell Bench Press", 0)]),
+      workout("2026-12-18", [("0122", "Barbell Squat", 5)]),
+    ]
+    let week = MuscleWeek(workouts: workouts, today: "2026-12-26", calendar: calendar)
+    XCTAssertEqual(week.total, 9)
+    XCTAssertEqual(week.unknown, 2)
+    XCTAssertEqual(week.sets["Chest"] ?? 0, 4, accuracy: 0.001)
+    XCTAssertEqual(week.sets["Triceps"] ?? 0, 2.4, accuracy: 0.001)
+    XCTAssertEqual(week.sets["Quads"] ?? 0, 3, accuracy: 0.001)
+    XCTAssertEqual(week.rows.first?.muscle, "Chest")
+    XCTAssertEqual(week.levels["Chest"] ?? 0, 1, accuracy: 0.001)
+    XCTAssertTrue(week.resting.contains("Calves"))
+    XCTAssertTrue(MuscleWeek(workouts: [], today: "2026-12-26").sets.isEmpty)
+  }
+
+  func testEveryLibraryMuscleHasAPlaceOnTheBody() {
+    for muscle in Set(ExerciseLibrary.shared.exercises.flatMap { $0.muscles + $0.secondary }) {
+      XCTAssertFalse(MuscleWeek.parts(of: muscle).isEmpty, muscle)
+      XCTAssertTrue(Set(MuscleWeek.parts(of: muscle)).isSubset(of: Set(library.muscles)), muscle)
+    }
+  }
 }

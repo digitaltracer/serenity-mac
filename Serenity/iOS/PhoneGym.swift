@@ -444,6 +444,13 @@ struct PhoneWorkoutHistoryView: View {
           .foregroundStyle(SerenityPalette.textSecondary)
           .gymRow()
       }
+      if !workouts.isEmpty {
+        Section {
+          MuscleWeekPanel(week: MuscleWeek(workouts: workouts, today: today))
+            .listRowInsets(EdgeInsets())
+            .gymRow()
+        }
+      }
       if let lifts = liftLines(workouts, today: today), !lifts.isEmpty {
         Section("Heaviest set") {
           ForEach(lifts, id: \.name) { lift in

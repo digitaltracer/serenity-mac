@@ -811,6 +811,8 @@ private struct GymProgressTab: View {
     let selected = lifts.first { $0.key == liftKey } ?? lifts.first
     HStack(alignment: .top, spacing: 16) {
       VStack(alignment: .leading, spacing: 16) {
+        MuscleWeekPanel(week: MuscleWeek(workouts: workouts, today: today))
+          .gymPanel()
         if let selected {
           chartPanel(selected, lifts: lifts, workouts: workouts, today: today)
           liftsTable(lifts, today: today)
