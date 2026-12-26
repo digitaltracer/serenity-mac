@@ -212,6 +212,24 @@
 		A000000000000000000001DD /* GymPageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001DB /* GymPageViews.swift */; };
 		A000000000000000000001DF /* HealthKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A000000000000000000001DE /* HealthKit.framework */; };
 		A000000000000000000001E1 /* PhoneHealth.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E0 /* PhoneHealth.swift */; };
+		A00000000000000000000209 /* MovementPack.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000208 /* MovementPack.swift */; };
+		A0000000000000000000020A /* MovementPack.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000208 /* MovementPack.swift */; };
+		A0000000000000000000020C /* MovementBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000020B /* MovementBody.swift */; };
+		A0000000000000000000020D /* MovementBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000020B /* MovementBody.swift */; };
+		A0000000000000000000020F /* MovementPlates.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000020E /* MovementPlates.swift */; };
+		A00000000000000000000210 /* MovementPlates.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000020E /* MovementPlates.swift */; };
+		A00000000000000000000212 /* MovementShaders.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000211 /* MovementShaders.swift */; };
+		A00000000000000000000213 /* MovementShaders.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000211 /* MovementShaders.swift */; };
+		A00000000000000000000215 /* MovementRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000214 /* MovementRenderer.swift */; };
+		A00000000000000000000216 /* MovementRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000214 /* MovementRenderer.swift */; };
+		A00000000000000000000218 /* MovementStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000217 /* MovementStage.swift */; };
+		A00000000000000000000219 /* MovementStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000217 /* MovementStage.swift */; };
+		A0000000000000000000021B /* MovementStills.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000021A /* MovementStills.swift */; };
+		A0000000000000000000021C /* MovementStills.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000021A /* MovementStills.swift */; };
+		A0000000000000000000021E /* MovementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000021D /* MovementView.swift */; };
+		A0000000000000000000021F /* MovementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000021D /* MovementView.swift */; };
+		A00000000000000000000221 /* MovementFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000220 /* MovementFormView.swift */; };
+		A00000000000000000000222 /* MovementFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000220 /* MovementFormView.swift */; };
 		A00000000000000000000227 /* Movements.pack in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000226 /* Movements.pack */; };
 		A00000000000000000000228 /* Movements.pack in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000226 /* Movements.pack */; };
 		A0000000000000000000022A /* MovementLicences.txt in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000229 /* MovementLicences.txt */; };
@@ -394,6 +412,15 @@
 		A000000000000000000001DB /* GymPageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymPageViews.swift; sourceTree = "<group>"; };
 		A000000000000000000001DE /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = System/Library/Frameworks/HealthKit.framework; sourceTree = SDKROOT; };
 		A000000000000000000001E0 /* PhoneHealth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneHealth.swift; sourceTree = "<group>"; };
+		A00000000000000000000208 /* MovementPack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementPack.swift; sourceTree = "<group>"; };
+		A0000000000000000000020B /* MovementBody.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementBody.swift; sourceTree = "<group>"; };
+		A0000000000000000000020E /* MovementPlates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementPlates.swift; sourceTree = "<group>"; };
+		A00000000000000000000211 /* MovementShaders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementShaders.swift; sourceTree = "<group>"; };
+		A00000000000000000000214 /* MovementRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementRenderer.swift; sourceTree = "<group>"; };
+		A00000000000000000000217 /* MovementStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementStage.swift; sourceTree = "<group>"; };
+		A0000000000000000000021A /* MovementStills.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementStills.swift; sourceTree = "<group>"; };
+		A0000000000000000000021D /* MovementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementView.swift; sourceTree = "<group>"; };
+		A00000000000000000000220 /* MovementFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementFormView.swift; sourceTree = "<group>"; };
 		A00000000000000000000226 /* Movements.pack */ = {isa = PBXFileReference; lastKnownFileType = file; path = Movements.pack; sourceTree = "<group>"; };
 		A00000000000000000000229 /* MovementLicences.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = MovementLicences.txt; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -478,6 +505,7 @@
 		A00000000000000000000005 /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				A0000000000000000000022C /* Movement */,
 				A00000000000000000000006 /* App */,
 				A00000000000000000000007 /* AI */,
 				A00000000000000000000008 /* Auth */,
@@ -738,6 +766,22 @@
 			path = SerenityUITests;
 			sourceTree = "<group>";
 		};
+		A0000000000000000000022C /* Movement */ = {
+			isa = PBXGroup;
+			children = (
+				A00000000000000000000208 /* MovementPack.swift */,
+				A0000000000000000000020B /* MovementBody.swift */,
+				A0000000000000000000020E /* MovementPlates.swift */,
+				A00000000000000000000211 /* MovementShaders.swift */,
+				A00000000000000000000214 /* MovementRenderer.swift */,
+				A00000000000000000000217 /* MovementStage.swift */,
+				A0000000000000000000021A /* MovementStills.swift */,
+				A0000000000000000000021D /* MovementView.swift */,
+				A00000000000000000000220 /* MovementFormView.swift */,
+			);
+			path = Movement;
+			sourceTree = "<group>";
+		};
 		A0000000000000000000022D /* Resources */ = {
 			isa = PBXGroup;
 			children = (
@@ -933,6 +977,15 @@
 				A000000000000000000001E3 /* Nudges.swift in Sources */,
 				A000000000000000000001DC /* GymPageViews.swift in Sources */,
 				A000000000000000000001D3 /* WorkoutSharedViews.swift in Sources */,
+				A00000000000000000000209 /* MovementPack.swift in Sources */,
+				A0000000000000000000020C /* MovementBody.swift in Sources */,
+				A0000000000000000000020F /* MovementPlates.swift in Sources */,
+				A00000000000000000000212 /* MovementShaders.swift in Sources */,
+				A00000000000000000000215 /* MovementRenderer.swift in Sources */,
+				A00000000000000000000218 /* MovementStage.swift in Sources */,
+				A0000000000000000000021B /* MovementStills.swift in Sources */,
+				A0000000000000000000021E /* MovementView.swift in Sources */,
+				A00000000000000000000221 /* MovementFormView.swift in Sources */,
 				A000000000000000000001D0 /* ExerciseLibrary.swift in Sources */,
 				A000000000000000000001CD /* AppState+Workouts.swift in Sources */,
 				A000000000000000000001CA /* WorkoutLogic.swift in Sources */,
@@ -1027,6 +1080,15 @@
 				A000000000000000000001D8 /* PhoneGym.swift in Sources */,
 				A000000000000000000001D6 /* PhoneWorkout.swift in Sources */,
 				A000000000000000000001D4 /* WorkoutSharedViews.swift in Sources */,
+				A0000000000000000000020A /* MovementPack.swift in Sources */,
+				A0000000000000000000020D /* MovementBody.swift in Sources */,
+				A00000000000000000000210 /* MovementPlates.swift in Sources */,
+				A00000000000000000000213 /* MovementShaders.swift in Sources */,
+				A00000000000000000000216 /* MovementRenderer.swift in Sources */,
+				A00000000000000000000219 /* MovementStage.swift in Sources */,
+				A0000000000000000000021C /* MovementStills.swift in Sources */,
+				A0000000000000000000021F /* MovementView.swift in Sources */,
+				A00000000000000000000222 /* MovementFormView.swift in Sources */,
 				A000000000000000000001D1 /* ExerciseLibrary.swift in Sources */,
 				A000000000000000000001CE /* AppState+Workouts.swift in Sources */,
 				A000000000000000000001CB /* WorkoutLogic.swift in Sources */,
