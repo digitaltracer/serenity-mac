@@ -391,9 +391,9 @@ private struct GymWorkoutEditor: View {
       if draft.updatedAt <= updated.updatedAt { draft = updated }
     }
     .sheet(isPresented: $adding) {
-      ExercisePickerView(title: "Add exercise", workouts: appState.workouts, plans: appState.routines.compactMap(\.plan)) { picked in
+      ExercisePickerView(mode: .add(to: draft.sessionName ?? "this workout"), present: Set(draft.log.exercises.map(\.key)), workouts: appState.workouts, plans: appState.routines.compactMap(\.plan)) { picked in
         adding = false
-        draft.log.exercises.append(LoggedExercise(libraryId: picked.libraryId, name: picked.name, targetSets: 3, targetReps: 10, sets: [LoggedSet(weight: 0, reps: 10)]))
+        draft.log.exercises += picked.map { LoggedExercise(libraryId: $0.libraryId, name: $0.name, targetSets: 3, targetReps: 10, sets: [LoggedSet(weight: 0, reps: 10)]) }
       } onCancel: { adding = false }
         .padding(20)
         .frame(width: 520, height: 620)

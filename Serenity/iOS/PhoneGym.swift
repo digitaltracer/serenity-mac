@@ -354,12 +354,10 @@ struct PhoneSessionEditor: View {
     .onAppear { name = session?.name ?? "" }
     .onChange(of: nameFocused) { _, focused in if !focused { saveName() } }
     .sheet(isPresented: $showPicker) {
-      ExercisePickerView(title: "Add exercise", workouts: appState.workouts, plans: appState.routines.compactMap(\.plan)) { picked in
+      ExercisePickerView(mode: .add(to: session?.name ?? "session"), fitting: ExerciseCatalogue.areas(of: session?.exercises ?? []), present: Set(session?.exercises.map(\.key) ?? []), workouts: appState.workouts, plans: appState.routines.compactMap(\.plan)) { picked in
         showPicker = false
         Task {
-          await appState.updateSession(routineId: routineId, sessionId: sessionId) {
-            $0.exercises.append(PlannedExercise(libraryId: picked.libraryId, name: picked.name))
-          }
+          for exercise in picked { await appState.planExercise(exercise, routineId: routineId, sessionId: sessionId) }
         }
       } onCancel: { showPicker = false }
         .padding(.horizontal, 18)

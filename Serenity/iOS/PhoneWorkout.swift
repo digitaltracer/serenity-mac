@@ -579,16 +579,17 @@ struct PhoneWorkoutScreen: View {
     let plans = appState.routines.compactMap(\.plan)
     switch mode {
     case .add:
-      ExercisePickerView(title: "Add exercise", footnote: "Adds to today. Finishing asks whether to keep it.", workouts: appState.workouts, plans: plans) { picked in
+      ExercisePickerView(mode: .add(to: "today"), footnote: "Adds to today. Finishing asks whether to keep it.", workouts: appState.workouts, plans: plans) { picked in
         pickerMode = nil
         Task {
-          await appState.addExercise(workoutId: workoutId, libraryId: picked.libraryId, name: picked.name)
+          for exercise in picked { await appState.addExercise(workoutId: workoutId, libraryId: exercise.libraryId, name: exercise.name) }
           if let added = workout?.log.exercises.last { currentId = added.id }
         }
       } onCancel: { pickerMode = nil }
     case .swap(let exerciseId, let libraryId, let name):
-      ExercisePickerView(title: "Swap \(name)", baseLibraryId: libraryId, footnote: "The swap applies to today. Finishing asks whether to keep it.", workouts: appState.workouts, plans: plans) { picked in
+      ExercisePickerView(mode: .swap(name: name, libraryId: libraryId), footnote: "The swap applies to today. Finishing asks whether to keep it.", workouts: appState.workouts, plans: plans) { picked in
         pickerMode = nil
+        guard let picked = picked.first else { return }
         drafts[exerciseId] = nil
         Task { await appState.swapExercise(workoutId: workoutId, exerciseId: exerciseId, libraryId: picked.libraryId, name: picked.name) }
       } onCancel: { pickerMode = nil }
