@@ -328,6 +328,8 @@ struct PhoneTodayView: View {
     .onAppear {
       Task { await appState.refreshCoreWorkflowData() }
     }
+    // On the page, not on a group: the routines group goes away in the evening once all are ticked.
+    .phoneHealthRefresh(appState)
     .task(id: appState.tasks.count) {
       standupPending = await appState.standupPendingCount()
     }
@@ -564,7 +566,6 @@ struct PhoneTodayView: View {
     let starts = morningRows(now)
     if !starts.isEmpty {
       PhoneTodayGroup { rows(starts) }
-        .phoneHealthRefresh(appState)
     }
   }
 
@@ -591,7 +592,6 @@ struct PhoneTodayView: View {
       }
     }
     PhoneTodayGroup { rows(dayRows(now)) }
-      .phoneHealthRefresh(appState)
   }
 
   private func dayRows(_ now: Date) -> [PhoneTodayRow] {
@@ -633,7 +633,6 @@ struct PhoneTodayView: View {
       PhoneTodayGroup(title: "Routines not logged · \(unlogged.count)") {
         rows(routineRows(unlogged))
       }
-      .phoneHealthRefresh(appState)
     }
     if !appState.isShutdownDone {
       PhoneTodayGroup(title: "Finish the day") {
