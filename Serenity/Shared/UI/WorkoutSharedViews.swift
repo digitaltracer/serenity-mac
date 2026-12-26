@@ -29,8 +29,8 @@ final class ExerciseDrawingCache {
   }
 }
 
-/// The Everkinetic line drawing, easing between start and end positions, with a muscle map beside it in
-/// large tiles. Without a drawing the muscle map stands alone; with neither it shows a quiet dashed tile.
+/// The exercise in 3D: a still in small tiles, moving in large ones. Without a movement it falls back to the
+/// Everkinetic line drawing with a muscle map, then the map alone, then a quiet dashed tile.
 struct ExerciseDrawingView: View {
   let libraryId: String?
   var size: CGFloat = 44
@@ -54,8 +54,16 @@ struct ExerciseDrawingView: View {
     let large = side >= 120
     let showsMap = highlight?.isEmpty == false && (frames == nil || large)
     let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+    let movement = MovementLibrary.shared.entry(libraryId: libraryId)
     Group {
-      if frames != nil || showsMap {
+      if let movement, large {
+        MovementView(clip: movement.id, playing: animated)
+          .clipShape(shape)
+      } else if let movement {
+        MovementStillView(clip: movement.id, side: side) { SerenityPalette.innerCardBackground }
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .clipShape(shape)
+      } else if frames != nil || showsMap {
         HStack(spacing: 0) {
           if let frames {
             ZStack {
@@ -457,20 +465,27 @@ struct WorkoutChipStyle: ButtonStyle {
 
 // MARK: - Exercise detail
 
-/// The drawing large, the written steps, and the last three sessions with this lift.
+/// The movement large with its common mistakes, the written steps, and the last three sessions with this lift.
 struct ExerciseDetailView: View {
   let libraryId: String?
   let name: String
   let workouts: [WorkoutEntity]
   let today: String
+  /// The weight on the bar; nil shows the last one logged.
+  var kg: Double?
   let onClose: () -> Void
 
   var body: some View {
     let entry = ExerciseLibrary.shared.exercise(id: libraryId)
+    let movement = MovementLibrary.shared.entry(libraryId: libraryId)
     let history = WorkoutLogic.history(of: WorkoutExerciseKey(libraryId: libraryId, name: name), before: today, in: workouts).prefix(3)
     ScrollView {
       VStack(alignment: .leading, spacing: 13) {
-        ExerciseDrawingView(libraryId: libraryId, size: 196, height: 196, animated: true, cornerRadius: 18)
+        if let movement {
+          MovementFormView(movement: movement, kg: kg ?? history.first?.sets.map(\.weight).max())
+        } else {
+          ExerciseDrawingView(libraryId: libraryId, size: 196, height: 196, animated: true, cornerRadius: 18)
+        }
         VStack(alignment: .leading, spacing: 2) {
           Text(name)
             .font(.system(size: 21, weight: .semibold))

@@ -312,7 +312,7 @@ final class ExerciseLibraryTests: XCTestCase {
     XCTAssertFalse(bench.steps.isEmpty)
     XCTAssertNotNil(library.drawingData(id: "0042", position: 1))
     XCTAssertNotNil(library.drawingData(id: "0042", position: 2))
-    XCTAssertEqual(bench.credits, [ExerciseLibrary.dataCredit, ExerciseLibrary.credit])
+    XCTAssertEqual(bench.credits, [ExerciseLibrary.dataCredit, ExerciseLibrary.credit, MovementLibrary.credit])
 
     // A merged duplicate still resolves, drawing included.
     XCTAssertEqual(library.exercise(id: "0010")?.id, "0033")
@@ -321,7 +321,7 @@ final class ExerciseLibraryTests: XCTestCase {
     let swing = try XCTUnwrap(library.exercise(id: "mk-kettlebell-swing"))
     XCTAssertFalse(swing.drawing)
     XCTAssertNil(library.drawingData(id: swing.id, position: 1))
-    XCTAssertEqual(swing.credits, [ExerciseLibrary.dataCredit])
+    XCTAssertEqual(swing.credits, [ExerciseLibrary.dataCredit, MovementLibrary.credit])
 
     let neck = try XCTUnwrap(library.exercise(id: "0001"))
     XCTAssertEqual(neck.source, .everkinetic)

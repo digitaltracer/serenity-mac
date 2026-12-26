@@ -206,7 +206,7 @@ private struct GymPlanTab: View {
           .padding(.bottom, 8)
         }
         inspector
-          .frame(width: 230)
+          .frame(width: selectedMovement == nil ? 230 : 452)
       }
       Text(sessions.isEmpty ? "A new session starts empty. Add the exercises you do, in order." : "The three dots on a session rename, duplicate or delete it. Drag an exercise to reorder it.")
         .font(SerenityType.scaledSystem(size: 12.5, weight: .regular))
@@ -325,12 +325,33 @@ private struct GymPlanTab: View {
     return exercise.libraryId == nil ? "\(target) · yours" : target
   }
 
+  private var selectedMovement: MovementEntry? {
+    let session = selection.flatMap { appState.routine(id: routineId)?.plan?.session(id: $0.sessionId) }
+    return MovementLibrary.shared.entry(libraryId: session?.exercises.first { $0.id == selection?.exerciseId }?.libraryId)
+  }
+
+  private func lastWeight(_ exercise: PlannedExercise) -> Double? {
+    WorkoutLogic.lastTime(of: WorkoutExerciseKey(libraryId: exercise.libraryId, name: exercise.name), before: "9999-12-31", in: appState.workouts)?.sets.map(\.weight).max()
+  }
+
+  /// "Last 82.5 kg: 20 kg bar, 20, 10 and 1.25 on each side".
+  private func lastLoad(_ kg: Double) -> String {
+    let caption = selectedMovement.flatMap { MovementLibrary.shared.mount(clip: $0.id) }.flatMap { MovementPlates.caption($0, kg: kg) }
+    return "Last \(WorkoutFormat.weight(kg)) kg" + (caption.map { ": \($0)" } ?? "")
+  }
+
   @ViewBuilder private var inspector: some View {
     let session = selection.flatMap { appState.routine(id: routineId)?.plan?.session(id: $0.sessionId) }
     let exercise = session?.exercises.first { $0.id == selection?.exerciseId }
     VStack(alignment: .leading, spacing: 10) {
       if let session, let exercise {
-        ExerciseDrawingView(libraryId: exercise.libraryId, size: 140, height: 140, animated: true)
+        let kg = lastWeight(exercise)
+        if let movement = selectedMovement {
+          MovementFormView(movement: movement, kg: kg, height: 372)
+            .id(movement.id)
+        } else {
+          ExerciseDrawingView(libraryId: exercise.libraryId, size: 140, height: 140, animated: true)
+        }
         VStack(alignment: .leading, spacing: 2) {
           Text(exercise.name)
             .font(SerenityType.scaledSystem(size: 15, weight: .semibold))
@@ -339,8 +360,16 @@ private struct GymPlanTab: View {
           }
             .font(SerenityType.scaledSystem(size: 12.5, weight: .regular))
             .foregroundStyle(SerenityPalette.textSecondary)
+          if let kg, kg > 0 {
+            Text(lastLoad(kg))
+              .font(SerenityType.scaledSystem(size: 12.5, weight: .regular))
+              .foregroundStyle(SerenityPalette.textSecondary)
+              .monospacedDigit()
+          }
         }
-        VStack(spacing: 0) {
+        // Side by side under a wide stage, so they stay in view.
+        let steppers = selectedMovement == nil ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 14))
+        steppers {
           inspectorStepper("Sets", value: "\(exercise.sets)", change: change(session, exercise) { $0.sets = max(1, min(12, $0.sets + $1)) })
           inspectorStepper("Reps", value: "\(exercise.reps)", change: change(session, exercise) { $0.reps = max(1, min(60, $0.reps + $1)) })
           inspectorStepper("Weight step", value: "\(WorkoutFormat.weight(exercise.weightStep)) kg", change: change(session, exercise) { $0.weightStep = max(0.5, min(20, $0.weightStep + Double($1) * 0.5)) })
@@ -360,7 +389,7 @@ private struct GymPlanTab: View {
             .foregroundStyle(SerenityPalette.textSecondary)
         }
       } else {
-        Text("Pick an exercise to see its drawing, sets and reps.")
+        Text("Pick an exercise to see how it moves, its sets and reps.")
           .font(SerenityType.body)
           .foregroundStyle(SerenityPalette.textSecondary)
           .frame(maxWidth: .infinity, minHeight: 140)
@@ -372,17 +401,21 @@ private struct GymPlanTab: View {
   }
 
   private func inspectorStepper(_ label: String, value: String, change: @escaping (Int) -> Void) -> some View {
-    HStack {
+    HStack(spacing: selectedMovement == nil ? nil : 4) {
       Text(label)
         .foregroundStyle(SerenityPalette.textSecondary)
-      Spacer()
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+      Spacer(minLength: 0)
       Button { change(-1) } label: { Image(systemName: "minus") }
         .buttonStyle(.borderless)
         .accessibilityLabel("Less \(label.lowercased())")
       Text(value)
         .fontWeight(.semibold)
         .monospacedDigit()
-        .frame(minWidth: 44)
+        .lineLimit(1)
+        .fixedSize()
+        .frame(minWidth: selectedMovement == nil ? 44 : 20)
       Button { change(1) } label: { Image(systemName: "plus") }
         .buttonStyle(.borderless)
         .accessibilityLabel("More \(label.lowercased())")

@@ -26,6 +26,7 @@ struct LibraryExercise: Codable, Equatable, Identifiable, Hashable {
     var lines: [String] = []
     if source == .movekit { lines.append(ExerciseLibrary.dataCredit) }
     if drawing { lines.append(ExerciseLibrary.credit) }
+    if MovementLibrary.shared.entry(libraryId: id) != nil { lines.append(MovementLibrary.credit) }
     return lines
   }
 
@@ -43,7 +44,7 @@ struct LibraryExercise: Codable, Equatable, Identifiable, Hashable {
 final class ExerciseLibrary {
   static let shared = ExerciseLibrary()
 
-  static let credit = "Exercise drawings by Everkinetic (everkinetic.com), CC BY-SA 4.0."
+  static let credit = "Written steps and drawings by Everkinetic (everkinetic.com), CC BY-SA 4.0."
   static let licenceURL = URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!
   static let sourceURL = URL(string: "https://github.com/everkinetic/data")!
   static let dataCredit = "Exercise data by MoveKit (movekit.com), CC BY 4.0."

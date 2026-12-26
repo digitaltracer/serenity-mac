@@ -215,6 +215,7 @@ private enum PhonePickerMode: Identifiable {
 private struct PhoneDetailTarget: Identifiable {
   let libraryId: String?
   let name: String
+  var kg: Double?
   var id: String { "\(libraryId ?? "")-\(name)" }
 }
 
@@ -273,7 +274,7 @@ struct PhoneWorkoutScreen: View {
         .presentationDragIndicator(.visible)
     }
     .sheet(item: $detail) { target in
-      ExerciseDetailView(libraryId: target.libraryId, name: target.name, workouts: appState.workouts, today: workout?.day ?? "") { detail = nil }
+      ExerciseDetailView(libraryId: target.libraryId, name: target.name, workouts: appState.workouts, today: workout?.day ?? "", kg: target.kg) { detail = nil }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
     }
@@ -425,10 +426,18 @@ struct PhoneWorkoutScreen: View {
     let draft = drafts[exercise.id] ?? WorkoutLogic.draft(for: exercise, day: workout.day, history: appState.workouts)
     let step = weightStep(exercise, workout: workout)
     let nextIndex = exercise.sets.count
+    let movement = MovementLibrary.shared.entry(libraryId: exercise.libraryId)
+    let howTo = PhoneDetailTarget(libraryId: exercise.libraryId, name: exercise.name, kg: draft.weight > 0 ? draft.weight : nil)
     return VStack(alignment: .leading, spacing: 9) {
+      if let movement {
+        PhoneMovementStrip(clip: movement.id, kg: draft.weight)
+          .padding(EdgeInsets(top: -12, leading: -12, bottom: 3, trailing: -12))
+      }
       HStack(alignment: .center, spacing: 12) {
-        ExerciseDrawingView(libraryId: exercise.libraryId, size: 74, animated: true)
-          .onTapGesture { detail = PhoneDetailTarget(libraryId: exercise.libraryId, name: exercise.name) }
+        if movement == nil {
+          ExerciseDrawingView(libraryId: exercise.libraryId, size: 74, animated: true)
+            .onTapGesture { detail = howTo }
+        }
         VStack(alignment: .leading, spacing: 2) {
           Text(exercise.name)
             .font(.system(size: 17, weight: .semibold))
@@ -437,7 +446,7 @@ struct PhoneWorkoutScreen: View {
             .foregroundStyle(SerenityPalette.textSecondary)
             .monospacedDigit()
           HStack(spacing: 14) {
-            Button("How to do it") { detail = PhoneDetailTarget(libraryId: exercise.libraryId, name: exercise.name) }
+            Button(movement?.mistakes.isEmpty == false ? "Check my form" : "How to do it") { detail = howTo }
             Button {
               pickerMode = .swap(exerciseId: exercise.id, libraryId: exercise.libraryId, name: exercise.name)
             } label: {
@@ -518,6 +527,13 @@ struct PhoneWorkoutScreen: View {
           focused: $numberFocused
         )
       }
+      if let movement, let mount = MovementLibrary.shared.mount(clip: movement.id), let load = MovementPlates.caption(mount, kg: draft.weight) {
+        Text(load)
+          .font(.system(size: 12.5))
+          .foregroundStyle(SerenityPalette.textSecondary)
+          .monospacedDigit()
+          .frame(maxWidth: .infinity)
+      }
       Button {
         numberFocused = false
         PhoneHaptics.tick()
@@ -577,6 +593,24 @@ struct PhoneWorkoutScreen: View {
         Task { await appState.swapExercise(workoutId: workoutId, exerciseId: exerciseId, libraryId: picked.libraryId, name: picked.name) }
       } onCancel: { pickerMode = nil }
     }
+  }
+}
+
+/// The lift across the top of the set card, with the plates for the weight below it.
+private struct PhoneMovementStrip: View {
+  let clip: String
+  let kg: Double
+  @State private var shown: Double?
+
+  var body: some View {
+    MovementView(clip: clip, kg: shown ?? kg)
+      .frame(height: 226)
+      .clipShape(UnevenRoundedRectangle(topLeadingRadius: 15, topTrailingRadius: 15, style: .continuous))
+      .task(id: kg) {
+        // Typing "82.5" passes through 8 and 82; wait for the number to settle.
+        if shown != nil { try? await Task.sleep(for: .milliseconds(180)) }
+        if !Task.isCancelled { shown = kg }
+      }
   }
 }
 
