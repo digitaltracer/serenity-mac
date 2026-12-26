@@ -78,7 +78,7 @@ final class PhoneHealthLink: ObservableObject {
       }
       handled.insert(sample.uuid)
     }
-    defaults.set(Array(handled).suffix(300), forKey: handledKey)
+    defaults.set(Array(handled.suffix(300)), forKey: handledKey)
   }
 
   func choose(routineId: String?, appState: AppState) async {
@@ -106,7 +106,7 @@ final class PhoneHealthLink: ObservableObject {
   private func markHandled(_ uuid: String) {
     var handled = defaults.stringArray(forKey: handledKey) ?? []
     if !handled.contains(uuid) { handled.append(uuid) }
-    defaults.set(handled.suffix(300), forKey: handledKey)
+    defaults.set(Array(handled.suffix(300)), forKey: handledKey)
   }
 
   private func keepLocal(_ sample: WatchWorkoutSample, appState: AppState) {
