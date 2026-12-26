@@ -41,7 +41,8 @@ iPhone, True Black theme. Personal task and journal text is blurred.
 
 ### Routines and gym
 - Daily, times-a-week or set-day routines by time of day, with streaks, skips and a seven-day strip.
-- Workouts as a kind of routine: planned sessions and exercises, set logging with an exercise library (Everkinetic drawings, CC BY-SA), swapping exercises, history and progress on a Gym page. Apple Watch workouts can tick the routine through HealthKit.
+- Workouts as a kind of routine: planned sessions and exercises, set logging with an exercise library, swapping exercises, history and progress on a Gym page. Apple Watch workouts can tick the routine through HealthKit.
+- 681 of the 837 library exercises move in 3D: turn the body, tap a muscle, see common mistakes as a faint ghost behind the right form, and watch the plates for your weight go on the bar. The week's sets colour a body in Progress. Movements by [TalktoFit 3D Exercises](https://github.com/cihataykas/talktofit-3d-exercises) and [gym3d](https://github.com/devteamdrew/gym3d) (MIT), exercise data by MoveKit (CC BY 4.0), steps and drawings by Everkinetic (CC BY-SA 4.0).
 
 ### Journal
 - A one-line composer with mood and tags, entries grouped by day with Markdown rendered, stand-up entries shown as their items, search, and a month calendar and tag list to filter.
