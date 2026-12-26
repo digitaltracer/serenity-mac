@@ -209,7 +209,9 @@
 		A000000000000000000001D6 /* PhoneWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001D5 /* PhoneWorkout.swift */; };
 		A000000000000000000001D8 /* PhoneGym.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001D7 /* PhoneGym.swift */; };
 		A000000000000000000001DC /* GymPageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001DB /* GymPageViews.swift */; };
+		A0000000000000000000022F /* ExerciseCatalogue.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000022E /* ExerciseCatalogue.swift */; };
 		A000000000000000000001DD /* GymPageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001DB /* GymPageViews.swift */; };
+		A00000000000000000000230 /* ExerciseCatalogue.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000022E /* ExerciseCatalogue.swift */; };
 		A000000000000000000001DF /* HealthKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A000000000000000000001DE /* HealthKit.framework */; };
 		A000000000000000000001E1 /* PhoneHealth.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E0 /* PhoneHealth.swift */; };
 		A00000000000000000000209 /* MovementPack.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000208 /* MovementPack.swift */; };
@@ -412,6 +414,7 @@
 		A000000000000000000001D5 /* PhoneWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneWorkout.swift; sourceTree = "<group>"; };
 		A000000000000000000001D7 /* PhoneGym.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneGym.swift; sourceTree = "<group>"; };
 		A000000000000000000001DB /* GymPageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymPageViews.swift; sourceTree = "<group>"; };
+		A0000000000000000000022E /* ExerciseCatalogue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseCatalogue.swift; sourceTree = "<group>"; };
 		A000000000000000000001DE /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = System/Library/Frameworks/HealthKit.framework; sourceTree = SDKROOT; };
 		A000000000000000000001E0 /* PhoneHealth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneHealth.swift; sourceTree = "<group>"; };
 		A00000000000000000000208 /* MovementPack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementPack.swift; sourceTree = "<group>"; };
@@ -524,6 +527,7 @@
 			isa = PBXGroup;
 			children = (
 				A000000000000000000001DB /* GymPageViews.swift */,
+				A0000000000000000000022E /* ExerciseCatalogue.swift */,
 				A000000000000000000001CF /* ExerciseLibrary.swift */,
 				A000000000000000000001CC /* AppState+Workouts.swift */,
 				A000000000000000000001C9 /* WorkoutLogic.swift */,
@@ -980,6 +984,7 @@
 				A000000000000000000001E6 /* NudgeResponder.swift in Sources */,
 				A000000000000000000001E3 /* Nudges.swift in Sources */,
 				A000000000000000000001DC /* GymPageViews.swift in Sources */,
+				A0000000000000000000022F /* ExerciseCatalogue.swift in Sources */,
 				A000000000000000000001D3 /* WorkoutSharedViews.swift in Sources */,
 				A00000000000000000000209 /* MovementPack.swift in Sources */,
 				A0000000000000000000020C /* MovementBody.swift in Sources */,
@@ -1082,6 +1087,7 @@
 				A000000000000000000001E4 /* Nudges.swift in Sources */,
 				A000000000000000000001E1 /* PhoneHealth.swift in Sources */,
 				A000000000000000000001DD /* GymPageViews.swift in Sources */,
+				A00000000000000000000230 /* ExerciseCatalogue.swift in Sources */,
 				A000000000000000000001D8 /* PhoneGym.swift in Sources */,
 				A000000000000000000001D6 /* PhoneWorkout.swift in Sources */,
 				A000000000000000000001D4 /* WorkoutSharedViews.swift in Sources */,

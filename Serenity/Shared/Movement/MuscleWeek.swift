@@ -7,16 +7,25 @@ struct MuscleWeek: Equatable {
   /// Sets of exercises the person named, whose muscles nobody knows.
   private(set) var unknown = 0
 
+  /// Every session of a plan, once each.
+  init(plan: WorkoutPlan) {
+    for exercise in plan.sessions.flatMap(\.exercises) { add(exercise.sets, libraryId: exercise.libraryId) }
+  }
+
   init(workouts: [WorkoutEntity], today: String, calendar: Calendar = .current) {
     guard let week = WorkoutProgress.weekStart(of: today, calendar: calendar) else { return }
     for workout in workouts where workout.day <= today && WorkoutProgress.weekStart(of: workout.day, calendar: calendar) == week {
       for exercise in workout.log.exercises where !exercise.sets.isEmpty {
-        total += exercise.sets.count
-        let shares = Self.shares(libraryId: exercise.libraryId)
-        if shares.isEmpty { unknown += exercise.sets.count }
-        for (muscle, share) in shares { sets[muscle, default: 0] += share * Double(exercise.sets.count) }
+        add(exercise.sets.count, libraryId: exercise.libraryId)
       }
     }
+  }
+
+  private mutating func add(_ count: Int, libraryId: String?) {
+    total += count
+    let shares = Self.shares(libraryId: libraryId)
+    if shares.isEmpty { unknown += count }
+    for (muscle, share) in shares { sets[muscle, default: 0] += share * Double(count) }
   }
 
   /// Most worked first.
@@ -39,6 +48,23 @@ struct MuscleWeek: Equatable {
     for name in entry.secondary.flatMap(parts(of:)) { out[name] = 0.5 }
     for name in entry.muscles.flatMap(parts(of:)) { out[name] = 1 }
     return out
+  }
+
+  /// The areas on the flat body outline; hip flexors and shins have none.
+  static func outline(of area: String) -> [String] {
+    switch area {
+    case "Front Delts": ["front-deltoids"]
+    case "Side Delts": ["front-deltoids", "back-deltoids"]
+    case "Rear Delts": ["back-deltoids"]
+    case "Lats", "Upper Back": ["upper-back"]
+    case "Traps": ["trapezius"]
+    case "Quads": ["quadriceps"]
+    case "Core": ["abs"]
+    case "Obliques": ["obliques"]
+    // The outline calls the inner thigh "abductors"; the outer hip sits with the glutes.
+    case "Abductors": ["gluteal"]
+    default: MuscleMap.regions(for: area)
+    }
   }
 
   /// The library's muscle names on the body map's 22 areas.

@@ -129,6 +129,42 @@ extension AppState {
     }
   }
 
+  // MARK: Planned exercises
+
+  /// Adds an exercise to a session, before `target` or last. Returns its id, or the one already there.
+  @discardableResult
+  func planExercise(_ picked: PickedExercise, routineId: String, sessionId: String, before target: String? = nil) async -> String? {
+    guard let session = routine(id: routineId)?.plan?.session(id: sessionId) else { return nil }
+    if let existing = session.exercises.first(where: { $0.isSameExercise(libraryId: picked.libraryId, name: picked.name) }) { return existing.id }
+    let planned = PlannedExercise(libraryId: picked.libraryId, name: picked.name)
+    await updateSession(routineId: routineId, sessionId: sessionId) { session in
+      session.exercises.insert(planned, at: session.exercises.firstIndex { $0.id == target } ?? session.exercises.count)
+    }
+    return planned.id
+  }
+
+  /// Keeps the sets, reps and weight step.
+  func swapPlannedExercise(_ id: String, for picked: PickedExercise, routineId: String, sessionId: String) async {
+    await updateSession(routineId: routineId, sessionId: sessionId) { session in
+      guard let index = session.exercises.firstIndex(where: { $0.id == id }) else { return }
+      session.exercises[index].libraryId = picked.libraryId
+      session.exercises[index].name = picked.name
+    }
+  }
+
+  func removePlannedExercise(_ id: String, routineId: String, sessionId: String) async {
+    guard let session = routine(id: routineId)?.plan?.session(id: sessionId),
+          let index = session.exercises.firstIndex(where: { $0.id == id }) else { return }
+    let removed = session.exercises[index]
+    await updateSession(routineId: routineId, sessionId: sessionId) { $0.exercises.removeAll { $0.id == id } }
+    offerUndo("Removed \(removed.name) from \(session.name)") { [weak self] in
+      await self?.updateSession(routineId: routineId, sessionId: sessionId) { session in
+        guard !session.exercises.contains(where: { $0.id == id }) else { return }
+        session.exercises.insert(removed, at: min(index, session.exercises.count))
+      }
+    }
+  }
+
   // MARK: Logging
 
   /// Starts today's workout, or returns the one already there. Picking a session replaces an
@@ -277,12 +313,13 @@ extension AppState {
 }
 
 extension AppState {
-  /// Creates or updates a routine from the editor, including its kind.
-  func saveRoutine(_ routine: RoutineEntity?, title: String, schedule: RoutineSchedule, timeOfDay: RoutineTimeOfDay, kind: RoutineKind) async {
+  /// Creates or updates a routine from the editor, including its kind. Returns its id once saved.
+  @discardableResult
+  func saveRoutine(_ routine: RoutineEntity?, title: String, schedule: RoutineSchedule, timeOfDay: RoutineTimeOfDay, kind: RoutineKind, starter: WorkoutStarter? = nil) async -> String? {
     let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else {
       showToast("Routine name cannot be empty")
-      return
+      return nil
     }
     let now = Date()
     var updated = routine ?? RoutineEntity(id: UUID().uuidString, title: trimmed, schedule: schedule, timeOfDay: timeOfDay, archived: false, createdAt: now, updatedAt: now)
@@ -290,11 +327,12 @@ extension AppState {
     updated.schedule = schedule
     updated.timeOfDay = timeOfDay
     updated.kind = kind
-    if kind == .workout, updated.plan == nil { updated.plan = WorkoutPlan() }
+    if kind == .workout, updated.plan == nil { updated.plan = WorkoutPlan(sessions: starter?.sessions() ?? []) }
     updated.updatedAt = now
     await mutateWorkoutData(failureTitle: routine == nil ? "Failed to create routine" : "Failed to update routine") { repositories in
       try repositories.routines.save(updated)
     }
+    return self.routine(id: updated.id)?.id
   }
 }
 

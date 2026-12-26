@@ -159,6 +159,32 @@ enum WorkoutLogic {
   }
 }
 
+// MARK: - Editing a plan
+
+extension WorkoutPlan {
+  /// Moves an exercise into another's place, in its own session or a different one. No target puts it last.
+  mutating func moveExercise(_ id: String, toSession sessionId: String, at target: String? = nil) {
+    guard id != target,
+          let from = sessions.firstIndex(where: { $0.exercises.contains { $0.id == id } }),
+          let to = sessions.firstIndex(where: { $0.id == sessionId }),
+          let old = sessions[from].exercises.firstIndex(where: { $0.id == id }) else { return }
+    let moved = sessions[from].exercises.remove(at: old)
+    let place = sessions[to].exercises.firstIndex { $0.id == target }.map { from == to && $0 >= old ? $0 + 1 : $0 }
+    sessions[to].exercises.insert(moved, at: place ?? sessions[to].exercises.count)
+  }
+
+  mutating func moveSession(_ id: String, to target: String) {
+    guard let from = sessions.firstIndex(where: { $0.id == id }), let to = sessions.firstIndex(where: { $0.id == target }), from != to else { return }
+    sessions.insert(sessions.remove(at: from), at: to)
+  }
+
+  /// "Session 3", skipping names already taken.
+  var nextSessionName: String {
+    let names = Set(sessions.map(\.name))
+    return ((sessions.count + 1)...).lazy.map { "Session \($0)" }.first { !names.contains($0) } ?? "Session"
+  }
+}
+
 // MARK: - Apple Watch
 
 /// A finished Watch workout as HealthKit reports it.
