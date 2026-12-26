@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 #if canImport(UIKit)
 import UIKit
@@ -304,5 +305,128 @@ struct ExerciseDetailView: View {
 extension String {
   var capitalizedFirst: String {
     prefix(1).uppercased() + dropFirst()
+  }
+}
+
+// MARK: - Watch heart rate
+
+/// The heart rate line, minutes in each zone and the fall after stopping. Shows only what the Watch gave.
+struct WatchHeartView: View {
+  let numbers: WatchWorkoutNumbers
+
+  private struct Point: Identifiable {
+    let id: Int
+    let minute: Double
+    let bpm: Int
+    /// Goes up after each gap, so the line breaks where nothing was read.
+    let run: Int
+  }
+
+  var body: some View {
+    if numbers.trace != nil || numbers.zones != nil || numbers.recovery != nil {
+      VStack(alignment: .leading, spacing: 12) {
+        if let trace = numbers.trace { chart(trace) }
+        if let zones = numbers.zones { zoneRow(zones) }
+        if let recovery = numbers.recovery {
+          Label("Down \(recovery) bpm a minute after you stopped", systemImage: "arrow.down.heart")
+            .font(SerenityType.scaledSystem(size: 12.5, weight: .medium))
+            .foregroundStyle(SerenityPalette.textPrimary)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.top, 4)
+    }
+  }
+
+  private func points(_ trace: WatchHeartTrace) -> [Point] {
+    var run = 0
+    var points: [Point] = []
+    for (index, bpm) in trace.bpm.enumerated() {
+      guard let bpm else {
+        run += 1
+        continue
+      }
+      points.append(Point(id: index, minute: (Double(index) + 0.5) * Double(trace.stepSeconds) / 60, bpm: bpm, run: run))
+    }
+    return points
+  }
+
+  private func chart(_ trace: WatchHeartTrace) -> some View {
+    let points = points(trace)
+    let low = (points.map(\.bpm).min() ?? 60) - 8
+    let high = (points.map(\.bpm).max() ?? 160) + 8
+    let length = max(numbers.end.timeIntervalSince(numbers.start) / 60, 1)
+    return Chart(points) { point in
+      AreaMark(x: .value("Minute", point.minute), yStart: .value("Low", low), yEnd: .value("bpm", point.bpm), series: .value("Run", point.run))
+        .foregroundStyle(SerenityPalette.accent.opacity(0.12))
+        .accessibilityHidden(true)
+      LineMark(x: .value("Minute", point.minute), y: .value("bpm", point.bpm), series: .value("Run", point.run))
+        .foregroundStyle(SerenityPalette.accent)
+        .lineStyle(StrokeStyle(lineWidth: 1.75, lineCap: .round, lineJoin: .round))
+        .accessibilityLabel("Minute \(Int(point.minute))")
+        .accessibilityValue("\(point.bpm) bpm")
+    }
+    .chartXScale(domain: 0...length)
+    .chartYScale(domain: low...high)
+    .chartXAxis {
+      AxisMarks(values: .automatic(desiredCount: 4)) { value in
+        AxisValueLabel(anchor: value.index == 0 ? .topLeading : .top) {
+          if let minute = value.as(Double.self) { Text(value.index == 0 ? "Start" : "\(Int(minute)) min") }
+        }
+      }
+    }
+    .chartYAxis {
+      AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) {
+        AxisGridLine().foregroundStyle(SerenityPalette.thinBorder)
+        AxisValueLabel()
+      }
+    }
+    .frame(height: 120)
+  }
+
+  private func zoneRow(_ zones: [WatchHeartZone]) -> some View {
+    let total = max(zones.reduce(0) { $0 + $1.seconds }, 1)
+    return VStack(alignment: .leading, spacing: 6) {
+      GeometryReader { proxy in
+        let shown = zones.indices.filter { zones[$0].seconds > 0 }
+        let width = max(proxy.size.width - CGFloat(max(shown.count - 1, 0)) * 2, 0)
+        HStack(spacing: 2) {
+          ForEach(shown, id: \.self) { index in
+            Rectangle()
+              .fill(zoneColor(index, of: zones.count))
+              .frame(width: width * CGFloat(zones[index].seconds) / CGFloat(total))
+          }
+        }
+      }
+      .frame(height: 8)
+      .clipShape(Capsule())
+      .accessibilityHidden(true)
+      HStack(alignment: .top, spacing: 6) {
+        ForEach(zones.indices, id: \.self) { index in
+          VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 4) {
+              Circle().fill(zoneColor(index, of: zones.count)).frame(width: 6, height: 6)
+              Text("Zone \(index + 1)")
+            }
+            .foregroundStyle(SerenityPalette.textSecondary)
+            Text(WorkoutFormat.zoneTime(zones[index].seconds))
+              .fontWeight(.semibold)
+              .monospacedDigit()
+            Text(WorkoutFormat.zoneRange(zones[index]))
+              .foregroundStyle(SerenityPalette.textSecondary)
+              .monospacedDigit()
+          }
+          .font(SerenityType.scaledSystem(size: 11.5, weight: .regular))
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .accessibilityElement(children: .combine)
+        }
+      }
+    }
+  }
+
+  private func zoneColor(_ index: Int, of count: Int) -> Color {
+    SerenityPalette.accent.opacity(0.25 + 0.75 * Double(index) / Double(max(count - 1, 1)))
   }
 }

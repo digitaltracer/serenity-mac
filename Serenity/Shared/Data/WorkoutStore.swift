@@ -234,8 +234,27 @@ struct WatchWorkoutNumbers: Codable, Equatable {
   var averageHeartRate: Double?
   var peakHeartRate: Double?
   var activeCalories: Double?
+  var trace: WatchHeartTrace?
+  /// Apple's zones for this workout, easiest first (iOS 27 and later).
+  var zones: [WatchHeartZone]?
+  /// How far the heart rate fell in the minute after stopping.
+  var recovery: Int?
 
   var minutes: Int { max(Int((end.timeIntervalSince(start) / 60).rounded()), 0) }
+}
+
+/// Heart rate through a workout: one average per step from its start, nil where the Watch read nothing.
+struct WatchHeartTrace: Codable, Equatable {
+  var stepSeconds: Int
+  var bpm: [Int?]
+
+  var readCount: Int { bpm.reduce(0) { $1 == nil ? $0 : $0 + 1 } }
+}
+
+struct WatchHeartZone: Codable, Equatable {
+  var lower: Int?
+  var upper: Int?
+  var seconds: Int
 }
 
 // MARK: - Codec

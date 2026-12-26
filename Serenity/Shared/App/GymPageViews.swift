@@ -302,6 +302,7 @@ private struct GymWorkoutEditor: View {
         }
         .font(SerenityType.scaledSystem(size: 12.5, weight: .regular))
         .foregroundStyle(SerenityPalette.textSecondary)
+        WatchHeartView(numbers: watch)
       }
       VStack(alignment: .leading, spacing: 0) {
         Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 0) {

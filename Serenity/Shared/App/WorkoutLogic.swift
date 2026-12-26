@@ -196,6 +196,9 @@ struct WatchWorkoutSample: Equatable {
   var averageHeartRate: Double?
   var peakHeartRate: Double?
   var activeCalories: Double?
+  var trace: WatchHeartTrace?
+  var zones: [WatchHeartZone]?
+  var recovery: Int?
 
   var numbers: WatchWorkoutNumbers {
     WatchWorkoutNumbers(
@@ -205,8 +208,56 @@ struct WatchWorkoutSample: Equatable {
       end: end,
       averageHeartRate: averageHeartRate,
       peakHeartRate: peakHeartRate,
-      activeCalories: activeCalories
+      activeCalories: activeCalories,
+      trace: trace,
+      zones: zones,
+      recovery: recovery
     )
+  }
+}
+
+/// Turns heart rate readings into what a workout keeps.
+enum WatchHeart {
+  struct Reading: Equatable {
+    var date: Date
+    var bpm: Double
+  }
+
+  /// At most 120 points, so the workout's record stays small.
+  static func trace(_ readings: [Reading], start: Date, end: Date) -> WatchHeartTrace? {
+    let duration = end.timeIntervalSince(start)
+    guard duration > 0 else { return nil }
+    let step = max(Int((duration / 120).rounded(.up)), 15)
+    var buckets = [[Double]](repeating: [], count: Int((duration / Double(step)).rounded(.up)))
+    for reading in readings where reading.date >= start && reading.date < end {
+      buckets[min(Int(reading.date.timeIntervalSince(start)) / step, buckets.count - 1)].append(reading.bpm)
+    }
+    let trace = WatchHeartTrace(stepSeconds: step, bpm: buckets.map { $0.isEmpty ? nil : Int(($0.reduce(0, +) / Double($0.count)).rounded()) })
+    return trace.readCount > 1 ? trace : nil
+  }
+
+  /// The fall from the finish to a minute later; nil without a reading near both, or when it did not fall.
+  static func recovery(_ readings: [Reading], end: Date) -> Int? {
+    func closest(to date: Date, within seconds: Double) -> Double? {
+      readings
+        .filter { abs($0.date.timeIntervalSince(date)) <= seconds }
+        .min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }?.bpm
+    }
+    guard let finish = closest(to: end, within: 20), let later = closest(to: end.addingTimeInterval(60), within: 15) else { return nil }
+    let drop = Int((finish - later).rounded())
+    return drop > 0 ? drop : nil
+  }
+}
+
+extension WatchWorkoutNumbers {
+  /// These numbers plus what a later read of the same Watch workout adds; nil when it adds nothing.
+  func filled(from later: WatchWorkoutNumbers) -> WatchWorkoutNumbers? {
+    guard later.workoutUUID == workoutUUID else { return nil }
+    var result = self
+    if let trace = later.trace, trace.readCount > (self.trace?.readCount ?? 0) { result.trace = trace }
+    if zones == nil { result.zones = later.zones }
+    if recovery == nil { result.recovery = later.recovery }
+    return result == self ? nil : result
   }
 }
 
@@ -269,6 +320,20 @@ enum WorkoutFormat {
 
   static func set(_ set: LoggedSet) -> String {
     set.weight > 0 ? "\(weight(set.weight)) kg × \(set.reps)" : "\(set.reps) reps"
+  }
+
+  static func zoneTime(_ seconds: Int) -> String {
+    seconds > 0 && seconds < 60 ? "\(seconds) sec" : "\(Int((Double(seconds) / 60).rounded())) min"
+  }
+
+  /// "under 118", "118–137" or "over 171".
+  static func zoneRange(_ zone: WatchHeartZone) -> String {
+    switch (zone.lower, zone.upper) {
+    case (let lower?, let upper?) where lower > 0: return "\(lower)–\(upper)"
+    case (_, let upper?): return "under \(upper)"
+    case (let lower?, nil): return "over \(lower)"
+    case (nil, nil): return ""
+    }
   }
 
   static func target(_ sets: Int, _ reps: Int) -> String {

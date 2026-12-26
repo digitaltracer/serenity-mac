@@ -388,6 +388,18 @@ extension AppState {
     return WatchApplyResult(routineId: routineId, day: day, sampleUUID: sample.uuid, createdTick: tick != nil, createdWorkout: created)
   }
 
+  /// Adds what Health learned later, such as recovery, to a workout that already has this sample's numbers.
+  func fillWatchNumbers(_ sample: WatchWorkoutSample, now: Date = Date()) async {
+    guard var record = workouts.first(where: { $0.log.watch?.workoutUUID == sample.uuid }),
+          routine(id: record.routineId)?.plan?.syncWatchNumbers ?? true,
+          let filled = record.log.watch?.filled(from: sample.numbers) else { return }
+    record.log.watch = filled
+    record.updatedAt = now
+    await mutateWorkoutData(failureTitle: "Failed to save the Watch workout") { repositories in
+      try repositories.workouts.save(record)
+    }
+  }
+
   /// Takes back what `applyWatchWorkout` did: its tick, and its numbers or the bare workout it made.
   func undoWatchWorkout(_ result: WatchApplyResult, now: Date = Date()) async {
     let checkId = RoutineCheckEntity.id(routineId: result.routineId, day: result.day)

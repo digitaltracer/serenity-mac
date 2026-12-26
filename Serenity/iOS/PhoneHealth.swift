@@ -62,6 +62,7 @@ final class PhoneHealthLink: ObservableObject {
     var handled = Set(defaults.stringArray(forKey: handledKey) ?? [])
     for sample in samples.sorted(by: { $0.end < $1.end }) {
       if handled.contains(sample.uuid) {
+        await appState.fillWatchNumbers(sample)
         keepLocal(sample, appState: appState)
         continue
       }
@@ -128,22 +129,62 @@ final class PhoneHealthLink: ObservableObject {
     )
     do {
       let bpm = HKUnit.count().unitDivided(by: .minute())
-      return try await descriptor.result(for: store).map { workout in
+      var samples: [WatchWorkoutSample] = []
+      for workout in try await descriptor.result(for: store) {
         let heart = workout.statistics(for: HKQuantityType(.heartRate))
-        return WatchWorkoutSample(
+        let readings = await heartReadings(for: workout)
+        samples.append(WatchWorkoutSample(
           uuid: workout.uuid.uuidString,
           activityType: workout.workoutActivityType.rawValue,
           start: workout.startDate,
           end: workout.endDate,
           averageHeartRate: heart?.averageQuantity()?.doubleValue(for: bpm),
           peakHeartRate: heart?.maximumQuantity()?.doubleValue(for: bpm),
-          activeCalories: workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie())
-        )
+          activeCalories: workout.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity()?.doubleValue(for: .kilocalorie()),
+          trace: WatchHeart.trace(readings, start: workout.startDate, end: workout.endDate),
+          zones: heartZones(for: workout),
+          recovery: WatchHeart.recovery(readings, end: workout.endDate)
+        ))
       }
+      return samples
     } catch {
       AppLogger.error("Reading Watch workouts failed: \(error.localizedDescription)")
       return []
     }
+  }
+
+  /// Five-second averages from the start to just past a minute after the end.
+  private func heartReadings(for workout: HKWorkout) async -> [WatchHeart.Reading] {
+    let type = HKQuantityType(.heartRate)
+    let range = HKQuery.predicateForSamples(withStart: workout.startDate, end: workout.endDate.addingTimeInterval(80), options: .strictStartDate)
+    let descriptor = HKStatisticsCollectionQueryDescriptor(
+      predicate: .quantitySample(type: type, predicate: range),
+      options: .discreteAverage,
+      anchorDate: workout.startDate,
+      intervalComponents: DateComponents(second: 5)
+    )
+    do {
+      let bpm = HKUnit.count().unitDivided(by: .minute())
+      return try await descriptor.result(for: store).statistics().compactMap { bin in
+        bin.averageQuantity().map { WatchHeart.Reading(date: bin.startDate, bpm: $0.doubleValue(for: bpm)) }
+      }
+    } catch {
+      AppLogger.error("Reading heart rate failed: \(error.localizedDescription)")
+      return []
+    }
+  }
+
+  private func heartZones(for workout: HKWorkout) -> [WatchHeartZone]? {
+    guard #available(iOS 27.0, *), let group = workout.zoneGroup(for: HKQuantityType(.heartRate)) else { return nil }
+    let bpm = HKUnit.count().unitDivided(by: .minute())
+    let zones = group.zoneDurations.sorted { $0.zone.index < $1.zone.index }.map { item in
+      WatchHeartZone(
+        lower: item.zone.minimum.map { Int($0.doubleValue(for: bpm).rounded()) },
+        upper: item.zone.maximum.map { Int($0.doubleValue(for: bpm).rounded()) },
+        seconds: Int(item.duration.rounded())
+      )
+    }
+    return zones.contains { $0.seconds > 0 } ? zones : nil
   }
 
   static func activityName(_ type: UInt) -> String {
@@ -280,7 +321,7 @@ struct PhoneWatchSettingsView: View {
         ))
         .serenitySwitch()
       } footer: {
-        Text("Serenity reads workouts, heart rate and active energy, and writes nothing to Health. A run or a walk never ticks it. With syncing on, time, heart rate and calories travel with the workout through iCloud so the Mac shows them; off, only this phone shows them. Ticks land when you next open Serenity.")
+        Text("Serenity reads workouts, heart rate and active energy, and writes nothing to Health. A run or a walk never ticks it. With syncing on, time, heart rate, zones and calories travel with the workout through iCloud so the Mac shows them; off, only this phone shows them. Ticks land when you next open Serenity.")
       }
     }
     .listStyle(.insetGrouped)

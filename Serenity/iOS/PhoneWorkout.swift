@@ -802,7 +802,7 @@ struct PhoneFinishSheet: View {
   }
 }
 
-/// "From your Apple Watch": time, heart rate and active calories.
+/// "From your Apple Watch": time, heart rate and active calories, then the heart rate through it.
 struct PhoneWatchNumbersCard: View {
   let numbers: WatchWorkoutNumbers
 
@@ -821,6 +821,7 @@ struct PhoneWatchNumbersCard: View {
           stat("\(Int(calories.rounded())) kcal", "active")
         }
       }
+      WatchHeartView(numbers: numbers)
     }
     .padding(12)
     .workoutCard(inner: true)

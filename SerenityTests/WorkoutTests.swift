@@ -47,7 +47,7 @@ final class WorkoutModelTests: XCTestCase {
 
     var workout = WorkoutEntity(routineId: "gym", day: "2026-11-29", sessionId: "push", sessionName: "Push", startedAt: now, note: "felt strong", createdAt: now, updatedAt: now)
     workout.log.exercises = [LoggedExercise(id: "e1", libraryId: "0042", name: "Bench press", targetSets: 3, targetReps: 8, sets: [LoggedSet(weight: 62.5, reps: 8)], plannedId: "p1")]
-    workout.log.watch = WatchWorkoutNumbers(workoutUUID: "hk-1", activityType: 50, start: now, end: now.addingTimeInterval(3120), averageHeartRate: 118, peakHeartRate: 149, activeCalories: 310)
+    workout.log.watch = WatchWorkoutNumbers(workoutUUID: "hk-1", activityType: 50, start: now, end: now.addingTimeInterval(3120), averageHeartRate: 118, peakHeartRate: 149, activeCalories: 310, trace: WatchHeartTrace(stepSeconds: 26, bpm: [98, nil, 121]), zones: [WatchHeartZone(lower: 118, upper: nil, seconds: 600)], recovery: 24)
     try repositories.workouts.save(workout)
     XCTAssertEqual(try repositories.workouts.fetchByID(workout.id), workout)
 
@@ -262,6 +262,33 @@ final class WatchWorkoutMatchingTests: XCTestCase {
     return WatchWorkoutSample(uuid: "hk", activityType: type, start: end.addingTimeInterval(-3120), end: end)
   }
 
+  func testHeartTraceAveragesStepsAndKeepsGaps() {
+    let start = created
+    let readings = [(0.0, 100.0), (10, 110), (32, 130), (59, 140), (60, 90)].map { WatchHeart.Reading(date: start.addingTimeInterval($0.0), bpm: $0.1) }
+    XCTAssertEqual(WatchHeart.trace(readings, start: start, end: start.addingTimeInterval(60)), WatchHeartTrace(stepSeconds: 15, bpm: [105, nil, 130, 140]))
+    XCTAssertNil(WatchHeart.trace([], start: start, end: start.addingTimeInterval(60)))
+    XCTAssertNil(WatchHeart.trace(readings, start: start, end: start))
+    let long = (0..<1440).map { WatchHeart.Reading(date: start.addingTimeInterval(Double($0) * 5), bpm: 120) }
+    XCTAssertEqual(WatchHeart.trace(long, start: start, end: start.addingTimeInterval(7200))?.bpm.count, 120)
+  }
+
+  func testRecoveryNeedsAReadingAtTheFinishAndAMinuteLater() {
+    let end = created
+    func reading(_ offset: Double, _ bpm: Double) -> WatchHeart.Reading { .init(date: end.addingTimeInterval(offset), bpm: bpm) }
+    XCTAssertEqual(WatchHeart.recovery([reading(-5, 148), reading(30, 130), reading(62, 121)], end: end), 27)
+    XCTAssertNil(WatchHeart.recovery([reading(-5, 148), reading(30, 130)], end: end))
+    XCTAssertNil(WatchHeart.recovery([reading(-5, 110), reading(60, 115)], end: end), "it rose")
+  }
+
+  func testZoneText() {
+    XCTAssertEqual(WorkoutFormat.zoneRange(WatchHeartZone(lower: nil, upper: 118, seconds: 0)), "under 118")
+    XCTAssertEqual(WorkoutFormat.zoneRange(WatchHeartZone(lower: 118, upper: 137, seconds: 0)), "118–137")
+    XCTAssertEqual(WorkoutFormat.zoneRange(WatchHeartZone(lower: 171, upper: nil, seconds: 0)), "over 171")
+    XCTAssertEqual(WorkoutFormat.zoneTime(45), "45 sec")
+    XCTAssertEqual(WorkoutFormat.zoneTime(0), "0 min")
+    XCTAssertEqual(WorkoutFormat.zoneTime(750), "13 min")
+  }
+
   func testOnlyStrengthFunctionalAndHIITCount() {
     XCTAssertTrue(WatchWorkoutMatching.countsAsGym(50))
     XCTAssertTrue(WatchWorkoutMatching.countsAsGym(20))
@@ -415,6 +442,32 @@ final class WorkoutAppStateTests: XCTestCase {
     XCTAssertTrue(quiet.createdTick)
     XCTAssertFalse(quiet.createdWorkout)
     XCTAssertNil(state.workout(routineId: id, day: day))
+  }
+
+  func testLaterHealthReadFillsInHeartRateDetailOnce() async throws {
+    let (state, cleanup) = try makeState()
+    defer { cleanup() }
+    await state.createRoutine(title: "Gym", schedule: .daily, timeOfDay: .evening)
+    let id = try XCTUnwrap(state.routines.first?.id)
+    await state.setRoutineKind(id: id, kind: .workout)
+    // Whole seconds, as stored.
+    let end = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
+    var sample = WatchWorkoutSample(uuid: "hk-3", activityType: 50, start: end.addingTimeInterval(-60), end: end, averageHeartRate: 118)
+    let result = await state.applyWatchWorkout(sample, routineId: id)
+
+    sample.trace = WatchHeartTrace(stepSeconds: 15, bpm: [100, nil, 130, 125])
+    sample.zones = [WatchHeartZone(lower: nil, upper: 118, seconds: 60)]
+    sample.recovery = 24
+    await state.fillWatchNumbers(sample)
+    let stored = try XCTUnwrap(state.workouts.first)
+    XCTAssertEqual(stored.log.watch, sample.numbers)
+
+    await state.fillWatchNumbers(sample)
+    XCTAssertEqual(state.workouts.first?.updatedAt, stored.updatedAt, "nothing new, nothing written")
+
+    await state.undoWatchWorkout(result)
+    await state.fillWatchNumbers(sample)
+    XCTAssertTrue(state.workouts.isEmpty, "an undone workout stays gone")
   }
 
   func testLoggedWorkoutKeepsItsSetsWhenWatchNumbersArriveAndLeave() async throws {
