@@ -280,6 +280,8 @@ struct DeskTaskRow: View {
 
 struct DeskOpenTask: View {
   let task: TaskEntity
+  /// On the small card in Plan, which says when it is and closes by a click beside it.
+  let isCard: Bool
   @EnvironmentObject private var appState: AppState
   @EnvironmentObject private var desk: DeskModel
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -291,8 +293,9 @@ struct DeskOpenTask: View {
   @State private var stepName = ""
   @State private var hoverStep: String?
 
-  init(task: TaskEntity) {
+  init(task: TaskEntity, isCard: Bool = false) {
     self.task = task
+    self.isCard = isCard
     _title = State(initialValue: task.title)
     _notes = State(initialValue: task.description ?? "")
     _tags = State(initialValue: AppState.ownWords(task.tags).joined(separator: ", "))
@@ -322,7 +325,8 @@ struct DeskOpenTask: View {
             return true
           })
         }
-        about.padding(.top, 4)
+        if isCard { Text(verbatim: when).look(DeskText.detail).foregroundStyle(DeskLook.dim).padding(.top, 3) }
+        about.padding(.top, isCard ? 8 : 4)
         if !isMeeting {
           steps.padding(.top, 10)
           DeskComments(task: task).padding(.top, 8)
@@ -416,11 +420,18 @@ struct DeskOpenTask: View {
     }
   }
 
+  private var when: String {
+    guard let due = task.dueDate else { return "No day yet" }
+    let day = DeskClock.day(due), start = DeskClock.hour(of: due)
+    return DeskClock.isTimed(due) ? "\(day), \(DeskClock.short(start)) to \(DeskClock.full(start + TaskLength.minutes(of: task) / 60))" : "\(day), \(isMeeting ? "all day" : "any time")"
+  }
+
   private var foot: some View {
-    HStack(alignment: .bottom, spacing: 6) {
+    let layout = isCard ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 6))
+    return layout {
       if isMeeting, let due = task.dueDate {
         let start = DeskClock.hour(of: due)
-        Text(DeskClock.isTimed(due) ? "\(DeskClock.short(start)) to \(DeskClock.full(start + TaskLength.minutes(of: task) / 60)), from your calendar" : "All day, from your calendar")
+        Text(isCard ? "From your calendar" : DeskClock.isTimed(due) ? "\(DeskClock.short(start)) to \(DeskClock.full(start + TaskLength.minutes(of: task) / 60)), from your calendar" : "All day, from your calendar")
           .look(DeskText.detail).foregroundStyle(DeskLook.dim).frame(height: 30)
       } else {
         SerenityFlowLayout(spacing: 6) {
@@ -436,15 +447,16 @@ struct DeskOpenTask: View {
           .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(DeskLook.hairline, lineWidth: 1).allowsHitTesting(false))
         }
       }
-      Spacer(minLength: 8)
+      if !isCard { Spacer(minLength: 8) }
       HStack(spacing: 4) {
         if !isMeeting {
           if !task.completed { DeskIconButton(icon: .focus, label: "Focus") { shut(); Task { await appState.deskFocus(task.id); if appState.selectedSection != .home { appState.setSection(.home) } } } }
           DeskIconButton(icon: .bin, label: "Delete") { withAnimation { desk.delete(task.id, in: appState) } }
         }
-        Button("Close", action: shut).buttonStyle(DeskQuietStyle(look: .filled)).padding(.leading, 4)
+        if !isCard { Button("Close", action: shut).buttonStyle(DeskQuietStyle(look: .filled)).padding(.leading, 4) }
       }
       .fixedSize()
+      .padding(.leading, isCard ? -7 : 0)
     }
   }
 

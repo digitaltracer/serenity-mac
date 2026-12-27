@@ -67,8 +67,7 @@ struct DeskWindow: View {
     case .actionHub: DeskTasksPage()
     case .projects:
       if let project = appState.projects.first(where: { $0.id == appState.openProjectID }) { DeskProjectPage(project: project).id(project.id) } else { DeskTasksPage() }
-    case .plan:
-      ScrollView { TodayPlanPanel().padding(EdgeInsets(top: 30, leading: DeskPage.edge, bottom: 40, trailing: DeskPage.edge)) }
+    case .plan: DeskPlanPage()
     default:
       NavigationStack { SectionView(section: section) }
     }
