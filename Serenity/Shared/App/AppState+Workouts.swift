@@ -149,6 +149,7 @@ extension AppState {
       guard let index = session.exercises.firstIndex(where: { $0.id == id }) else { return }
       session.exercises[index].libraryId = picked.libraryId
       session.exercises[index].name = picked.name
+      session.exercises[index].weight = nil
     }
   }
 

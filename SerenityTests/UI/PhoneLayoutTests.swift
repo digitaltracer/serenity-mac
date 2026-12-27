@@ -5,13 +5,13 @@ import XCTest
 /// The phone layout lives behind `#if os(iOS)`, which a macOS test run never
 /// compiles, so these assert against the source the way the other shell tests do.
 final class PhoneLayoutTests: XCTestCase {
-  func testCompactShellUsesTabsAndRegularShellKeepsTheSplitView() throws {
+  func testCompactShellUsesTabsAndRegularShellUsesTheFrame() throws {
     let source = try appSceneSource()
     let scene = try XCTUnwrap(source.slice(from: "struct SerenityAppScene: View", to: "\nextension AppThemePreference {"))
 
     XCTAssertTrue(scene.contains("if isCompactLayout {"))
     XCTAssertTrue(scene.contains("SerenityPhoneTabShell()"))
-    XCTAssertTrue(scene.contains("NavigationSplitView(columnVisibility: $splitViewVisibility)"))
+    XCTAssertTrue(scene.contains("DeskFrame()"))
     XCTAssertTrue(try phoneShellSource().contains("TabView(selection: tabSelection)"))
   }
 
@@ -26,7 +26,7 @@ final class PhoneLayoutTests: XCTestCase {
 
   func testTaskEditorIsASheetOnCompactAndAnInspectorOtherwise() throws {
     let source = try appSceneSource()
-    let sectionView = try XCTUnwrap(source.slice(from: "\nstruct SectionView: View", to: "private struct HomeSectionView"))
+    let sectionView = try XCTUnwrap(source.slice(from: "\nstruct SectionView: View", to: "private struct GreetingBlock"))
 
     XCTAssertTrue(sectionView.contains(".inspector(isPresented: editorIsPresented)"))
     XCTAssertTrue(sectionView.contains(".sheet(isPresented: editorIsPresented)"))

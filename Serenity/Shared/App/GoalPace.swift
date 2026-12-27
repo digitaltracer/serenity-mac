@@ -97,8 +97,10 @@ struct GoalReport: Identifiable {
 
   /// "4 km", "1 book", "3": the unit agrees with the amount and drops away when there is none.
   func amountPhrase(_ amount: Double) -> String {
-    [GoalReport.format(amount), unitWord(for: amount)].filter { !$0.isEmpty }.joined(separator: " ")
+    isMoney ? "\(unit)\(amount.formatted(.number.precision(.fractionLength(amount.rounded() == amount ? 0 : 2))))" : [GoalReport.format(amount), unitWord(for: amount)].filter { !$0.isEmpty }.joined(separator: " ")
   }
+
+  private func figure(_ amount: Double) -> String { isMoney ? amountPhrase(amount) : GoalReport.format(amount) }
 
   /// The pace in words, so nobody has to decode the tick: where you are, where an even pace puts you,
   /// and, when behind on a deadline, where the current rate lands.
@@ -115,14 +117,14 @@ struct GoalReport: Identifiable {
     if isPaused {
       return "Paused until \(pausedUntilLabel(calendar: calendar)). Missed days won't count as behind."
     }
-    var parts = ["\(GoalReport.format(current)) of \(amountPhrase(target))" + periodSuffix]
+    var parts = ["\(figure(current)) of \(amountPhrase(target))" + periodSuffix]
     if case .done = pace {
       parts.append("done")
     } else if let expected {
       let shown = target >= 10 ? expected.rounded() : (expected * 10).rounded() / 10
-      parts.append("should be at \(GoalReport.format(shown)) today")
+      parts.append("should be at \(figure(shown)) today")
       if case .behind = pace, kind == .outcome, let projected, projected < target, let due = windowEnd {
-        parts.append("at this rate ~\(GoalReport.format(projected.rounded())) by \(due.formatted(.dateTime.day().month(.abbreviated)))")
+        parts.append("at this rate ~\(figure(projected.rounded())) by \(due.formatted(.dateTime.day().month(.abbreviated)))")
       }
     }
     return parts.joined(separator: " · ")
@@ -209,13 +211,13 @@ struct GoalReport: Identifiable {
     case .done:
       return "Done"
     case .ahead(let amount):
-      return [GoalReport.format(amount), unitWord(for: amount), "ahead"].filter { !$0.isEmpty }.joined(separator: " ")
+      return "\(amountPhrase(amount)) ahead"
     case .onPace:
       return "On pace"
     case .behind(let amount):
-      return [GoalReport.format(amount), unitWord(for: amount), "behind"].filter { !$0.isEmpty }.joined(separator: " ")
+      return "\(amountPhrase(amount)) behind"
     case .untimed:
-      return "\(GoalReport.format(current)) of \(GoalReport.format(target))"
+      return "\(figure(current)) of \(figure(target))"
     }
   }
 

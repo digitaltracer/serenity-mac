@@ -45,55 +45,6 @@ struct CapturePhotoThumbnail: View {
 #endif
 }
 
-/// The tasks a photo held, to check before saving. Used by the capture box on Today.
-struct PhotoCaptureReviewCard: View {
-  @EnvironmentObject private var appState: AppState
-  @Binding var preview: PhotoCapturePreview
-  var onSaved: () -> Void
-
-  @State private var saving = false
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      VStack(alignment: .leading, spacing: 2) {
-        Text(preview.items.count == 1 ? "1 task found" : "\(preview.items.count) tasks found")
-          .font(SerenityType.sectionTitle)
-          .foregroundStyle(SerenityPalette.textPrimary)
-        Text("From your \(preview.photoCount == 1 ? "photo" : "photos"). Nothing is saved yet.")
-          .font(SerenityType.body)
-          .foregroundStyle(SerenityPalette.textSecondary)
-      }
-
-      ForEach($preview.items) { $item in
-        VoiceCaptureItemRow(item: $item, tasksOnly: true)
-      }
-
-      HStack(spacing: 8) {
-        Spacer()
-        Button("Discard") { appState.pendingPhotoCapture = nil }
-          .buttonStyle(SerenitySecondaryButtonStyle())
-          .hoverCursor(.pointingHand)
-        Button("Save \(preview.items.filter(\.include).count)") {
-          saving = true
-          Task {
-            if await appState.savePendingPhotoCapture() { onSaved() }
-            saving = false
-          }
-        }
-        .buttonStyle(SerenityPrimaryButtonStyle())
-        .hoverCursor(.pointingHand)
-        .disabled(saving || !preview.items.contains(where: \.include))
-      }
-    }
-    .padding(16)
-    .background(SerenityPalette.panelBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 12, style: .continuous)
-        .stroke(SerenityPalette.border, lineWidth: 1)
-    )
-  }
-}
-
 /// Where a dropped, chosen or pasted picture's bytes come from.
 enum CapturePhotoSource {
   static func data(at url: URL) -> Data? {

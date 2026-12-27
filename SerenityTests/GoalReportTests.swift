@@ -136,6 +136,14 @@ final class GoalReportTests: XCTestCase {
     XCTAssertEqual(report.statusLabel, "3 of 5")
   }
 
+  func testMoneyStandsBehindItsSign() {
+    var saving = config(.target, .manual, target: 4000)
+    saving.unit = "€"
+    let report = GoalReports.report(for: goal(saving), inputs: GoalProgressInputs(), now: date(11, 11), calendar: calendar)
+    XCTAssertEqual(report.amountPhrase(1450), "€\(1450.formatted())")
+    XCTAssertTrue(report.statusLabel.hasPrefix("€"), report.statusLabel)
+  }
+
   func testDraftRoundTripsThroughConfig() {
     var draft = GoalDraft()
     draft.title = "Run"

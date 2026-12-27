@@ -19,9 +19,10 @@ struct PhoneRoutinesView: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(item: $gym) { id in
           PhoneGymView(routineId: id)
-            .background { SerenityDetailBackground() }
-            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: PhoneTabBarMetrics.reserved) }
-            .onAppear { PhoneStatusBar.set(.default) }
+        }
+        .fullScreenCover(item: $sheets.newWorkout) { new in
+          PhoneGymView(routineId: nil, newName: new.name, close: { sheets.newWorkout = nil })
+            .environment(\.serenityCompactLayout, true)
         }
         .onAppear { if isShown { land.followStatusBar() } }
     }
@@ -292,9 +293,14 @@ struct PhoneRoutineSheet: View {
         if draft.id == nil { Text("New routine").look(PhoneText.note).foregroundStyle(PhoneLook.dim).accessibilityAddTraits(.isHeader) }
         if draft.id == nil || was.kind == .standard {
           PhoneSegments(choices: [("Check-off", RoutineKind.standard), ("Workout", .workout)], selected: draft.kind) { kind in
+            // A new workout is made on its own screen, with its exercises.
+            if kind == .workout, draft.id == nil {
+              sheets.close()
+              sheets.newWorkout = PhoneSheets.NewWorkout(name: draft.title)
+              return
+            }
             withAnimation(SerenityLook.Motion.calm(SerenityLook.Motion.row, reduceMotion)) {
               draft.kind = kind
-              if kind == .workout, draft.id == nil, draft.schedule == .daily { (draft.schedule, draft.time) = (.timesPerWeek(3), .evening) }
             }
           }
           .padding(.vertical, 12)

@@ -68,6 +68,13 @@ struct LandscapeState: Equatable {
   var dot: Double?
   /// Where the light gathers when there is no sun.
   var glow: Double?
+  /// The same once the hills have sunk, when a body moves to another place.
+  var deepGlow: Double?
+  /// Keeps the bars and the dot while the hills are down, as in a workout.
+  var showsBarsBelow = false
+  /// How far the horizon has come up from its place, in points, to leave a list more room.
+  var lift = 0.0
+  var dotAmount = 1.0
 }
 
 /// The numbers the shader draws from. The layout matches `Scene` in the shader.
@@ -148,7 +155,7 @@ enum LandscapeLight {
     }
   }
 
-  static func base(_ state: LandscapeState, _ layout: LandscapeLayout) -> Double { layout.horizon + state.depth * 300 * layout.scale }
+  static func base(_ state: LandscapeState, _ layout: LandscapeLayout) -> Double { layout.horizon - state.lift + state.depth * 300 * layout.scale }
 
   static func ridge(_ state: LandscapeState, _ layout: LandscapeLayout, edge: Double, at i: Int) -> Double {
     let height = pow(max(0, i < state.hill.count ? state.hill[i] : 0), 0.86) * 66 * (1 + state.depth * 0.5)
@@ -199,21 +206,22 @@ enum LandscapeLight {
 
     let place = min(max(LandscapeLayout.u(hour: state.hour), 0), 1), day = min(max((state.hour - 6.5) / 14, 0), 1), s = state.sun
     let sunX = layout.x(place), sunY = base - (96 + sin(day * .pi) * 56 * state.rise - (1 - state.rise) * 60) * k
-    let glowX = state.glow.map(layout.x) ?? sunX, glowY = base - (120 + state.depth * 90) * k
+    let glowDay = state.glow ?? place, glowX = layout.x(glowDay + ((state.deepGlow ?? glowDay) - glowDay) * state.depth), glowY = base - (120 + state.depth * 90) * k
     let x = sunX * s + glowX * (1 - s), y = sunY * s + glowY * (1 - s)
     u.sun = SIMD4(Float(x), Float(y), Float(s), Float((1 + (1 - s) * 0.35) * (1 + state.breath * 0.06) * k))
     let strength = dark ? 0.75 : 1
     u.glow = SIMD4(Float(0.3 * strength), Float(0.42 * strength), Float(0.5 * s * strength), 0)
 
+    let shown = state.showsBarsBelow && state.depth > 0.5 ? 1 : 1 - state.depth
     let dotX = state.dot.map(layout.x) ?? sunX, spot = min(max(dotX / LandscapeLayout.step, 0), Double(ridges.count - 1))
     let left = Int(spot), next = min(left + 1, ridges.count - 1)
     let dotY = ridges.isEmpty ? 0 : ridges[left].w + (ridges[next].w - ridges[left].w) * Float(spot - Double(left))
-    u.dot = SIMD4(Float(dotX), dotY, Float(state.rise * (1 - state.depth)), 0)
+    u.dot = SIMD4(Float(dotX), dotY, Float(state.rise * shown * state.dotAmount), 0)
 
     let stretch = state.warm.map { ($0.lowerBound, $0.upperBound) } ?? (-1, place)
     u.bars = SIMD4(Float(LandscapeLayout.margin), Float(layout.width - LandscapeLayout.margin), Float(layout.x(stretch.1)), Float(layout.x(stretch.0)))
     if let lit = state.lit { u.lit = SIMD4(Float(layout.x(lit.lowerBound)), Float(layout.x(lit.upperBound)), Float(state.litAmount), 1) }
-    u.barLook = SIMD4(Float(1 - state.depth), Float(min(1, state.rise * 1.2)), Float(22 * k), Float(120 * k))
+    u.barLook = SIMD4(Float(shown), Float(min(1, state.rise * 1.2)), Float(22 * k), Float(120 * k))
     return u
   }
 }

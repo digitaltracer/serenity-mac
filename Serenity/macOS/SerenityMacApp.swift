@@ -31,7 +31,7 @@ struct SerenityMacApp: App {
     .defaultSize(width: 1280, height: 820)
     .commands {
       CommandGroup(after: .newItem) {
-        Button("Global Search") {
+        Button("Find") {
           appState.openGlobalSearch()
         }
         .keyboardShortcut("k", modifiers: [.command])
@@ -41,24 +41,26 @@ struct SerenityMacApp: App {
         }
         .keyboardShortcut("f", modifiers: [.command])
 
-        Button("Help Center") {
-          appState.openHelpCenter()
-        }
-        .keyboardShortcut("/", modifiers: [.command])
-
         Divider()
 
-        Button("Quick Capture") {
+        Button("Add a Task") {
           appState.focusQuickCapture()
         }
         .keyboardShortcut("n", modifiers: [.command, .shift])
       }
 
-      // ⌘1–⌘9, in the order the sidebar lists them.
+      CommandGroup(replacing: .help) {
+        Button("Serenity Help") {
+          appState.openHelpCenter()
+        }
+        .keyboardShortcut("/", modifiers: [.command])
+      }
+
+      // ⌘1–⌘8, in the order the sidebar lists them; Connections is part of Settings.
       CommandGroup(after: .sidebar) {
         Divider()
 
-        ForEach(Array(AppSection.navigationOrder.filter { $0 != .settings }.prefix(9).enumerated()), id: \.element) { index, section in
+        ForEach(Array(AppSection.navigationOrder.filter { $0 != .settings && $0 != .integrations }.enumerated()), id: \.element) { index, section in
           Button(section.title) {
             appState.setSection(section)
           }

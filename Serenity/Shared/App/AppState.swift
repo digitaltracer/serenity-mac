@@ -193,7 +193,7 @@ final class AppState: ObservableObject {
   @Published var journalRangeEndDate: Date = Date()
   @Published var journalSearchText = ""
   @Published var includeArchivedProjects = true
-  /// Set by ⇧⌘N; `HomeSectionView` consumes and clears it.
+  /// Set by ⇧⌘N; Today consumes and clears it.
   @Published var shouldFocusQuickCapture = false
   /// Set by ⌘F; the active section's list view consumes and clears it.
   @Published var shouldFocusSectionSearch = false
@@ -220,6 +220,8 @@ final class AppState: ObservableObject {
   @Published var isHelpCenterPresented = false
   /// The phone's More sheet, opened from Today.
   @Published var isPhoneMorePresented = false
+  /// A workout and the plan editor have the iPhone's screen to themselves.
+  @Published var hidesPhoneBar = false
   /// The phone's full-screen focus view.
   @Published var isPhoneFocusPresented = false
   /// A serenity:// link from a widget or the Lock Screen, waiting for the phone shell.

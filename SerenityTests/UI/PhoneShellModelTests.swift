@@ -24,10 +24,13 @@ final class PhoneShellModelTests: XCTestCase {
     XCTAssertNil(SerenityPhoneTab.pushedSection(for: .today, selected: .home))
     XCTAssertEqual(SerenityPhoneTab.pushedSection(for: .plan, selected: .projects), .projects)
     XCTAssertNil(SerenityPhoneTab.pushedSection(for: .today, selected: nil))
+    // The Mac's and iPad's Plan is the tab itself, not a page on top of it.
+    XCTAssertEqual(SerenityPhoneTab.containing(.plan), .plan)
+    XCTAssertNil(SerenityPhoneTab.pushedSection(for: .plan, selected: .plan))
   }
 
   func testMoreMenuListsEverySectionWithoutATab() {
-    let tabbed = Set(SerenityPhoneTab.allCases.map(\.rootSection) + [.projects])
+    let tabbed = Set(SerenityPhoneTab.allCases.map(\.rootSection) + [.projects, .plan])
     let rest = AppSection.navigationOrder.filter { !tabbed.contains($0) }
     XCTAssertEqual(Set(PhoneMoreMenu.sections), Set(rest))
     XCTAssertTrue(PhoneMoreMenu.sections.allSatisfy { !PhoneMoreMenu.detail(for: $0).isEmpty })

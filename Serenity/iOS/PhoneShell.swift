@@ -29,7 +29,7 @@ struct SerenityPhoneTabShell: View {
 
   /// Focus on Today has the screen to itself.
   private var hidesBar: Bool {
-    appState.isPhoneFocusPresented && appState.activeFocusBlock != nil && appState.selectedSection == .home
+    appState.hidesPhoneBar || (appState.isPhoneFocusPresented && appState.activeFocusBlock != nil && appState.selectedSection == .home)
   }
 
   var body: some View {
