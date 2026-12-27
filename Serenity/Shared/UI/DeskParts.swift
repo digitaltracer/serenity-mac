@@ -344,23 +344,33 @@ struct DeskBar: View {
   }
 }
 
-/// This week, a square for each day.
+/// The last seven days, a square for each, today at the right.
 struct DeskWeek: View {
-  struct Day: Equatable { let letter: String; let isDone: Bool }
-  let days: [Day]
+  let days: [RoutineSummary.Bar]
+  let today: Date
 
   var body: some View {
     HStack(spacing: 9) {
-      ForEach(Array(days.enumerated()), id: \.offset) { _, day in
+      ForEach(Array(days.enumerated()), id: \.offset) { i, day in
         VStack(spacing: 4) {
-          RoundedRectangle(cornerRadius: 5, style: .continuous).fill(day.isDone ? DeskLook.ink : DeskLook.pressed).frame(width: 16, height: 16)
-          Text(verbatim: day.letter).look(DeskText.style(11.5)).foregroundStyle(DeskLook.dim)
+          RoundedRectangle(cornerRadius: 5, style: .continuous).fill(ground(day)).frame(width: 16, height: 16)
+          Text(verbatim: letter(i)).look(DeskText.style(11.5)).foregroundStyle(day.isToday ? DeskLook.mid : DeskLook.dim)
         }
         .frame(width: 16)
       }
     }
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("\(days.filter(\.isDone).count) of 7 days this week")
+    .accessibilityLabel("Kept on \(days.filter { $0.mark == .done }.count) of the last \(days.count) days")
+  }
+
+  private func ground(_ day: RoutineSummary.Bar) -> Color {
+    guard day.mark == .done else { return day.mark == .skipped ? DeskLook.ink.opacity(0.24) : DeskLook.pressed }
+    return day.isToday ? DeskLook.accent : DeskLook.ink.opacity(day.isBeforeThisWeek ? RoutineSummary.Bar.faint : 1)
+  }
+
+  private func letter(_ i: Int) -> String {
+    let calendar = Calendar.current, day = calendar.date(byAdding: .day, value: i - days.count + 1, to: today) ?? today
+    return calendar.veryShortStandaloneWeekdaySymbols[calendar.component(.weekday, from: day) - 1]
   }
 }
 

@@ -89,7 +89,7 @@ struct DeskRoutineRow: View {
         }
         .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
-        DeskWeek(days: appState.deskWeek(of: summary.routine.id, now: now))
+        DeskWeek(days: summary.bars, today: RoutineDay.current(now: now))
         Button(isDone ? "Done" : isSkipped ? "Skipped" : "Log") { Task { await appState.deskLog(summary.id) } }
           .buttonStyle(DeskQuietStyle(look: isDone || isSkipped ? .faint : .filled, minWidth: 62))
           .accessibilityLabel(isDone ? "\(summary.routine.title) done today. Take it back" : "Log \(summary.routine.title)")
@@ -312,16 +312,6 @@ extension AppState {
       await refreshCoreWorkflowData()
     } catch {
       showError(title: "Failed to update journal entry", message: error.localizedDescription)
-    }
-  }
-
-  /// Monday to Sunday of this week, or from whichever day your week starts.
-  func deskWeek(of routineID: String, now: Date = Date(), calendar: Calendar = .current) -> [DeskWeek.Day] {
-    let today = RoutineDay.current(now: now, calendar: calendar)
-    let start = calendar.dateInterval(of: .weekOfYear, for: today)?.start ?? today
-    let done = Set(routineChecks.filter { $0.routineId == routineID && $0.status == .done }.map(\.day))
-    return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: start) }.map { day in
-      DeskWeek.Day(letter: calendar.veryShortStandaloneWeekdaySymbols[calendar.component(.weekday, from: day) - 1], isDone: done.contains(RoutineDay.key(for: day, calendar: calendar)))
     }
   }
 }
