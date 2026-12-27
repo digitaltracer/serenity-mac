@@ -4,8 +4,12 @@ import SwiftUI
 /// The pages that slide over everything: search, the menu, and what the menu opens.
 @MainActor
 final class PhonePages: ObservableObject {
+  /// Kept outside the shell, which is built again when the theme changes: the open page stays open.
+  static let shared = PhonePages()
+
   enum Page: Hashable {
     case menu, search, goals, standup, review, settings
+    case setting(PhoneSettingsPart)
 
     var title: String {
       switch self {
@@ -15,6 +19,7 @@ final class PhonePages: ObservableObject {
       case .standup: "Stand-up"
       case .review: "Review"
       case .settings: "Settings"
+      case .setting(let part): part.title
       }
     }
 
@@ -23,7 +28,8 @@ final class PhonePages: ObservableObject {
       case .goals: self = .goals
       case .standup: self = .standup
       case .review: self = .review
-      case .settings, .integrations: self = .settings
+      case .settings: self = .settings
+      case .integrations: self = .setting(.connections)
       default: return nil
       }
     }
@@ -91,14 +97,10 @@ struct PhonePagesHost: View {
     case .goals: PhoneGoalsPage()
     case .standup: PhoneStandupPage()
     case .review: PhoneReviewPage()
-    case .settings: PhoneOldPage { SectionView(section: .settings, showsPageHeader: false) }
+    case .settings: PhoneSettingsPage()
+    case .setting(let part): PhoneSettingPage(part: part)
     }
   }
-}
-
-private struct PhoneOldPage<Content: View>: View {
-  @ViewBuilder let content: Content
-  var body: some View { NavigationStack { content.background { SerenityDetailBackground() }.toolbar(.hidden, for: .navigationBar) } }
 }
 
 /// The way back at the top, and the page under it.
@@ -125,7 +127,7 @@ struct PhonePageFrame<Content: View>: View {
       }
       .padding(.horizontal, 14)
       content.frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .top) { LinearGradient(colors: [PhoneLook.background, PhoneLook.background.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).allowsHitTesting(false) }
+        .overlay(alignment: .top) { LinearGradient(colors: [PhoneLook.background, PhoneLook.background.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 12).allowsHitTesting(false) }
     }
     .background(PhoneLook.background.ignoresSafeArea())
   }
@@ -161,6 +163,7 @@ struct PhonePageBody<Content: View>: View {
         content
       }
       .padding(.horizontal, 22)
+      .padding(.top, 10)
       .padding(.bottom, 40)
       .frame(maxWidth: .infinity, alignment: .leading)
     }

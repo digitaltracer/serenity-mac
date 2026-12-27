@@ -61,4 +61,51 @@ final class ReviewWordsTests: XCTestCase {
     }.changes
     XCTAssertEqual(changes, ["1 moved to the end of the week", "1 let go", "1 goal paused for the week"])
   }
+
+  // MARK: Settings
+
+  private func key(_ provider: AICredentialProvider, chosen: String? = nil, models: [String] = []) -> AICredentialEntity {
+    let json = models.isEmpty ? "{}" : "{\"\(AICredentialModelList.modelsKey)\":[\(models.map { "\"\($0)\"" }.joined(separator: ","))]}"
+    return AICredentialEntity(id: "k", provider: provider, name: "Mine", apiKeyEncrypted: "", modelPreference: chosen, enabled: true, priority: 0, metadataJSON: json, lastUsedAt: nil, totalRequests: 0, totalTokens: 0, successCount: 0, errorCount: 0, lastError: nil, lastErrorAt: nil, createdAt: date(1), updatedAt: date(1))
+  }
+
+  func testAChosenModelIsAlwaysAmongTheChoices() {
+    XCTAssertEqual(SettingsWords.models(key(.openai, models: ["one", "two"]), catalogue: [:]).map(\.value), ["", "one", "two"])
+    XCTAssertTrue(SettingsWords.models(key(.openai, chosen: "old", models: ["one"]), catalogue: [:]).contains { $0.value == "old" && $0.title.contains("no longer offered") })
+    XCTAssertTrue(SettingsWords.models(key(.custom, chosen: "own"), catalogue: [:]).contains { $0.value == "own" })
+  }
+
+  func testAKeyIsCheckedAgainOnceItChanges() {
+    var form = KeyForm()
+    form.key = "abc"
+    form.check = .good(models: ["one"])
+    form.model = "one"
+    XCTAssertTrue(form.isComplete)
+    form.provider = .custom
+    XCTAssertEqual(form.check, .none)
+    XCTAssertEqual(form.model, "")
+    XCTAssertFalse(form.isComplete, "its address is missing")
+    form.domain = "https://example.com"
+    form.check = .good(models: [])
+    form.key = "abcd"
+    XCTAssertEqual(form.check, .none)
+  }
+
+  func testASecondKeyOfOneProviderGetsANameOfItsOwn() {
+    var form = KeyForm()
+    form.provider = .openai
+    var first = key(.openai), second = key(.openai)
+    XCTAssertEqual(form.savedName(besides: [first]), "OpenAI")
+    (first.name, second.name) = ("OpenAI", "OpenAI 2")
+    XCTAssertEqual(form.savedName(besides: [first, second]), "OpenAI 3")
+    form.name = " OpenAI "
+    XCTAssertTrue(form.isTaken(besides: [first]))
+    form.provider = .gemini
+    XCTAssertFalse(form.isTaken(besides: [first]))
+  }
+
+  func testSaysWhereARecordingGoes() {
+    XCTAssertEqual(SettingsWords.voicePrivacy(key: nil, sorter: nil, device: "this iPhone"), "Recordings stay on this iPhone and are deleted straight after. The words are sorted into tasks and notes on this iPhone.")
+    XCTAssertTrue(SettingsWords.voicePrivacy(key: key(.openai), sorter: key(.anthropic), device: "this iPhone").hasPrefix("Recordings go to Mine and are deleted from this iPhone"))
+  }
 }
