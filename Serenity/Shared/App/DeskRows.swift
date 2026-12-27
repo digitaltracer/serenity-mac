@@ -288,9 +288,9 @@ struct DeskOpenTask: View {
   @State private var notes: String
   @State private var tags: String
   @State private var step = ""
+  @State private var stepName = ""
   @State private var hoverStep: String?
 
-  @State private var stepName = ""
   init(task: TaskEntity) {
     self.task = task
     _title = State(initialValue: task.title)
@@ -392,10 +392,6 @@ struct DeskOpenTask: View {
             }
 #if os(macOS)
             .opacity(hoverStep == item.id ? 1 : 0)
-        }
-        .onHover { hoverStep = $0 ? item.id : hoverStep == item.id ? nil : hoverStep }
-      }
-      HStack(spacing: 11) {
 #endif
           }
         }
@@ -403,6 +399,10 @@ struct DeskOpenTask: View {
           guard old == .stepName(item.id), now != old, stepName != item.title else { return }
           let name = stepName
           Task { await appState.deskRenameStep(task.id, item.id, name) }
+        }
+        .onHover { hoverStep = $0 ? item.id : hoverStep == item.id ? nil : hoverStep }
+      }
+      HStack(spacing: 11) {
         SerenityIconView(.plus, size: 16).foregroundStyle(DeskLook.dim)
         DeskField(id: .step(task.id), text: $step, focus: $desk.focus, placeholder: "Add a step", key: { key in
           guard key == .enter else { return false }
