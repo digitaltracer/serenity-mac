@@ -1,126 +1,138 @@
 import SwiftUI
 
-/// Capture without raising the app. It takes the same path as Home, so `/slack`,
-/// `/github`, `journal:` and the AI all work here too.
+/// The day at a glance from the menu bar, and a place to add to it without raising the app.
 struct MenuBarCaptureView: View {
   @ObservedObject var appState: AppState
+  @StateObject private var add = DeskAddModel()
+  @State private var focus: DeskFieldID?
+  @State private var added = false
   @Environment(\.openWindow) private var openWindow
-
-  @State private var text = ""
-  @State private var submitting = false
-  @FocusState private var fieldFocused: Bool
-
-  private var canSubmit: Bool {
-    !submitting && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-  }
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      HStack(spacing: 8) {
-        TextField("Capture a task…", text: $text)
-          .textFieldStyle(.plain)
-          .focused($fieldFocused)
-          .onSubmit { submit() }
-          .serenityInputField()
-
-        Button {
-          VoiceCapturePanelController.shared.show()
-        } label: {
-          Image(systemName: "mic.fill")
-            .font(SerenityType.scaledSystem(size: 12, weight: .semibold))
-            .foregroundStyle(SerenityPalette.accent)
-            .frame(width: 26, height: 26)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Voice capture")
-        .help("Voice capture (Option-Space)")
-
-        Button {
-          submit()
-        } label: {
-          Image(systemName: "arrow.up")
-            .font(SerenityType.scaledSystem(size: 12, weight: .bold))
-            .frame(width: 12, height: 14)
-        }
-        .buttonStyle(SerenityPrimaryButtonStyle())
-        .disabled(!canSubmit)
-      }
-
+    VStack(alignment: .leading, spacing: 0) {
+      box
       if appState.pendingAIQuickCapturePreview != nil || appState.pendingCaptureDraft != nil {
-        Text("A draft is waiting for your review in Serenity.")
-          .font(SerenityType.caption)
-          .foregroundStyle(SerenityPalette.textSecondary)
+        Text("A draft is waiting on Today in Serenity.").look(DeskText.detail).foregroundStyle(DeskLook.mid).padding(EdgeInsets(top: 10, leading: 4, bottom: 0, trailing: 4))
       }
-
-      Divider()
-        .overlay(SerenityPalette.thinBorder)
-
-      summary
-
-      Divider()
-        .overlay(SerenityPalette.thinBorder)
-
+      TimelineView(.everyMinute) { context in glance(DeskDay(appState, now: DeskNow.date(context.date))) }
+        .padding(EdgeInsets(top: 18, leading: 4, bottom: 0, trailing: 4))
       HStack {
-        Button("Open Serenity") {
-          if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) {
-            openWindow(id: "main")
-          }
-          NSApp.setActivationPolicy(.regular)
-          NSApp.activate(ignoringOtherApps: true)
-          appState.setSection(.home)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(SerenityPalette.accent)
-
-        Spacer()
-
-        Button("Quit") {
-          NSApp.terminate(nil)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(SerenityPalette.textSecondary)
+        Button("Open Serenity", action: open).buttonStyle(DeskQuietStyle(look: .filled, height: 28, padding: 11, text: DeskText.detail))
+        Spacer(minLength: 0)
+        Button("Quit") { NSApp.terminate(nil) }.buttonStyle(DeskQuietStyle(look: .faint, height: 28, padding: 4, text: DeskText.detail))
       }
-      .font(SerenityType.bodyMedium)
+      .padding(.top, 16)
     }
-    .padding(14)
-    .frame(width: 320)
-    .onAppear { fieldFocused = true }
+    .padding(12)
+    .frame(width: 340)
+    .background(DeskLook.panel)
+    .animation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.3), reduceMotion), value: add.isInUse)
+    .animation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.3), reduceMotion), value: added)
+    .onAppear {
+      add.appState = appState
+      added = false
+      focus = .add
+    }
   }
 
-  @ViewBuilder
-  private var summary: some View {
-    let overdue = appState.overdueTasks.count
-    let today = appState.todayTasks.filter { !$0.completed }.count
+  // MARK: Adding
 
-    if overdue == 0 && today == 0 {
-      Text("Nothing due today.")
-        .font(SerenityType.body)
-        .foregroundStyle(SerenityPalette.textSecondary)
-    } else {
-      VStack(alignment: .leading, spacing: 6) {
-        if overdue > 0 {
-          Label("\(overdue) overdue", systemImage: "exclamationmark.triangle.fill")
-            .foregroundStyle(.red)
+  private var box: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(alignment: .top, spacing: 10) {
+        SerenityIconView(.plus, size: 17).foregroundStyle(DeskLook.dim).frame(height: 22)
+        DeskField(id: .add, text: $add.text, focus: $focus, placeholder: "Add a task", style: DeskText.field, lineHeight: 22, marks: add.marks, maxHeight: 132, key: { key in
+          guard key == .enter else { return false }
+          submit()
+          return true
+        })
+        .frame(maxWidth: .infinity)
+        Group {
+          if add.isReading {
+            ProgressView().controlSize(.small)
+          } else if add.isInUse {
+            Button(add.addTitle, action: submit).buttonStyle(DeskQuietStyle(look: .strong, height: 26, padding: 10, text: DeskText.detail)).disabled(!add.canAdd)
+          } else {
+            DeskIconButton(icon: .microphone, label: "Speak", size: 28, iconSize: 17, hint: "Speak, ⌥Space") { VoiceCapturePanelController.shared.show() }
+          }
         }
-        if today > 0 {
-          Label("\(today) due today", systemImage: "sun.max.fill")
-            .foregroundStyle(SerenityPalette.textPrimary)
-        }
+        .frame(height: 22)
       }
-      .font(SerenityType.body)
+      if !understood.isEmpty {
+        Text(verbatim: understood).look(DeskText.detail).foregroundStyle(DeskLook.mid).lineLimit(5).fixedSize(horizontal: false, vertical: true).padding(EdgeInsets(top: 6, leading: 27, bottom: 0, trailing: 0))
+      } else if added, let toast = appState.undoToast {
+        HStack(spacing: 10) {
+          Text(verbatim: toast.message).foregroundStyle(DeskLook.mid).lineLimit(1)
+          Button("Undo") { Task { await appState.performUndo() } }.buttonStyle(DeskQuietStyle(look: .plain, height: 20, padding: 0, text: DeskText.style(13, .medium)))
+        }
+        .look(DeskText.detail).padding(EdgeInsets(top: 6, leading: 27, bottom: 0, trailing: 0))
+      }
     }
+    .padding(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 9))
+    .background(DeskLook.raised, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+    .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(DeskLook.ink.opacity(focus == .add ? 0.155 : 0.06), lineWidth: 1).allowsHitTesting(false))
+  }
+
+  /// What the words are taken to mean, before Return.
+  private var understood: String {
+    if let note = add.note { return note }
+    if add.words.isEmpty || add.isJournalLine || add.isCommand { return add.isJournalLine && !add.words.isEmpty ? "For your journal" : "" }
+    if add.isMany { return add.things.map(\.words).joined(separator: "\n") }
+    let draft = add.draft
+    let day = draft.isUndated ? "No day yet" : draft.day.map { DeskClock.day($0) } ?? "Today"
+    return [day, draft.hour.map(DeskClock.full), draft.minutes.map { DeskClock.length(Double($0)) }, appState.projects.first { $0.id == draft.projectID }?.name, draft.repeats.map(DeskWords.repeats)].compactMap { $0 }.joined(separator: ", ")
   }
 
   private func submit() {
-    guard canSubmit else { return }
-    let input = text
-    submitting = true
-
+    guard add.canAdd else { return }
+    added = false
     Task {
-      defer { submitting = false }
-      if await appState.submitCapture(input, credentialID: appState.defaultQuickCaptureCredentialID) {
-        text = ""
-      }
+      _ = await add.add()
+      added = !add.isInUse
+      focus = .add
     }
+  }
+
+  // MARK: The day
+
+  private func glance(_ day: DeskDay) -> some View {
+    let words = day.figureWords, next = day.flow.stops.filter { ($0.end ?? 24) > day.flow.now }.prefix(3)
+    return VStack(alignment: .leading, spacing: 0) {
+      HStack(alignment: .firstTextBaseline, spacing: 10) {
+        Text(verbatim: words.0).look(DeskText.body).foregroundStyle(DeskLook.mid).lineLimit(1)
+        Spacer(minLength: 0)
+        Text(verbatim: words.1).look(DeskText.style(40, .light, tracking: -0.04, figure: true)).monospacedDigit().foregroundStyle(DeskLook.ink).frame(height: 36)
+      }
+      if !next.isEmpty {
+        VStack(spacing: 0) {
+          ForEach(next) { stop in
+            HStack(spacing: 10) {
+              Circle().fill(stop.id == day.nextID ? DeskLook.accent : DeskLook.ink.opacity(0.24)).frame(width: 5, height: 5)
+              Text(verbatim: stop.entry.title).foregroundStyle(DeskLook.ink)
+              Spacer(minLength: 4)
+              Text(verbatim: stop.entry.isRoughly ? "" : stop.start.map(DeskClock.short) ?? "").monospacedDigit().foregroundStyle(DeskLook.dim)
+            }
+            .look(DeskText.nav).lineLimit(1).frame(height: 28)
+            .accessibilityElement(children: .combine)
+          }
+        }
+        .padding(.top, 12)
+      }
+      Text(verbatim: rest).look(DeskText.detail).foregroundStyle(DeskLook.dim).padding(.top, 8)
+    }
+  }
+
+  private var rest: String {
+    let late = appState.overdueTasks.count, today = appState.todayLeft.count
+    if late == 0, today == 0 { return "Nothing is waiting for you today" }
+    return [today > 0 ? "\(today) to do today" : nil, late > 0 ? "\(late) late" : nil].compactMap { $0 }.joined(separator: ", ")
+  }
+
+  private func open() {
+    if !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }) { openWindow(id: "main") }
+    NSApp.setActivationPolicy(.regular)
+    NSApp.activate(ignoringOtherApps: true)
+    appState.setSection(.home)
   }
 }

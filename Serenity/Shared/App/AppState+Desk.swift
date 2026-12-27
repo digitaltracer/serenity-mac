@@ -205,6 +205,14 @@ struct DeskThing: Identifiable, Equatable {
 
   var isTask: Bool { if case .task = kind { true } else { false } }
 
+  /// The thing in its own words.
+  var words: String {
+    switch kind {
+    case .task(let draft): draft.title
+    case .other(let item): item.text
+    }
+  }
+
   /// What one line means when it is not something to do: "ran 5 km", "sent the invoice", "walked this morning".
   static func finished(_ text: String, context: VoiceCaptureContext) -> VoiceCaptureItem? {
     if let logged = VoiceGoalMatcher.split(text, goals: context.goals).first(where: { $0.kind == .goalCheckIn }) { return logged }
