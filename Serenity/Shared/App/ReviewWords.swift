@@ -85,14 +85,14 @@ struct ReviewPage {
 
   // MARK: What happened
 
-  static func hours(_ hours: Double) -> String { hours.formatted(.number.precision(.fractionLength(0...1))) }
+  static func hours(_ hours: Double) -> String { WeeklyRecap.FocusMetric.shown(hours).formatted(.number.precision(.fractionLength(0...1))) }
 
   var measures: [Measure] {
     var all: [Measure] = []
     let projects = recap.tasks.byProject.prefix(3).map { "\($0.name) \($0.count)" }
     all.append(Measure(title: "Tasks finished", value: "\(recap.tasks.done)", note: [usual(recap.tasks.baseline), projects.isEmpty ? nil : format.list(projects)].compactMap { $0 }.joined(separator: ". ")))
     let focus = recap.focus
-    let short = focus.target.map { $0 - focus.hours }.flatMap { $0 > 0.05 ? "\(Self.hours($0)) h short of \(Self.hours(focus.target ?? 0))" : "Target met" }
+    let short = focus.missing.flatMap { $0 > 0 ? "\(Self.hours($0)) h short of \(Self.hours(focus.target ?? 0))" : "Target met" }
     let quiet = focus.emptyDays.isEmpty || focus.emptyDays.count > 3 ? nil : "Nothing on \(format.dayList(focus.emptyDays))"
     all.append(Measure(title: "Focus", value: "\(Self.hours(focus.hours)) h", note: [short, usual(focus.baseline, " h"), quiet].compactMap { $0 }.joined(separator: ". ")))
     for routine in recap.routines.sorted(by: { ($0.missed.count, $0.expected) > ($1.missed.count, $1.expected) }) {

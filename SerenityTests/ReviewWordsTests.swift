@@ -108,4 +108,13 @@ final class ReviewWordsTests: XCTestCase {
     XCTAssertEqual(SettingsWords.voicePrivacy(key: nil, sorter: nil, device: "this iPhone"), "Recordings stay on this iPhone and are deleted straight after. The words are sorted into tasks and notes on this iPhone.")
     XCTAssertTrue(SettingsWords.voicePrivacy(key: key(.openai), sorter: key(.anthropic), device: "this iPhone").hasPrefix("Recordings go to Mine and are deleted from this iPhone"))
   }
+
+  /// 9.75 h of 20 is shown as 9.8, so 10.2 are missing, wherever it is said.
+  func testWhatIsMissingAddsUpWithWhatIsShown() {
+    let focus = WeeklyRecap.FocusMetric(hours: 9.75, baseline: nil, target: 20, goalId: nil, emptyDays: [])
+    XCTAssertEqual(ReviewPage.hours(focus.hours), 9.8.formatted())
+    XCTAssertEqual(focus.missing, 10.2)
+    XCTAssertEqual(WeeklyRecap.FocusMetric(hours: 21, baseline: nil, target: 20, goalId: nil, emptyDays: []).missing, -1)
+    XCTAssertNil(WeeklyRecap.FocusMetric(hours: 3, baseline: nil, target: nil, goalId: nil, emptyDays: []).missing)
+  }
 }
