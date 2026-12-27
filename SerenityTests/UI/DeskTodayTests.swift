@@ -87,6 +87,12 @@ final class DeskTodayTests: XCTestCase {
     XCTAssertNil(desk.open)
     XCTAssertTrue(desk.press(DeskPress(key: .escape), in: state, isTyping: false))
     XCTAssertFalse(desk.press(DeskPress(key: .escape), in: state, isTyping: false))
+    // A row left open in Routines counts only there.
+    desk.gym.row = "r"
+    XCTAssertFalse(desk.press(DeskPress(key: .escape), in: state, isTyping: false))
+    state.setSection(.routines)
+    XCTAssertTrue(desk.press(DeskPress(key: .escape), in: state, isTyping: false))
+    XCTAssertNil(desk.gym.row)
   }
 
   func testAMeetingCannotBeTickedOrDeletedByKey() async {

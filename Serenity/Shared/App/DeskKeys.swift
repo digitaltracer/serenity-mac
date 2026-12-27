@@ -31,7 +31,7 @@ extension DeskModel {
       if menu != nil { menu = nil } else { closeSheet(in: appState) }
       return true
     }
-    if press.key == .escape { return escape() }
+    if press.key == .escape { return escape(in: appState) }
 
     let section = appState.selectedSection ?? .home, hasBox = [.home, .actionHub, .projects, .journal].contains(section), hasRows = hasBox || section == .goals
     if press.command {
@@ -98,7 +98,7 @@ extension DeskModel {
   }
 
   /// Lets go of one thing at a time, the innermost first.
-  private func escape() -> Bool {
+  private func escape(in appState: AppState) -> Bool {
     if add.voice != .off {
       add.hush()
       focus = .add
@@ -113,7 +113,7 @@ extension DeskModel {
       focus = nil
     } else if focus == .wanted, !wanted.isEmpty {
       wanted = ""
-    } else if gym.escape() {
+    } else if appState.selectedSection == .routines, gym.escape() {
       return true
     } else if open != nil {
       withAnimation(SerenityLook.Motion.ease(0.3)) { close() }
