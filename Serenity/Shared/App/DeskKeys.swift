@@ -81,6 +81,8 @@ extension DeskModel {
       menu = nil
     } else if drag != nil {
       drag = nil
+    } else if gym.escape() {
+      return true
     } else if open != nil {
       withAnimation(SerenityLook.Motion.ease(0.3)) { close() }
     } else if focus == .add, !add.photos.isEmpty || add.isMany {

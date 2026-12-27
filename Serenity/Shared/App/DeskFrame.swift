@@ -61,6 +61,7 @@ struct DeskWindow: View {
   private func page(_ section: AppSection) -> some View {
     switch section {
     case .home: DeskTodayPage()
+    case .routines: DeskRoutinesPage(gym: desk.gym)
     case .plan:
       ScrollView { TodayPlanPanel().padding(EdgeInsets(top: 30, leading: DeskPage.edge, bottom: 40, trailing: DeskPage.edge)) }
     default:
@@ -200,7 +201,10 @@ struct DeskSidebar: View {
 
   private func row(_ place: Place) -> some View {
     let isOn = appState.selectedSection == place.section || (place.section == .actionHub && appState.selectedSection == .projects)
-    return DeskSideRow(icon: place.icon, name: place.name, isOn: isOn) { appState.setSection(place.section) }
+    return DeskSideRow(icon: place.icon, name: place.name, isOn: isOn) {
+      if place.section == .routines { desk.gym.toRoutines(appState) }
+      appState.setSection(place.section)
+    }
   }
 
   private func nameProject(_ key: DeskFieldKey) -> Bool {

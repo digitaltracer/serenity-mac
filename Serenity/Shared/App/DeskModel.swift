@@ -51,6 +51,7 @@ final class DeskModel: ObservableObject {
 
   let hot = DeskHot()
   let add = DeskAddModel()
+  let gym = DeskGymModel()
 
   /// The rows of the page in the order they stand, for the arrow keys.
   var rows: [Row] = []

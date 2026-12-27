@@ -22,7 +22,7 @@ struct MovementStand: View {
     GeometryReader { box in
       let size = box.size, tall = max(size.height - foot - head, 1)
       LandscapeBody(
-        stage: ground, clip: clip, kg: kg, spot: MovementSpot(x: size.width / 2, foot: 0, width: size.width * 0.94, height: tall, perMetre: perMetre ?? tall / 1.95),
+        stage: ground, clip: clip, kg: kg, spot: MovementSpot(x: size.width / 2, foot: 0, width: size.width * 0.98, height: tall, perMetre: perMetre ?? tall / 1.83),
         turns: turns, mistake: mistake, levels: levels, yaw: yaw, onMuscle: onMuscle
       )
       .onChange(of: size, initial: true) { _, size in ground.place(LandscapeLayout(width: size.width, height: size.height, horizon: size.height - foot), theme: .trueBlack) }
