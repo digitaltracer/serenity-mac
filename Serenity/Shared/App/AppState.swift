@@ -5547,7 +5547,7 @@ final class AppState: ObservableObject {
     }
   }
 
-  private func createTask(_ task: TaskEntity) async throws {
+  func createTask(_ task: TaskEntity) async throws {
     switch settings.backendProfile {
     case .sqliteLocal:
       let repositories = try await requireSQLiteCoreRepositories()
@@ -5566,8 +5566,9 @@ final class AppState: ObservableObject {
     }
   }
 
-  private func saveTask(_ task: TaskEntity) async throws {
-    let task = recordingActivity(for: task)
+  /// `recordsHistory` is off only when Undo puts a task back, so taking a change back leaves no trace of it.
+  func saveTask(_ task: TaskEntity, recordsHistory: Bool = true) async throws {
+    let task = recordsHistory ? recordingActivity(for: task) : task
 
     switch settings.backendProfile {
     case .sqliteLocal:
@@ -5601,7 +5602,7 @@ final class AppState: ObservableObject {
     return recorded
   }
 
-  private func deleteTask(id: String, in profile: BackendProfile) async throws {
+  func deleteTask(id: String, in profile: BackendProfile) async throws {
     switch profile {
     case .sqliteLocal:
       let repositories = try await requireSQLiteCoreRepositories()
@@ -5728,7 +5729,7 @@ final class AppState: ObservableObject {
     }
   }
 
-  private func createJournalEntry(_ entry: JournalEntryEntity) async throws {
+  func createJournalEntry(_ entry: JournalEntryEntity) async throws {
     switch settings.backendProfile {
     case .sqliteLocal:
       let repositories = try await requireSQLiteCoreRepositories()
@@ -5747,7 +5748,7 @@ final class AppState: ObservableObject {
     }
   }
 
-  private func saveJournalEntry(_ entry: JournalEntryEntity) async throws {
+  func saveJournalEntry(_ entry: JournalEntryEntity) async throws {
     switch settings.backendProfile {
     case .sqliteLocal:
       let repositories = try await requireSQLiteCoreRepositories()
@@ -5766,7 +5767,7 @@ final class AppState: ObservableObject {
     }
   }
 
-  private func deleteJournalEntry(id: String, in profile: BackendProfile) async throws {
+  func deleteJournalEntry(id: String, in profile: BackendProfile) async throws {
     switch profile {
     case .sqliteLocal:
       let repositories = try await requireSQLiteCoreRepositories()
@@ -5803,7 +5804,7 @@ final class AppState: ObservableObject {
     }
   }
 
-  private func createGoal(_ goal: GoalEntity) async throws {
+  func createGoal(_ goal: GoalEntity) async throws {
     switch settings.backendProfile {
     case .sqliteLocal:
       let repositories = try await requireSQLiteCoreRepositories()
@@ -5822,7 +5823,7 @@ final class AppState: ObservableObject {
     }
   }
 
-  private func saveGoal(_ goal: GoalEntity) async throws {
+  func saveGoal(_ goal: GoalEntity) async throws {
     switch settings.backendProfile {
     case .sqliteLocal:
       let repositories = try await requireSQLiteCoreRepositories()
@@ -5841,7 +5842,7 @@ final class AppState: ObservableObject {
     }
   }
 
-  private func deleteGoal(id: String, in profile: BackendProfile) async throws {
+  func deleteGoal(id: String, in profile: BackendProfile) async throws {
     switch profile {
     case .sqliteLocal:
       let repositories = try await requireSQLiteCoreRepositories()
