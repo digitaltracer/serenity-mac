@@ -83,7 +83,8 @@ struct GoalReport: Identifiable {
   }
 
   static func singular(_ unit: String) -> String {
-    unit.hasSuffix("s") && unit.count > 1 ? String(unit.dropLast()) : unit
+    if unit.hasSuffix("ies"), unit.count > 4 { return "\(unit.dropLast(3))y" }
+    return unit.hasSuffix("s") && unit.count > 1 ? String(unit.dropLast()) : unit
   }
 
   static func niceStep(_ value: Double) -> Double {
@@ -98,9 +99,6 @@ struct GoalReport: Identifiable {
   func amountPhrase(_ amount: Double) -> String {
     isMoney ? "\(unit)\(amount.formatted(.number.precision(.fractionLength(amount.rounded() == amount ? 0 : 2))))" : [GoalReport.format(amount), unitWord(for: amount)].filter { !$0.isEmpty }.joined(separator: " ")
   }
-
-  /// A currency sign stands in front of its amount.
-  var isMoney: Bool { unit.count == 1 && unit.unicodeScalars.allSatisfy { $0.properties.generalCategory == .currencySymbol } }
 
   private func figure(_ amount: Double) -> String { isMoney ? amountPhrase(amount) : GoalReport.format(amount) }
 
@@ -231,7 +229,7 @@ struct GoalReport: Identifiable {
   private func unitWord(for amount: Double) -> String {
     // "2 tasks behind" reads naturally; "2 km behind" too. Bare numbers drop the unit.
     if unit.isEmpty { return "" }
-    if amount == 1, unit.hasSuffix("s") { return String(unit.dropLast()) }
+    if amount == 1 { return GoalReport.singular(unit) }
     return unit
   }
 

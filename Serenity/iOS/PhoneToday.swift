@@ -323,7 +323,7 @@ struct PhoneTodayView: View {
   // MARK: Goals
 
   private func countedGoals(_ now: Date) -> [GoalReport] {
-    appState.goalReports(now: now).filter { $0.kind != .area && $0.goal.status == .active && !$0.isPaused }
+    appState.goalReports(now: now).filter(\.isCounted)
   }
 
   private func goals(_ now: Date) -> some View {
@@ -334,9 +334,9 @@ struct PhoneTodayView: View {
           appState.focusedGoalID = report.id
           appState.setSection(.goals)
         } trailing: {
-          goalFigure(report)
+          PhoneGoalFigure(report: report)
           if report.isManual, !report.needsSetup {
-            let amount = quickAmount(report)
+            let amount = report.quickAmount
             Button("+\(GoalReport.format(amount))") { Task { await appState.phoneQuickLog(report, amount: amount) } }
               .buttonStyle(PhoneGoStyle())
               .accessibilityLabel("Log \(report.amountPhrase(amount)) for \(report.goal.title)")
@@ -347,23 +347,6 @@ struct PhoneTodayView: View {
       }
       if all.isEmpty { PhoneNothing("No goal is under way.") }
     }
-  }
-
-  private func goalFigure(_ report: GoalReport) -> some View {
-    let unit = report.goal.config.unit ?? "", isMoney = unit.count == 1 && unit.unicodeScalars.allSatisfy { $0.properties.generalCategory == .currencySymbol }
-    return HStack(alignment: .firstTextBaseline, spacing: isMoney ? 2 : 4) {
-      if isMoney { Text(unit).look(PhoneText.detail).foregroundStyle(PhoneLook.dim) }
-      Text(verbatim: report.current.formatted(.number.precision(.fractionLength(0...1)))).look(SerenityLook.TextStyle(size: 27, weight: .light, tracking: -0.04, scalesWith: .title, growth: 1.6)).monospacedDigit()
-        .foregroundStyle(PhoneLook.ink)
-      if !isMoney, !unit.isEmpty { Text(unit).look(PhoneText.detail).foregroundStyle(PhoneLook.dim) }
-    }
-    .lineLimit(1)
-    .accessibilityElement(children: .combine)
-  }
-
-  private func quickAmount(_ report: GoalReport) -> Double {
-    if report.logsByOne { return 1 }
-    return report.logPresets.count > 1 ? report.logPresets[1] : report.logPresets.first ?? 1
   }
 
   // MARK: What Today points out

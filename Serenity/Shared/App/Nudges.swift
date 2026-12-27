@@ -617,6 +617,15 @@ enum NudgePlan {
     } ?? meetings.first
   }
 
+  /// The next meeting that is a stand-up by its name, up to four days ahead.
+  static func nextStandup(after now: Date, _ context: Context) -> Date? {
+    (0...4).lazy.compactMap { context.calendar.date(byAdding: .day, value: $0, to: now) }.compactMap { day in
+      meetings(on: day, context)
+        .filter { task in standupWords.contains { task.title.lowercased().contains($0) } }
+        .compactMap(\.dueDate).filter { $0 > now }.min()
+    }.first
+  }
+
   static func standupReady(on day: Date, _ context: Context) -> NotifiableOccurrence? {
     guard let meeting = standupMeeting(on: day, context), let start = meeting.dueDate else { return nil }
     let fire = start.addingTimeInterval(-standupLeadMinutes * 60)

@@ -25,7 +25,7 @@ struct SerenityPhoneTabShell: View {
   @StateObject private var capture = PhoneCaptureModel()
   @StateObject private var land = PhoneLand()
   @StateObject private var sheets = PhoneSheets()
-  @StateObject private var pages = PhonePages()
+  @StateObject private var pages = PhonePages.shared
 
   /// Focus on Today has the screen to itself.
   private var hidesBar: Bool {
