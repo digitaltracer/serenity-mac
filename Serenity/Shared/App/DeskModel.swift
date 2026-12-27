@@ -1,0 +1,144 @@
+import SwiftUI
+
+/// What is open, chosen and being typed in on the Mac's pages.
+@MainActor
+final class DeskModel: ObservableObject {
+  enum Tab: String, CaseIterable {
+    case todo, journal, routines, goals
+
+    var title: String {
+      switch self {
+      case .todo: "To do"
+      case .journal: "Journal"
+      case .routines: "Routines"
+      case .goals: "Goals"
+      }
+    }
+  }
+
+  enum Fold: Hashable { case tomorrow, done }
+
+  /// A row as the arrow keys meet it.
+  enum Row: Hashable {
+    case task(String), workout(String), block(String), entry(String)
+  }
+
+  struct Drag: Equatable {
+    let id: String
+    let title: String
+    var place: CGPoint
+    /// The row it would go in front of; nil puts it last.
+    var before: String?
+  }
+
+  @Published var tab = Tab.todo
+  @Published var open: Row?
+  @Published var selected: Row?
+  @Published var focus: DeskFieldID?
+  @Published var folds: Set<Fold> = []
+  @Published var menu: DeskMenu?
+  /// Ticked a moment ago, still on its way out.
+  @Published var ticking: Set<String> = []
+  @Published var comments: String?
+  @Published var drag: Drag?
+  /// The row just added, which comes from the field and not from nowhere.
+  @Published var landed: Row?
+  @Published var showsQuiet = false
+  @Published var showsSlack = false
+  @Published var startsFocus = false
+  /// Asks the page to bring a row into sight.
+  @Published var reveal: Row?
+
+  let hot = DeskHot()
+  let add = DeskAddModel()
+
+  /// The rows of the page in the order they stand, for the arrow keys.
+  var rows: [Row] = []
+  /// Tasks that can be put in another order, as they stand.
+  var loose: [String] = []
+  var frames: [Row: CGRect] = [:]
+
+  func turn(to next: Tab) {
+    guard next != tab else { return }
+    tab = next
+    settle()
+    add.clear()
+  }
+
+  /// Nothing open, chosen or typed.
+  func settle() {
+    open = nil
+    selected = nil
+    menu = nil
+    focus = nil
+  }
+
+  func show(_ row: Row) {
+    guard open != row else { return }
+    menu = nil
+    open = row
+    selected = row
+    switch row {
+    case .task(let id): focus = .title(id)
+    case .entry(let id): focus = .entry(id)
+    default: focus = nil
+    }
+    reveal = row
+  }
+
+  func close() {
+    menu = nil
+    focus = nil
+    open = nil
+  }
+
+  func step(_ by: Int) {
+    let at = selected.flatMap { rows.firstIndex(of: $0) }
+    if by < 0, at ?? 0 == 0 {
+      selected = nil
+      if tab == .todo || tab == .journal { focus = .add }
+      return
+    }
+    guard !rows.isEmpty else { return }
+    open = nil
+    focus = nil
+    let next = rows[min(max((at ?? -1) + by, 0), rows.count - 1)]
+    selected = next
+    reveal = next
+  }
+
+  /// The row to stand on once this one is gone.
+  func stepAside(from row: Row) {
+    guard selected == row, let at = rows.firstIndex(of: row) else { return }
+    selected = at + 1 < rows.count ? rows[at + 1] : at > 0 ? rows[at - 1] : nil
+  }
+
+  /// Shows the tick for a moment before the row leaves.
+  func tick(_ id: String, in appState: AppState, calm: Bool = false) {
+    guard !ticking.contains(id), let task = appState.task(id) else { return }
+    if case .task(id) = open { close() }
+    Task {
+      if !task.completed {
+        ticking.insert(id)
+        if !calm { try? await Task.sleep(for: .milliseconds(420)) }
+      }
+      await appState.deskTick(id)
+      ticking.remove(id)
+    }
+  }
+
+  func delete(_ id: String, in appState: AppState) {
+    if open == .task(id) { close() }
+    Task { await appState.deskDelete(id) }
+  }
+}
+
+/// The row or block under the pointer. Kept apart so that moving the pointer never redraws the page.
+@MainActor
+final class DeskHot: ObservableObject {
+  @Published var id: String?
+
+  func over(_ id: String, _ isOver: Bool) {
+    if isOver { self.id = id } else if self.id == id { self.id = nil }
+  }
+}
