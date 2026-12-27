@@ -134,7 +134,6 @@ final class AppState: ObservableObject {
 
   @Published var selectedSection: AppSection? = .home
   /// Where Today's header last sat beside the sidebar, in window coordinates. The lock screen greets there.
-  var todayHeaderOrigin: CGPoint?
   @Published var pendingSettingsTab: SettingsTab?
   @Published var settings = AppSettings()
   @Published var themePreference: AppThemePreference = .system {

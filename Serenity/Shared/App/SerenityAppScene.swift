@@ -6000,7 +6000,7 @@ private struct SettingsSectionView: View {
   }
 }
 
-/// Today's header over an empty page, with a fingerprint or face in a ring where the day will be.
+/// The empty page, with a fingerprint or face in a ring where the day will be.
 private struct LocalLockOverlayView: View {
   @EnvironmentObject private var appState: AppState
   @Environment(\.serenityCompactLayout) private var compactLayout
@@ -6034,17 +6034,149 @@ private struct LocalLockOverlayView: View {
 #endif
 
   var body: some View {
+    Group { if compactLayout { phoneBody } else { deskBody } }
+    .onChange(of: isInFront, initial: true) { promptOnce() }
+    .onChange(of: isUnlocked) { _, unlocked in
+      // Locked again while the last unlock was still fading out.
+      guard !unlocked else { return }
+      autoPrompt.reset()
+      misses = 0
+      lastTryMissed = false
+      prefersPassword = false
+      promptOnce()
+    }
+  }
+
+  // MARK: Mac and iPad
+
+  /// The window as it will be, with nothing on it, so that only the day fades in.
+  private var deskBody: some View {
+    let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+    return ZStack(alignment: .topLeading) {
+      shape.fill(DeskLook.panel).overlay(shape.stroke(DeskLook.hairline, lineWidth: 1))
+      TimelineView(.everyMinute) { context in
+        DeskHeader(title: TodayBriefing.greeting(now: context.date), line: "\(DeskClock.long(context.date)). Your day is locked", figureLine: "", figure: "") { EmptyView() }
+      }
+      .padding(EdgeInsets(top: 30, leading: DeskPage.edge, bottom: 0, trailing: DeskPage.edge))
+      VStack(spacing: 18) {
+        if showsPassword { deskPassword } else if checkedBiometry { deskRing }
+        if let warning = lockoutMessage ?? attemptsWarning {
+          Text(verbatim: warning).look(DeskText.detail).foregroundStyle(DeskLook.late).multilineTextAlignment(.center)
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    .padding(EdgeInsets(top: 8, leading: 212, bottom: 8, trailing: 8))
+    .ignoresSafeArea(.keyboard)
+    .background(DeskLook.window.ignoresSafeArea())
+#if os(macOS)
+    .ignoresSafeArea(.container, edges: .top)
+#endif
+  }
+
+  private var deskRing: some View {
+    VStack(spacing: 20) {
+      Button(action: unlockWithBiometrics) { deskCircle }
+        .buttonStyle(LockRingButtonStyle())
+        .disabled(isUnlockingWithBiometrics || isUnlocked)
+        .accessibilityLabel(isUnlocked ? "Unlocked" : "\(biometryName) to open")
+        .onHover { ringHovered = $0 }
+        .onDisappear { ringHovered = false }
+      VStack(spacing: 5) {
+        Text(ringPrompt).look(DeskText.style(16)).foregroundStyle(DeskLook.ink)
+          .contentTransition(.opacity)
+          .animation(readingAnimation, value: isUnlockingWithBiometrics)
+        Button("or press Return for your password") { prefersPassword = true }
+          .buttonStyle(DeskQuietStyle(look: .faint, height: 22, padding: 0, text: DeskText.detail))
+          .keyboardShortcut(.defaultAction)
+      }
+      .opacity(isUnlocked ? 0 : 1)
+    }
+  }
+
+  private var deskCircle: some View {
+    ZStack {
+      Circle().strokeBorder(isUnlocked ? DeskLook.ink : lastTryMissed ? DeskLook.late : DeskLook.ink.opacity(ringHovered && !isUnlockingWithBiometrics ? 0.34 : 0.16), lineWidth: 1.5)
+      if isUnlockingWithBiometrics && !isUnlocked { readingArc(DeskLook.accent) }
+      if isUnlocked {
+        SerenityIconView(.tick, size: 46, line: 1.5).foregroundStyle(DeskLook.ink)
+      } else {
+        Image(systemName: biometry == .faceID ? "faceid" : "touchid").font(.system(size: 54, weight: .ultraLight)).foregroundStyle(DeskLook.ink)
+      }
+    }
+    .frame(width: 120, height: 120)
+    .contentShape(Circle())
+    // Inside the shake, which keeps its own timing.
+    .animation(readingAnimation, value: isUnlockingWithBiometrics)
+    .modifier(LockShake(animatableData: shakes))
+    .animation(.easeOut(duration: 0.2), value: isUnlocked)
+  }
+
+  private var deskPassword: some View {
+    VStack(spacing: 14) {
+      HStack(spacing: 8) {
+        Group {
+          if revealPassword { TextField("Password", text: $password) } else { SecureField("Password", text: $password) }
+        }
+        .textFieldStyle(.plain)
+        .look(DeskText.field)
+        .foregroundStyle(DeskLook.ink)
+        .tint(DeskLook.accent)
+        .focused($passwordFieldFocused)
+        .submitLabel(.go)
+        .onSubmit(unlockWithPassword)
+        if !password.isEmpty {
+          Button(revealPassword ? "Hide" : "Show") { revealPassword.toggle() }
+            .buttonStyle(DeskQuietStyle(look: .faint, height: 26, padding: 4, text: DeskText.detail))
+            .accessibilityLabel(revealPassword ? "Hide password" : "Show password")
+        }
+        if isUnlockingWithPassword {
+          ProgressView().controlSize(.small).frame(width: 52)
+        } else {
+          Button("Open", action: unlockWithPassword).buttonStyle(DeskQuietStyle(look: .strong, height: 28, padding: 11, text: DeskText.detail)).disabled(unlockDisabled)
+        }
+      }
+      .padding(EdgeInsets(top: 0, leading: 14, bottom: 0, trailing: 7))
+      .frame(width: 320, height: 42)
+      .background(DeskLook.raised, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(DeskLook.ink.opacity(passwordFieldFocused ? 0.3 : 0.12), lineWidth: 1).allowsHitTesting(false))
+      .disabled(isLockedOut || isUnlockingWithPassword || isUnlocked)
+      .onAppear { passwordFieldFocused = true }
+      HStack(spacing: 20) {
+        if isBiometricAvailable {
+          Button(biometricButtonTitle, action: useBiometrics).disabled(isLockedOut || isUnlockingWithPassword || isUnlockingWithBiometrics)
+        }
+        Button("Forgot your password?", action: forgot)
+      }
+      .buttonStyle(DeskQuietStyle(look: .faint, height: 24, padding: 0, text: DeskText.detail))
+    }
+  }
+
+  private func useBiometrics() {
+    prefersPassword = false
+    misses = 0
+    unlockWithBiometrics()
+  }
+
+  private func forgot() {
+    appState.setSection(.settings)
+    appState.showToast("Open Settings to reset your local lock password.")
+  }
+
+  // MARK: iPhone
+
+  private var phoneBody: some View {
     GeometryReader { proxy in
       VStack(alignment: .leading, spacing: 0) {
         TimelineView(.everyMinute) { context in
           GreetingBlock(
             now: context.date,
             sentence: "Your day is locked.",
-            titleFont: compactLayout ? .system(size: 34, weight: .bold) : SerenityType.pageTitle
+            titleFont: .system(size: 34, weight: .bold)
           )
         }
-        .padding(.leading, greetingInset(in: proxy).width)
-        .padding(.top, greetingInset(in: proxy).height)
+        .padding(.leading, SerenityContentDensity.from(width: proxy.size.width).contentPadding)
+        .padding(.top, 16)
 
         ZStack(alignment: Alignment(horizontal: .center, vertical: .lockEntry)) {
           Color.clear
@@ -6069,35 +6201,6 @@ private struct LocalLockOverlayView: View {
     }
     .ignoresSafeArea(.keyboard)
     .background { SerenityPalette.windowBackground.ignoresSafeArea() }
-    .onChange(of: isInFront, initial: true) { promptOnce() }
-    .onChange(of: isUnlocked) { _, unlocked in
-      // Locked again while the last unlock was still fading out.
-      guard !unlocked else { return }
-      autoPrompt.reset()
-      misses = 0
-      lastTryMissed = false
-      prefersPassword = false
-      promptOnce()
-    }
-  }
-
-  /// On a wide screen, exactly where Today's header is, so nothing moves when the day fades in.
-  private func greetingInset(in proxy: GeometryProxy) -> CGSize {
-    guard !compactLayout else {
-      return CGSize(width: SerenityContentDensity.from(width: proxy.size.width).contentPadding, height: 16)
-    }
-    let frame = proxy.frame(in: .global)
-    if let origin = appState.todayHeaderOrigin {
-      return CGSize(width: origin.x - frame.minX, height: origin.y - frame.minY)
-    }
-    // Today has not been drawn yet, such as a window first opened while locked.
-    let sidebar = SerenityChromeMetrics.sidebarIdealWidth
-    let padding = SerenityContentDensity.from(width: proxy.size.width - sidebar).contentPadding
-#if os(macOS)
-    return CGSize(width: sidebar + padding, height: 16 - frame.minY)
-#else
-    return CGSize(width: sidebar + padding, height: SerenityChromeMetrics.rowHeight + padding)
-#endif
   }
 
   private var isInFront: Bool {
@@ -6183,13 +6286,7 @@ private struct LocalLockOverlayView: View {
     return ZStack {
       Circle().strokeBorder(ringTint, lineWidth: 1.5)
       if isUnlockingWithBiometrics && !isUnlocked {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
-          Circle()
-            .inset(by: 0.75)
-            .trim(from: 0, to: 0.28)
-            .stroke(SerenityPalette.accent, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-            .rotationEffect(.degrees(reduceMotion ? -90 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.6) / 2.6 * 360))
-        }
+        readingArc(SerenityPalette.accent)
       }
       Image(systemName: isUnlocked ? "checkmark" : biometry == .faceID ? "faceid" : "touchid")
         .font(.system(size: side * (isUnlocked ? 0.36 : 0.46), weight: .light))
@@ -6201,6 +6298,16 @@ private struct LocalLockOverlayView: View {
     .animation(readingAnimation, value: isUnlockingWithBiometrics)
     .modifier(LockShake(animatableData: shakes))
     .animation(.easeOut(duration: 0.2), value: isUnlocked)
+  }
+
+  private func readingArc(_ colour: Color) -> some View {
+    TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
+      Circle()
+        .inset(by: 0.75)
+        .trim(from: 0, to: 0.28)
+        .stroke(colour, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+        .rotationEffect(.degrees(reduceMotion ? -90 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.6) / 2.6 * 360))
+    }
   }
 
   // MARK: Password
@@ -6244,17 +6351,10 @@ private struct LocalLockOverlayView: View {
 
       HStack(spacing: 18) {
         if isBiometricAvailable {
-          textButton(biometricButtonTitle) {
-            prefersPassword = false
-            misses = 0
-            unlockWithBiometrics()
-          }
+          textButton(biometricButtonTitle, action: useBiometrics)
           .disabled(isLockedOut || isUnlockingWithPassword || isUnlockingWithBiometrics)
         }
-        textButton("Forgot your password?") {
-          appState.setSection(.settings)
-          appState.showToast("Open Settings to reset your local lock password.")
-        }
+        textButton("Forgot your password?", action: forgot)
       }
     }
   }
@@ -7908,41 +8008,39 @@ private struct BackendUnavailableBanner: View {
 
   var body: some View {
     let profile = appState.backendSelectionState.activeProfile
-    HStack(alignment: .center, spacing: 12) {
-      Image(systemName: "exclamationmark.icloud.fill")
-        .foregroundStyle(.orange)
-      VStack(alignment: .leading, spacing: 2) {
-        Text("\(profile.title) is unreachable")
-          .font(SerenityType.bodyMedium.weight(.semibold))
-        Text("What's on screen may be out of date, and changes won't save until it's back.")
-          .font(SerenityType.caption)
-          .foregroundStyle(SerenityPalette.textSecondary)
+    HStack(spacing: 14) {
+      Circle().fill(DeskLook.late).frame(width: 7, height: 7)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(verbatim: "\(profile.title) cannot be reached").look(DeskText.style(14, .medium)).foregroundStyle(DeskLook.ink)
+        Text("What you see may be old, and changes are not saved until it is back.").look(DeskText.detail).foregroundStyle(DeskLook.mid)
       }
+      .fixedSize(horizontal: false, vertical: true)
       Spacer(minLength: 8)
-      Button(retrying ? "Retrying…" : "Retry") {
+      Button(retrying ? "Trying" : "Try again") {
         retrying = true
         Task {
           await appState.retryActiveBackend()
           retrying = false
         }
       }
-      .buttonStyle(SerenitySecondaryButtonStyle())
+      .buttonStyle(DeskQuietStyle(look: .filled))
       .disabled(retrying)
-      Button("Switch to local") {
-        Task { await appState.switchToLocalBackend() }
-      }
-      .buttonStyle(SerenitySecondaryButtonStyle())
+      Button("Use this device") { Task { await appState.switchToLocalBackend() } }.buttonStyle(DeskQuietStyle())
     }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 10)
-    .background(.ultraThinMaterial)
-    .overlay(alignment: .bottom) {
-      Rectangle()
-        .fill(SerenityPalette.border)
-        .frame(height: 1)
-    }
+    .padding(EdgeInsets(top: 8, leading: Self.leading, bottom: 8, trailing: 16))
+    .background(DeskLook.window)
     .help(appState.validationState(for: profile).message)
+    .accessibilityElement(children: .contain)
   }
+
+  /// Clear of the window's own buttons.
+  private static let leading: CGFloat = {
+#if os(macOS)
+    88
+#else
+    20
+#endif
+  }()
 }
 
 // MARK: - Routines
