@@ -28,6 +28,7 @@
 		A0000000000000000000C056 /* DeskStandup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C055 /* DeskStandup.swift */; };
 		A0000000000000000000C053 /* DeskReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C052 /* DeskReview.swift */; };
 		A0000000000000000000C050 /* DeskJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C04F /* DeskJournal.swift */; };
+		A0000000000000000000C04D /* DeskGoals.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C04C /* DeskGoals.swift */; };
 		A0000000000000000000C047 /* DeskWeekShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C046 /* DeskWeekShape.swift */; };
 		A0000000000000000000C044 /* DeskPicked.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C043 /* DeskPicked.swift */; };
 		A0000000000000000000C041 /* DeskProject.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C040 /* DeskProject.swift */; };
@@ -63,6 +64,7 @@
 		A0000000000000000000C057 /* DeskStandup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C055 /* DeskStandup.swift */; };
 		A0000000000000000000C054 /* DeskReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C052 /* DeskReview.swift */; };
 		A0000000000000000000C051 /* DeskJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C04F /* DeskJournal.swift */; };
+		A0000000000000000000C04E /* DeskGoals.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C04C /* DeskGoals.swift */; };
 		A0000000000000000000C048 /* DeskWeekShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C046 /* DeskWeekShape.swift */; };
 		A0000000000000000000C045 /* DeskPicked.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C043 /* DeskPicked.swift */; };
 		A0000000000000000000C042 /* DeskProject.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C040 /* DeskProject.swift */; };
@@ -416,6 +418,7 @@
 		A0000000000000000000C055 /* DeskStandup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskStandup.swift; sourceTree = "<group>"; };
 		A0000000000000000000C052 /* DeskReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskReview.swift; sourceTree = "<group>"; };
 		A0000000000000000000C04F /* DeskJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskJournal.swift; sourceTree = "<group>"; };
+		A0000000000000000000C04C /* DeskGoals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskGoals.swift; sourceTree = "<group>"; };
 		A0000000000000000000C046 /* DeskWeekShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskWeekShape.swift; sourceTree = "<group>"; };
 		A0000000000000000000C043 /* DeskPicked.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskPicked.swift; sourceTree = "<group>"; };
 		A0000000000000000000C040 /* DeskProject.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskProject.swift; sourceTree = "<group>"; };
@@ -737,6 +740,7 @@
 				A0000000000000000000C055 /* DeskStandup.swift */,
 				A0000000000000000000C052 /* DeskReview.swift */,
 				A0000000000000000000C04F /* DeskJournal.swift */,
+				A0000000000000000000C04C /* DeskGoals.swift */,
 				A0000000000000000000C046 /* DeskWeekShape.swift */,
 				A0000000000000000000C043 /* DeskPicked.swift */,
 				A0000000000000000000C040 /* DeskProject.swift */,
@@ -1221,6 +1225,7 @@
 				A0000000000000000000C057 /* DeskStandup.swift in Sources */,
 				A0000000000000000000C054 /* DeskReview.swift in Sources */,
 				A0000000000000000000C051 /* DeskJournal.swift in Sources */,
+				A0000000000000000000C04E /* DeskGoals.swift in Sources */,
 				A0000000000000000000C048 /* DeskWeekShape.swift in Sources */,
 				A0000000000000000000C045 /* DeskPicked.swift in Sources */,
 				A0000000000000000000C042 /* DeskProject.swift in Sources */,
@@ -1373,6 +1378,7 @@
 				A0000000000000000000C056 /* DeskStandup.swift in Sources */,
 				A0000000000000000000C053 /* DeskReview.swift in Sources */,
 				A0000000000000000000C050 /* DeskJournal.swift in Sources */,
+				A0000000000000000000C04D /* DeskGoals.swift in Sources */,
 				A0000000000000000000C047 /* DeskWeekShape.swift in Sources */,
 				A0000000000000000000C044 /* DeskPicked.swift in Sources */,
 				A0000000000000000000C041 /* DeskProject.swift in Sources */,
