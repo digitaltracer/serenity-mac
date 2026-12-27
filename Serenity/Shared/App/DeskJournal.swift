@@ -99,7 +99,7 @@ struct DeskJournalPage: View {
           Text("Journal").accessibilityAddTraits(.isHeader)
         } line: {
           HStack(spacing: 2) {
-            Text(verbatim: "\(month.entries) \(month.entries == 1 ? "entry" : "entries") in \(name(month.start, now))").padding(.trailing, 6)
+            Text(verbatim: "\(month.entries == 0 ? "No" : "\(month.entries)") \(month.entries == 1 ? "entry" : "entries") in \(name(month.start, now))").padding(.trailing, 6)
             if let first = appState.journalEntries.map(\.date).min(), !Calendar.current.isDate(first, equalTo: now, toGranularity: .month) {
               DeskIconButton(icon: .back, label: "The month before", size: 24, iconSize: 17) { turn(by: 1) }.disabled(first >= month.start)
               DeskIconButton(icon: .forward, label: "The month after", size: 24, iconSize: 17) { turn(by: -1) }.disabled(back == 0)

@@ -117,7 +117,7 @@ enum DeskQuiet {
 
   static func dayInFigures(_ appState: AppState, _ now: Date) -> String {
     let day = PhoneDaySnapshot.make(tasks: appState.tasks, focusBlocks: appState.focusBlocks, routines: appState.routineSummaries(now: now), now: now)
-    return ["\(day.tasksDone) done", day.focusMinutes > 0 ? "\(day.focusText) in focus" : nil, day.routinesDue > 0 ? "\(day.routinesDone) of \(day.routinesDue) routines" : nil]
+    return ["\(day.tasksDone) done", day.focusMinutes > 0 ? "\(DeskClock.length(Double(day.focusMinutes))) in focus" : nil, day.routinesDue > 0 ? "\(day.routinesDone) of \(day.routinesDue) routines" : nil]
       .compactMap { $0 }.joined(separator: ", ")
   }
 }

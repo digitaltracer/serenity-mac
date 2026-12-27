@@ -1065,7 +1065,7 @@ private struct Builder {
       kind: .deepWorkBelowBaseline,
       subjectId: focus.goalId ?? "focus",
       linked: focusGoal?.title ?? "Focus",
-      title: "Deep work fell below your usual week",
+      title: "Focus fell below your usual week",
       body: body,
       evidenceLabel: "Evidence: \(WeeklyRecap.historyWeeks) earlier weeks, 7 days",
       evidence: evidence,

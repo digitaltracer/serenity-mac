@@ -11,9 +11,9 @@ private struct DeskFocusLength: View {
 
   var body: some View {
     HStack(spacing: 6) {
-      ForEach(Self.usual, id: \.self) { length in choice(length == 60 ? "1 h" : "\(length) min", isOn: minutes == length) { minutes = length } }
+      ForEach(Self.usual, id: \.self) { length in choice(DeskClock.length(Double(length)), isOn: minutes == length) { minutes = length } }
       DeskRingField(id: .own("focus-length"), placeholder: "Other", text: $typed) { desk.focus = nil }
-        .frame(width: 70)
+        .frame(width: 60)
         .accessibilityLabel("Another length in minutes")
       if canBeOpen { choice("No end", isOn: minutes == nil) { minutes = nil } }
     }
@@ -202,7 +202,7 @@ struct DeskBookFocusSheet: View {
     let (title, start, minutes, goalID, id) = (title, start, minutes ?? 50, goalID, UUID().uuidString)
     desk.closeSheet(in: appState)
     Task {
-      await appState.undoable("Focus booked for \(DeskClock.day(start)), \(DeskClock.full(DeskClock.hour(of: start)))", [.focus(id)]) {
+      await appState.undoable("Focus booked for \(DeskClock.dayInLine(start)), \(DeskClock.full(DeskClock.hour(of: start)))", [.focus(id)]) {
         await appState.planFocusBlock(title: title, start: start, minutes: minutes, goalId: goalID, id: id)
       }
     }
@@ -346,14 +346,14 @@ struct DeskLinkFocusSheet: View {
         LazyVStack(spacing: 0) {
           if kind == .task {
             let tasks = FocusLinkSheet.taskChoices(appState.tasks).filter { has($0.title) && !WeeklyRecap.isCalendarEvent($0) }
-            if tasks.isEmpty { nothing }
+            if tasks.isEmpty { nothing("There are no open tasks.") }
             ForEach(tasks) { task in
               let isOn = block?.taskId == task.id
               DeskMenuRow(title: task.title, note: task.dueDate.map { DeskClock.day($0) } ?? "", isChosen: isOn) { Task { await appState.linkFocusBlock(id: blockID, toTask: isOn ? nil : task.id) } }
             }
           } else {
             let entries = appState.journalEntries.filter { has($0.title) || has($0.content) }
-            if entries.isEmpty { nothing }
+            if entries.isEmpty { nothing("The journal is empty.") }
             ForEach(entries) { entry in
               let isOn = block?.journalEntryId == entry.id
               DeskMenuRow(title: DeskWords.name(of: entry), note: DeskClock.day(entry.date), isChosen: isOn) { Task { await appState.linkFocusBlock(id: blockID, toJournalEntry: isOn ? nil : entry.id) } }
@@ -367,7 +367,7 @@ struct DeskLinkFocusSheet: View {
     }
   }
 
-  private var nothing: some View { Text("Nothing matches.").look(DeskText.body).foregroundStyle(DeskLook.dim).padding(9).frame(maxWidth: .infinity, alignment: .leading) }
+  private func nothing(_ none: String) -> some View { Text(verbatim: words.trimmingCharacters(in: .whitespaces).isEmpty ? none : "Nothing matches.").look(DeskText.body).foregroundStyle(DeskLook.dim).padding(9).frame(maxWidth: .infinity, alignment: .leading) }
 
   private var writing: some View {
     VStack(alignment: .leading, spacing: 10) {

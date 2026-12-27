@@ -528,7 +528,7 @@ private struct DeskComments: View {
             Text(verbatim: "\(DeskClock.day(entry.createdAt)), \(DeskClock.full(DeskClock.hour(of: entry.createdAt)))").foregroundStyle(DeskLook.dim).fixedSize()
             if entry.kind == .comment {
               DeskIconButton(icon: .close, label: "Delete this comment", size: 22, iconSize: 12, hint: "Delete") {
-                Task { await appState.undoable("Comment deleted", [.task(task.id)]) { await appState.deleteTaskComment(taskID: task.id, commentID: entry.id) } }
+                Task { await appState.undoable("Deleted the comment", [.task(task.id)]) { await appState.deleteTaskComment(taskID: task.id, commentID: entry.id) } }
               }
             }
           }

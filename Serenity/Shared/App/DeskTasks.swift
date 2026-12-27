@@ -131,14 +131,14 @@ struct DeskTasksPage: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       HStack(spacing: 7) {
-        SerenityIconView(.find, size: 16, line: 1.5).foregroundStyle(DeskLook.dim)
+        SerenityIconView(.find, size: 16).foregroundStyle(DeskLook.dim)
         DeskField(id: .wanted, text: $desk.wanted, focus: $desk.focus, placeholder: "Find in tasks", style: DeskText.detail, lineHeight: 18, maxHeight: 18, key: { key in
           guard key == .enter else { return false }
           desk.focus = nil
           return true
         })
-        .frame(width: 112)
-        DeskIconButton(icon: .close, label: "Clear", size: 20, iconSize: 12) { desk.wanted = "" }.opacity(desk.wanted.isEmpty ? 0 : 1).disabled(desk.wanted.isEmpty)
+        .frame(width: desk.wanted.isEmpty ? 82 : 112)
+        if !desk.wanted.isEmpty { DeskIconButton(icon: .close, label: "Clear", size: 22, iconSize: 13) { desk.wanted = "" } }
       }
       .frame(height: 26)
       .contentShape(Rectangle())
@@ -163,7 +163,7 @@ struct DeskTasksPage: View {
     case .open:
       if !isNarrowed { DeskDecisions() }
       DeskTaskGroups(groups: [shelf.late] + shelf.days + [shelf.noDay], sorts: !isNarrowed)
-      if shelf.open.isEmpty { nothing("Everything is done.", isNarrowed) }
+      if shelf.open.isEmpty { nothing(appState.tasks.contains(where: \.completed) ? "Everything is done." : "No tasks yet.", isNarrowed) }
       DeskSomeday(group: shelf.someday)
     case .late:
       DeskTaskGroups(groups: [shelf.late])

@@ -264,7 +264,7 @@ struct DeskPastWorkouts: View {
   }
 
   private func facts(_ workout: WorkoutEntity) -> some View {
-    let kilos = GymPlan.kilos(workout), lifted = GymPlan.lifted(kilos), day = GoalReports.date(fromDayKey: workout.day)?.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) ?? workout.day
+    let kilos = GymPlan.kilos(workout), lifted = GymPlan.lifted(kilos), day = WorkoutFormat.day(workout.day, today: appState.workoutDayKey()).capitalizedFirst
     return HStack(alignment: .top, spacing: 20) {
       fact(workout.sessionName ?? "Workout", nil, day)
       if kilos > 0 { fact(lifted.number, lifted.unit, "lifted") } else { fact("\(workout.loggedSetCount)", nil, workout.loggedSetCount == 1 ? "set" : "sets") }
@@ -296,7 +296,7 @@ struct DeskPastWorkouts: View {
         if !workout.note.isEmpty { Text(verbatim: workout.note).look(DeskText.body).foregroundStyle(DeskLook.mid).padding(.top, 10) }
         HStack(spacing: 2) {
           Button("Correct") { gym.correction = WorkoutCorrection(workout) }
-          Button("Delete") { gym.past = nil; Task { await appState.undoable("Workout deleted. The day's tick stays", [.routine(routine.id)]) { await appState.deleteWorkout(id: workout.id) } } }
+          Button("Delete") { gym.past = nil; Task { await appState.undoable("Deleted the workout. The day's tick stays", [.routine(routine.id)]) { await appState.deleteWorkout(id: workout.id) } } }
           Button("Add a past workout") { add() }
         }
         .buttonStyle(DeskQuietStyle(padding: 10))

@@ -43,7 +43,7 @@ struct ReviewPage {
 
   static func range(_ start: Date) -> String {
     let last = WeeklyReview.calendar.date(byAdding: .day, value: 6, to: start) ?? start
-    return (start..<last).formatted(.interval.day().month(.wide))
+    return DeskClock.span(start, last, calendar: WeeklyReview.calendar)
   }
 
   var findings: [WeeklyFinding] {

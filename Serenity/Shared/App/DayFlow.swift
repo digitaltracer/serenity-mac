@@ -153,6 +153,12 @@ enum DeskClock {
     return ["Today", "Tomorrow", "Yesterday"].contains(name) ? name.lowercased() : name
   }
 
+  /// "21 to 27 December".
+  static func span(_ first: Date, _ last: Date, calendar: Calendar = .current) -> String {
+    let isSame = calendar.isDate(first, equalTo: last, toGranularity: .month)
+    return "\(first.formatted(isSame ? .dateTime.day() : .dateTime.day().month(.wide))) to \(last.formatted(.dateTime.day().month(.wide)))"
+  }
+
   static func long(_ date: Date) -> String {
     "\(date.formatted(.dateTime.weekday(.wide))) \(date.formatted(.dateTime.day())) \(date.formatted(.dateTime.month(.wide)))"
   }

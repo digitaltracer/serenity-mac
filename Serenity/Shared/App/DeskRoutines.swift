@@ -296,7 +296,7 @@ private struct DeskMonthRow: View {
   @ViewBuilder
   private func actions(isDone: Bool) -> some View {
     let routine = summary.routine, isSkipped = summary.today == .skipped
-    if !isDone { Button(isSkipped ? "Do it today after all" : "Not today") { Task { await appState.undoable(isSkipped ? "\(routine.title) is on for today" : "\(routine.title), not today. It does not break the run", [.routine(routine.id)]) { await appState.toggleRoutineSkip(id: routine.id) } } }.buttonStyle(DeskQuietStyle()) }
+    if !isDone { Button(isSkipped ? "Back on today" : "Not today") { Task { await appState.deskSkip(routine.id) } }.buttonStyle(DeskQuietStyle()) }
     Button("Archive") { gym.row = nil; Task { await appState.undoable("Archived \(routine.title)", [.routine(routine.id)]) { await appState.setRoutineArchived(id: routine.id, archived: true) } } }.buttonStyle(DeskQuietStyle())
   }
 

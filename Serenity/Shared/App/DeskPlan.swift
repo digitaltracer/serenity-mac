@@ -109,8 +109,7 @@ struct DeskPlanPage: View {
   // MARK: The head
 
   private func head(_ week: DeskWeekShape) -> some View {
-    let first = week.days.first?.date ?? Date(), last = week.days.last?.date ?? Date(), isSame = Calendar.current.isDate(first, equalTo: last, toGranularity: .month)
-    let from = first.formatted(isSame ? .dateTime.day() : .dateTime.day().month(.wide)), to = last.formatted(.dateTime.day().month(.wide))
+    let first = week.days.first?.date ?? Date(), last = week.days.last?.date ?? Date()
     return DeskHead(figureLine: desk.week < 0 ? "Done" : "Planned", figure: DeskClock.hours(week.minutes), unit: "h") {
       HStack(spacing: 6) {
         Text("Plan").accessibilityAddTraits(.isHeader)
@@ -122,7 +121,7 @@ struct DeskPlanPage: View {
       }
     } line: {
       HStack(spacing: 1) {
-        Text("\(from) to \(to)").padding(.trailing, 7)
+        Text(verbatim: DeskClock.span(first, last)).padding(.trailing, 7)
         DeskIconButton(icon: .back, label: "The week before", size: 24, iconSize: 17) { turn(by: -1) }.disabled(desk.week <= -12)
         DeskIconButton(icon: .forward, label: "The week after", size: 24, iconSize: 18) { turn(by: 1) }.disabled(desk.week >= 26)
         if desk.week != 0 { Button("This week") { turn(by: -desk.week) }.buttonStyle(DeskQuietStyle(height: 24, padding: 7, text: DeskText.detail)) }

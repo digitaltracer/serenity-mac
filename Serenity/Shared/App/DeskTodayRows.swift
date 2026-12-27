@@ -29,7 +29,7 @@ struct DeskWorkoutRow: View {
       .contextMenu {
         Button("Open") { appState.openRoutine(routineID) }
         Button("Done") { Task { await appState.deskLog(routineID) } }
-        Button("Not today") { Task { await appState.undoable("Not today", [.routine(routineID)]) { await appState.toggleRoutineSkip(id: routineID) } } }
+        Button("Not today") { Task { await appState.deskSkip(routineID) } }
       }
       .accessibilityElement(children: .contain)
       .accessibilityAction(named: "Open") { appState.openRoutine(routineID) }
@@ -114,7 +114,7 @@ struct DeskRoutineRow: View {
       Button("Open") { appState.openRoutine(summary.id) }
       if !isDone {
         Button(isSkipped ? "Back on today" : "Not today") {
-          Task { await appState.undoable(isSkipped ? "Back on today" : "Not today", [.routine(summary.id)]) { await appState.toggleRoutineSkip(id: summary.id) } }
+          Task { await appState.deskSkip(summary.id) }
         }
       }
     }
@@ -320,6 +320,13 @@ extension AppState {
     guard let summary = routineSummaries().first(where: { $0.id == id }) else { return }
     let isDone = summary.today == .done
     await undoable(isDone ? "Taken back" : "Logged \(summary.routine.title)", [.routine(id)]) { await toggleRoutineDone(id: id) }
+  }
+
+  /// Leaves a routine out for today, or takes it back in.
+  func deskSkip(_ id: String) async {
+    guard let summary = routineSummaries().first(where: { $0.id == id }) else { return }
+    let title = summary.routine.title
+    await undoable(summary.today == .skipped ? "\(title) is back on today" : "\(title), not today. It does not break the run", [.routine(id)]) { await toggleRoutineSkip(id: id) }
   }
 
   func deskDeleteEntry(_ id: String) async {
