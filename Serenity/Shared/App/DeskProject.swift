@@ -101,7 +101,7 @@ struct DeskProjectPage: View {
         }
       }
     } line: {
-      Text(project.archived ? "Archived" : "\(open) to do\(done == 0 ? "" : ", \(done) done in 7 days")")
+      Text(project.archived ? "Archived" : "\(open == 0 ? "Nothing" : "\(open)") to do\(done == 0 ? "" : ", \(done) done in 7 days")")
     } middle: { EmptyView() }
   }
 
