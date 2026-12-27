@@ -235,12 +235,4 @@ private struct PhoneMenuPage: View {
     .buttonStyle(.plain)
   }
 }
-
-extension GoalReport {
-  /// Behind its pace, or without what it needs to have one.
-  var isSlipping: Bool {
-    if case .behind = pace { return true }
-    return needsSetup
-  }
-}
 #endif

@@ -3873,7 +3873,7 @@ final class AppState: ObservableObject {
       .map { GoalReports.report(for: $0, inputs: inputs, now: now) }
   }
 
-  func createGoal(_ draft: GoalDraft) async {
+  func createGoal(_ draft: GoalDraft, id: String = UUID().uuidString) async {
     let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !title.isEmpty else {
       showToast("Goal title cannot be empty")
@@ -3886,7 +3886,7 @@ final class AppState: ObservableObject {
       now: now
     )
     let goal = GoalEntity(
-      id: UUID().uuidString,
+      id: id,
       title: title,
       description: draft.why.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
       type: .weeklyTasks,
