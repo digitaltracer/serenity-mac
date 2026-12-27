@@ -1472,6 +1472,8 @@ private struct LocalLockOverlayView: View {
     Group { if compactLayout { phoneBody } else { deskBody } }
     .onChange(of: isInFront, initial: true) { promptOnce() }
     .onChange(of: isUnlocked) { _, unlocked in startOver(unlocked) }
+    // The field is off while a password is checked, which takes the keyboard from it.
+    .onChange(of: isUnlockingWithPassword) { _, checking in if !checking, showsPassword { passwordFieldFocused = true } }
   }
 
   // MARK: Mac and iPad
