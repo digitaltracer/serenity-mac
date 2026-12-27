@@ -331,7 +331,7 @@ extension AppState {
       try await saveJournalEntry(entry)
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to update journal entry", message: error.localizedDescription)
+      showError(title: "The entry could not be changed", message: error.localizedDescription)
     }
   }
 }

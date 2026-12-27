@@ -158,7 +158,7 @@ extension AppState {
             tags: TaskLength.tags(draft.tags + [source, meeting?.tag].compactMap { $0 }, minutes: draft.minutes),
             createdAt: now, updatedAt: now, subtasks: [], recurring: draft.repeats, userId: nil
           )
-          do { try await createTask(task) } catch { showError(title: "Failed to create task", message: error.localizedDescription) }
+          do { try await createTask(task) } catch { showError(title: "The task could not be added", message: error.localizedDescription) }
         }
       }
       await refreshCoreWorkflowData()

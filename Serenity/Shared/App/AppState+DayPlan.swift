@@ -70,7 +70,7 @@ extension AppState {
       )
     }
     guard !blocks.isEmpty else { return [] }
-    await mutateLocalData(failureTitle: "Failed to book focus") { repositories in
+    await mutateLocalData(failureTitle: "The focus time could not be booked") { repositories in
       for block in blocks { try repositories.focusBlocks.save(block) }
     }
     let ids = blocks.map(\.id)
@@ -103,7 +103,7 @@ extension AppState {
     block.start = interval.start
     block.end = interval.end
     block.updatedAt = Date()
-    await mutateLocalData(failureTitle: "Failed to move focus block") { repositories in
+    await mutateLocalData(failureTitle: "The focus time could not be moved") { repositories in
       try repositories.focusBlocks.save(block)
     }
   }

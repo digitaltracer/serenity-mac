@@ -2797,7 +2797,7 @@ private struct LocalLockOverlayView: View {
         }
         textButton("Forgot your password?") {
           appState.setSection(.settings)
-          appState.showToast("Open Settings to reset your local lock password.")
+          appState.showToast("A new password can be set in Settings, once it is open")
         }
       }
     }

@@ -150,7 +150,7 @@ extension AppState {
         case .focus(let id, let old):
           if var old {
             old.updatedAt = now
-            await mutateLocalData(failureTitle: "Failed to undo") { try $0.focusBlocks.save(old) }
+            await mutateLocalData(failureTitle: "It could not be taken back") { try $0.focusBlocks.save(old) }
           } else {
             await removeFocusBlocks(ids: [id])
           }
@@ -164,14 +164,14 @@ extension AppState {
       await refreshCoreWorkflowData()
       syncTaskNotifications()
     } catch {
-      showError(title: "Failed to undo", message: error.localizedDescription)
+      showError(title: "It could not be taken back", message: error.localizedDescription)
     }
   }
 
   private func putBackRoutine(id: String, _ old: RoutineEntity?, checks: [RoutineCheckEntity], workouts done: [WorkoutEntity], now: Date) async {
     guard var old else { return await deleteRoutine(id: id) }
     let current = routines.first { $0.id == id }, currentChecks = routineChecks.filter { $0.routineId == id }, currentDone = workouts.filter { $0.routineId == id }
-    await mutateLocalData(failureTitle: "Failed to undo") { repositories in
+    await mutateLocalData(failureTitle: "It could not be taken back") { repositories in
       if current != old {
         old.updatedAt = now
         try repositories.routines.save(old)
