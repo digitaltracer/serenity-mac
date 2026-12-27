@@ -322,7 +322,7 @@ struct PhoneTodayView: View {
     let all = countedGoals(now)
     return VStack(spacing: 0) {
       ForEach(Array(all.enumerated()), id: \.element.id) { i, report in
-        PhoneFaceRow(title: report.goal.title, note: report.statusLabel.prefix(1).uppercased() + report.statusLabel.dropFirst(), isLast: i == all.count - 1) {
+        PhoneFaceRow(title: report.goal.title, note: report.standing, isLast: i == all.count - 1) {
           appState.focusedGoalID = report.id
           appState.setSection(.goals)
         } trailing: {

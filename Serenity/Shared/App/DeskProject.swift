@@ -145,7 +145,7 @@ struct DeskProjectPage: View {
       HStack(spacing: 18) {
         Text(verbatim: report.goal.title).look(DeskText.body).foregroundStyle(DeskLook.ink).lineLimit(1).layoutPriority(1)
         DeskBar(fraction: report.fraction, expected: report.expectedFraction).frame(minWidth: 60)
-        Text(verbatim: report.statusLabel.sentence).look(DeskText.detail).foregroundStyle(DeskLook.dim).fixedSize()
+        Text(verbatim: report.standing).look(DeskText.detail).foregroundStyle(DeskLook.dim).fixedSize()
       }
       .contentShape(Rectangle())
     }

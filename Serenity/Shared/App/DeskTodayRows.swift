@@ -139,7 +139,7 @@ struct DeskGoalRow: View {
         VStack(alignment: .leading, spacing: 8) {
           Text(verbatim: report.goal.title).look(DeskText.row).foregroundStyle(DeskLook.ink)
           DeskBar(fraction: report.fraction, expected: report.expectedFraction)
-          Text(verbatim: report.statusLabel.prefix(1).uppercased() + report.statusLabel.dropFirst()).look(DeskText.detail).foregroundStyle(DeskLook.dim)
+          Text(verbatim: report.standing).look(DeskText.detail).foregroundStyle(DeskLook.dim)
         }
         .lineLimit(1)
         DeskGoalFigure(report: report).frame(minWidth: 128, alignment: .trailing)

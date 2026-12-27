@@ -162,7 +162,7 @@ struct PhoneSearchPage: View {
       }
     }
     let goals = appState.goalReports().filter { hits([$0.goal.title, $0.goal.description]) }.map { report in
-      Found(id: report.id, title: report.goal.title, note: report.statusLabel) {
+      Found(id: report.id, title: report.goal.title, note: report.standing) {
         appState.focusedGoalID = report.id
         pages.open(.goals)
       }
