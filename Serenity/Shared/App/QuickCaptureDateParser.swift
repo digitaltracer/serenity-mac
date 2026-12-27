@@ -18,7 +18,7 @@ enum QuickCaptureDateParser {
   /// to the title — "dentist on Friday" should leave "dentist", not "dentist on".
   /// Only the directly adjacent word is considered, so "at the office tomorrow"
   /// keeps its "at".
-  private static let leadInWords: Set<String> = ["on", "at", "by", "due", "before", "until", "till"]
+  private static let leadInWords: Set<String> = ["on", "at", "by", "due", "before", "until", "till", "for"]
 
   /// `NSDataDetector` reports noon for a bare day, which is indistinguishable
   /// from a real "12pm". Read the matched text instead of guessing from the hour.
