@@ -391,7 +391,7 @@ struct PhoneGymView: View {
         }
         Spacer(minLength: 8)
         if !isSummary {
-          pill("Edit plan", ink) { edit() }.padding(.trailing, 4)
+          pill("Edit plan", ink) { edit() }.dynamicTypeSize(...DynamicTypeSize.xxLarge).padding(.trailing, 4)
           if close == nil {
             icon(.find, "Search") { pages.open(.search) }
             icon(.menu, "More: goals, stand-up, review, settings") { pages.open(.menu) }

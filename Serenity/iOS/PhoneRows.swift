@@ -47,7 +47,7 @@ struct PhoneTiles: View {
 
   var body: some View {
     let columns = typeSize.isAccessibilitySize ? 2 : tiles.count
-    VStack(spacing: 0) {
+    VStack(spacing: columns == 2 ? 10 : 0) {
       ForEach(Array(stride(from: 0, to: tiles.count, by: columns)), id: \.self) { first in
         HStack(spacing: 0) {
           ForEach(tiles[first..<min(first + columns, tiles.count)]) { tile in button(tile) }
@@ -76,6 +76,7 @@ struct PhoneTiles: View {
       .minimumScaleFactor(0.75)
       .padding(.leading, 14)
       .padding(.trailing, 4)
+      .padding(.vertical, typeSize.isAccessibilitySize ? 6 : 0)
       .frame(maxWidth: .infinity, minHeight: 74, alignment: .leading)
       .background {
         if isOn { RoundedRectangle(cornerRadius: 20, style: .circular).fill(PhoneLook.bar).matchedGeometryEffect(id: "marker", in: marker) }

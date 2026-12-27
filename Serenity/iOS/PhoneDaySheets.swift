@@ -170,10 +170,10 @@ struct PhoneCloseDaySheet: View {
     PhoneSheetFrame {
       VStack(alignment: .leading, spacing: 0) {
         PhoneSheetHead(title: "Close the day", note: figures)
-        HStack(alignment: .lastTextBaseline) {
+        PhoneBeside(spacing: 0, alignment: .lastTextBaseline) {
           PhoneFormTitle(open.isEmpty ? "Still open" : "Still open, \(open.count)")
           Spacer(minLength: 8)
-          if open.count > 1 { Button("Move all to tomorrow") { moveAll(open) }.buttonStyle(PhoneQuietStyle(isStrong: true)).padding(.trailing, -12).padding(.vertical, -8) }
+          if open.count > 1 { Button("Move all to tomorrow") { moveAll(open) }.buttonStyle(PhoneQuietStyle(isStrong: true)).padding(.horizontal, -12).padding(.vertical, -8) }
         }
         if open.isEmpty { Text("Nothing from today is left open.").look(PhoneText.body).foregroundStyle(PhoneLook.ink).padding(.bottom, 4) }
         ForEach(open) { task in
@@ -258,7 +258,7 @@ private struct PhoneStillOpenRow: View {
           if due.isLate { Text(due.words).look(PhoneText.detail).foregroundStyle(PhoneLook.late) }
         }
         .padding(.top, 11)
-        HStack(spacing: 6) {
+        PhoneBeside(spacing: 6) {
           Button("Tomorrow") { run("Moved to tomorrow") { await appState.scheduleTask(id: task.id, on: Snooze.tomorrow()) } }
           Button("Next week") { run("Moved to next week") { await appState.scheduleTask(id: task.id, on: PhoneTaskList.nextWeek()) } }
         }
@@ -358,7 +358,7 @@ private struct PhoneProposal: View {
       Text("“\(proposal.source.excerpt)”").look(PhoneText.note).foregroundStyle(PhoneLook.ink.opacity(0.76)).lineLimit(6)
       if let reason = proposal.reason { Text(reason).look(PhoneText.detail).foregroundStyle(PhoneLook.dim) }
       Text("\(proposal.source.author) in #\(proposal.source.channelName), \(PhoneClock.day(proposal.source.sentAt))").look(PhoneText.detail).foregroundStyle(PhoneLook.dim)
-      HStack(spacing: 4) {
+      PhoneBeside(spacing: 4) {
         Button(isUpdate ? "Change it" : "Add") { decide { await appState.deskAccept(proposal) } }.buttonStyle(PhoneChoiceStyle(isOn: false))
         Button("Leave it out") { decide { await appState.deskLeaveOut([proposal]) } }.buttonStyle(PhoneGoStyle(quiet: true))
         Spacer(minLength: 0)

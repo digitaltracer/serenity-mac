@@ -118,7 +118,9 @@ struct PhoneSheetFrame<Content: View, Foot: View>: View {
   @EnvironmentObject private var appState: AppState
   @EnvironmentObject private var sheets: PhoneSheets
   @State private var tall: CGFloat = 0
+  @State private var footTall: CGFloat = 76
   @State private var pull: CGFloat = 0
+  @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
@@ -136,7 +138,9 @@ struct PhoneSheetFrame<Content: View, Foot: View>: View {
       .scrollBounceBehavior(.basedOnSize)
       .scrollDismissesKeyboard(.interactively)
       .safeAreaInset(edge: .bottom, spacing: 0) {
-        HStack(spacing: 8) { foot }
+        // Very large text has no room for two buttons beside each other; the main one then stands on top.
+        let lines = typeSize.isAccessibilitySize ? AnyLayout(PhoneFootStack()) : AnyLayout(HStackLayout(spacing: 8))
+        lines { foot }
           .padding(EdgeInsets(top: 20, leading: 22, bottom: box.safeAreaInsets.bottom > 0 ? 4 : 14, trailing: 22))
           .background {
 VStack(spacing: 0) {
@@ -145,8 +149,9 @@ VStack(spacing: 0) {
             }
             .ignoresSafeArea()
           }
+          .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footTall = $0 }
       }
-      .frame(height: min(max(tall + 76, 120), room))
+      .frame(height: min(max(tall + footTall, 120), room))
       .background {
         UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32, style: .circular).fill(PhoneLook.card).ignoresSafeArea(edges: .bottom)
       }
@@ -176,6 +181,29 @@ VStack(spacing: 0) {
     func path(in rect: CGRect) -> Path {
       UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32, style: .circular).path(in: CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + 120))
     }
+  }
+}
+
+/// The buttons of a sheet's foot from the last to the first, each as wide as the sheet.
+private struct PhoneFootStack: Layout {
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let width = proposal.width ?? 320
+    return CGSize(width: width, height: subviews.map { height($0, width) }.reduce(0, +))
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    var y = bounds.minY
+    for view in subviews.reversed() {
+      let tall = height(view, bounds.width)
+      view.place(at: CGPoint(x: bounds.midX, y: y), anchor: .top, proposal: ProposedViewSize(width: bounds.width, height: tall))
+      y += tall
+    }
+  }
+
+  /// A spacer between them takes no room.
+  private func height(_ view: LayoutSubview, _ width: CGFloat) -> CGFloat {
+    let ideal = view.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+    return view.sizeThatFits(ProposedViewSize(width: width, height: 0)).height < 1 ? 0 : ideal
   }
 }
 
@@ -275,6 +303,8 @@ struct PhoneSaveStyle: ButtonStyle {
     configuration.label
       .look(PhoneText.row)
       .lineLimit(1)
+      .minimumScaleFactor(0.6)
+      .padding(.horizontal, 14)
       .foregroundStyle(PhoneLook.background)
       .frame(maxWidth: .infinity, minHeight: 52)
       .background(PhoneLook.ink, in: Capsule())
