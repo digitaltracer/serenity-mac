@@ -88,7 +88,7 @@ struct PhonePagesHost: View {
     switch page {
     case .menu: PhoneMenuPage()
     case .search: PhoneSearchPage()
-    case .goals: PhoneOldPage { PhoneGoalsView() }
+    case .goals: PhoneGoalsPage()
     case .standup: PhoneOldPage { SectionView(section: .standup, showsPageHeader: false) }
     case .review: PhoneOldPage { SectionView(section: .review, showsPageHeader: false) }
     case .settings: PhoneOldPage { SectionView(section: .settings, showsPageHeader: false) }
@@ -125,6 +125,7 @@ struct PhonePageFrame<Content: View>: View {
       }
       .padding(.horizontal, 14)
       content.frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .top) { LinearGradient(colors: [PhoneLook.background, PhoneLook.background.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: 16).allowsHitTesting(false) }
     }
     .background(PhoneLook.background.ignoresSafeArea())
   }
@@ -205,9 +206,9 @@ private struct PhoneMenuPage: View {
   @State private var standupPending = 0
 
   var body: some View {
-    let goals = appState.goalReports().filter { $0.kind != .area && $0.goal.status == .active && !$0.isPaused }
+    let goals = appState.goalsOnPace()
     PhonePageBody(title: "Menu") {
-      PhoneLinkRow(icon: .goals, title: "Goals", note: goals.isEmpty ? "None under way" : "\(goals.filter { !$0.isSlipping }.count) of \(goals.count) on pace") { pages.open(.goals) }
+      PhoneLinkRow(icon: .goals, title: "Goals", note: goals.all == 0 ? "None under way" : "\(goals.onPace) of \(goals.all) on pace") { pages.open(.goals) }
       PhoneLinkRow(icon: .standup, title: "Stand-up", note: standupPending == 0 ? "Nothing new to say yet" : "\(standupPending) thing\(standupPending == 1 ? "" : "s") to say") { pages.open(.standup) }
       PhoneLinkRow(icon: .review, title: "Review", note: appState.isWeeklyReviewDue ? "This week's is waiting" : "Finished for this week") { pages.open(.review) }
       PhoneLinkRow(icon: .settings, title: "Settings", note: "\(appState.themePreference.title), nudges, keys, lock", isLast: true) { pages.open(.settings) }
