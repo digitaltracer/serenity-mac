@@ -152,7 +152,7 @@ struct DeskGoalRow: View {
   }
 
   private var figure: some View {
-    let isMoney = report.unit.count == 1 && report.unit.unicodeScalars.allSatisfy { $0.properties.generalCategory == .currencySymbol }
+    let isMoney = report.isMoney
     func number(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...1))) }
     return HStack(alignment: .firstTextBaseline, spacing: 7) {
       Text(verbatim: "\(isMoney ? report.unit : "")\(number(report.current))").look(DeskText.style(28, .light, tracking: -0.03, figure: true)).monospacedDigit().foregroundStyle(DeskLook.ink)
