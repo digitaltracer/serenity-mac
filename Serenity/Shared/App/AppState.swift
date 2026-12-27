@@ -4304,7 +4304,7 @@ final class AppState: ObservableObject {
     review.payload.findings = enriched.findings
     review.payload.writtenByModel = enriched.writtenByModel
     review.payload.preparedAt = now
-    review.payload.keptLines = (recap.moved + recap.stalled).map(\.id)
+    review.payload.keptLines = WeeklyReview.startingLines(recap)
     await saveWeeklyReview(review, now: now)
     return review
   }
