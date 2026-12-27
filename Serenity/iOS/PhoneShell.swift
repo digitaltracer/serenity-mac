@@ -196,7 +196,7 @@ private struct PhoneTabRoot: View {
 }
 
 /// Keeps the clock readable over the landscape, and as usual over anything else.
-private struct PhoneSkyFollower: View {
+struct PhoneSkyFollower: View {
   let land: PhoneLand
   @ObservedObject var stage: LandscapeStage
   let isInSight: Bool

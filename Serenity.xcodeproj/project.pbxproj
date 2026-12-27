@@ -306,6 +306,7 @@
 		A0000000000000000000026A /* PhoneSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000269 /* PhoneSearch.swift */; };
 		A00000000000000000000261 /* PhoneSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000260 /* PhoneSheets.swift */; };
 		A0000000000000000000F808 /* PhoneHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F807 /* PhoneHelp.swift */; };
+		A0000000000000000000F80E /* PhoneLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F80D /* PhoneLock.swift */; };
 		A0000000000000000000F806 /* PhoneHours.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F805 /* PhoneHours.swift */; };
 		A0000000000000000000F804 /* PhoneFocusSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F803 /* PhoneFocusSheet.swift */; };
 		A0000000000000000000F802 /* PhoneDaySheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F801 /* PhoneDaySheets.swift */; };
@@ -605,6 +606,7 @@
 		A00000000000000000000269 /* PhoneSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSearch.swift; sourceTree = "<group>"; };
 		A00000000000000000000260 /* PhoneSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSheets.swift; sourceTree = "<group>"; };
 		A0000000000000000000F807 /* PhoneHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneHelp.swift; sourceTree = "<group>"; };
+		A0000000000000000000F80D /* PhoneLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLock.swift; sourceTree = "<group>"; };
 		A0000000000000000000F805 /* PhoneHours.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneHours.swift; sourceTree = "<group>"; };
 		A0000000000000000000F803 /* PhoneFocusSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneFocusSheet.swift; sourceTree = "<group>"; };
 		A0000000000000000000F801 /* PhoneDaySheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneDaySheets.swift; sourceTree = "<group>"; };
@@ -987,6 +989,7 @@
 				A00000000000000000000269 /* PhoneSearch.swift */,
 				A00000000000000000000260 /* PhoneSheets.swift */,
 				A0000000000000000000F807 /* PhoneHelp.swift */,
+				A0000000000000000000F80D /* PhoneLock.swift */,
 				A0000000000000000000F805 /* PhoneHours.swift */,
 				A0000000000000000000F803 /* PhoneFocusSheet.swift */,
 				A0000000000000000000F801 /* PhoneDaySheets.swift */,
@@ -1559,6 +1562,7 @@
 				A0000000000000000000026A /* PhoneSearch.swift in Sources */,
 				A00000000000000000000261 /* PhoneSheets.swift in Sources */,
 				A0000000000000000000F808 /* PhoneHelp.swift in Sources */,
+				A0000000000000000000F80E /* PhoneLock.swift in Sources */,
 				A0000000000000000000F806 /* PhoneHours.swift in Sources */,
 				A0000000000000000000F804 /* PhoneFocusSheet.swift in Sources */,
 				A0000000000000000000F802 /* PhoneDaySheets.swift in Sources */,

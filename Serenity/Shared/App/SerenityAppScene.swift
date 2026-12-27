@@ -2575,6 +2575,50 @@ private struct LocalLockOverlayView: View {
 #endif
 
   var body: some View {
+#if os(iOS)
+    if compactLayout { phoneBody } else { deskBody }
+#else
+    deskBody
+#endif
+  }
+
+#if os(iOS)
+  // MARK: iPhone
+
+  private var phoneBody: some View {
+    PhoneLockFace(
+      isReading: isUnlockingWithBiometrics, isUnlocked: isUnlocked, hasMissed: lastTryMissed, shakes: shakes, usesFace: biometry == .faceID,
+      prompt: ringPrompt, ringLabel: isUnlocked ? "Unlocked" : "\(biometryName) to open", showsPassword: checkedBiometry ? showsPassword : nil,
+      warning: lockoutMessage ?? attemptsWarning, password: $password, reveals: $revealPassword, isTyping: $passwordFieldFocused,
+      isChecking: isUnlockingWithPassword, takesNoPassword: isLockedOut || isUnlockingWithPassword || isUnlocked, canOpen: !unlockDisabled,
+      sensorTitle: isBiometricAvailable ? biometricButtonTitle : nil,
+      useSensor: unlockWithBiometrics, usePassword: { prefersPassword = true }, open: unlockWithPassword,
+      backToSensor: {
+        prefersPassword = false
+        misses = 0
+        unlockWithBiometrics()
+      },
+      forgot: {
+        appState.setSection(.settings)
+        appState.showToast("A new password can be set in Settings, once it is open")
+      }
+    )
+    .onChange(of: isInFront, initial: true) { promptOnce() }
+    .onChange(of: isUnlocked) { _, unlocked in startOver(unlocked) }
+  }
+#endif
+
+  private func startOver(_ unlocked: Bool) {
+    // Locked again while the last unlock was still fading out.
+    guard !unlocked else { return }
+    autoPrompt.reset()
+    misses = 0
+    lastTryMissed = false
+    prefersPassword = false
+    promptOnce()
+  }
+
+  private var deskBody: some View {
     GeometryReader { proxy in
       VStack(alignment: .leading, spacing: 0) {
         TimelineView(.everyMinute) { context in
@@ -2611,15 +2655,7 @@ private struct LocalLockOverlayView: View {
     .ignoresSafeArea(.keyboard)
     .background { SerenityPalette.windowBackground.ignoresSafeArea() }
     .onChange(of: isInFront, initial: true) { promptOnce() }
-    .onChange(of: isUnlocked) { _, unlocked in
-      // Locked again while the last unlock was still fading out.
-      guard !unlocked else { return }
-      autoPrompt.reset()
-      misses = 0
-      lastTryMissed = false
-      prefersPassword = false
-      promptOnce()
-    }
+    .onChange(of: isUnlocked) { _, unlocked in startOver(unlocked) }
   }
 
   /// On a wide screen, exactly where Today's header is, so nothing moves when the day fades in.
@@ -2951,7 +2987,7 @@ private struct LockRingButtonStyle: ButtonStyle {
 }
 
 /// One small side-to-side shake per whole step of `animatableData`.
-private struct LockShake: GeometryEffect {
+struct LockShake: GeometryEffect {
   var animatableData: CGFloat
 
   func effectValue(size: CGSize) -> ProjectionTransform {
