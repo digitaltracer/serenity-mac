@@ -12,6 +12,18 @@ extension AppState {
     await buildStandupBoard(now: now)
   }
 
+  /// Forgets what was moved, added and rewritten, and gathers the list afresh.
+  func startStandupOver(now: Date = Date()) async {
+    let was = (standupBoard, standupBoardEdited), hadWords = standupScript != nil
+    rewriteStandup {} undo: {}
+    await buildStandupBoard(now: now)
+    guard !hadWords else { return }
+    offerUndo("Back to how it was put together") { [weak self] in
+      guard let self else { return }
+      (standupBoard, standupBoardEdited) = was
+    }
+  }
+
   /// What is said: the words written or kept, or else the ones put together from the list.
   func standupWords(now: Date = Date()) -> StandupScript? { standupScript ?? standupBoard.flatMap { ownStandupWords($0, now: now) } }
 

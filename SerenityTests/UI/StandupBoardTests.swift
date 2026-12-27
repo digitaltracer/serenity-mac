@@ -77,69 +77,50 @@ final class StandupBoardTests: XCTestCase {
 
   // MARK: - The view
 
-  func testStandupSectionViewCanBeConstructed() {
-    let view = StandupSectionView().environmentObject(makeState(cards: []))
-    XCTAssertNotNil(view)
+  func testEveryLineCanBeDraggedToEveryGroup() throws {
+    let page = try standupSource()
+
+    XCTAssertTrue(page.contains(".draggable(card.id)"))
+    XCTAssertTrue(page.contains(".dropDestination(for: String.self)"))
   }
 
-  func testEveryColumnIsADropTargetAndEveryCardIsDraggable() throws {
-    let board = try standupSource()
+  /// Drag has no keyboard or VoiceOver path, so the same moves must exist as a menu.
+  func testEveryLineOffersTheSameMovesAsAMenu() throws {
+    let page = try standupSource()
 
-    XCTAssertTrue(board.contains(".draggable(card.id)"))
-    XCTAssertTrue(board.contains(".dropDestination(for: String.self)"))
-  }
-
-  /// Drag has no keyboard or VoiceOver path, so the same moves must exist as a
-  /// menu. This is also what the phone's move list is built from.
-  func testEveryCardOffersTheSameMovesAsAMenu() throws {
-    let board = try standupSource()
-
-    XCTAssertTrue(board.contains(".contextMenu {"))
-    XCTAssertTrue(board.contains("Button(\"Move to \\(target.title)\")"))
-  }
-
-  func testThePhoneMovesCardsBySwipeRatherThanDrag() throws {
-    let board = try standupSource()
-
-    XCTAssertTrue(board.contains("#if os(iOS)"))
-    XCTAssertTrue(board.contains(".serenitySwipeActions("))
+    XCTAssertTrue(page.contains(".contextMenu {"))
+    XCTAssertTrue(page.contains("Button(\"Move to \\(name)\")"))
   }
 
   /// A guess presented as something you said is the one failure that puts a
-  /// fiction in front of the team, so it has to be labelled on the card.
-  func testAGuessedCardIsLabelledOnTheBoard() throws {
-    let board = try standupSource()
-
-    XCTAssertTrue(board.contains("if card.source.isGuess {"))
-    XCTAssertTrue(board.contains("provenanceChip(card.source.label, tint: .red)"))
+  /// fiction in front of the team, so it has to be said on its line.
+  func testAGuessedLineSaysSo() throws {
+    XCTAssertTrue(try standupSource().contains("card.source == .manual || card.source == .guessed ? [card.source == .guessed ? card.fact : nil, card.source.label]"))
+    XCTAssertFalse(StandupCardSource.guessed.label.isEmpty)
   }
 
-  func testTheOutputOffersBothRenderingsAndTheFoldedDetail() throws {
-    let board = try standupSource()
+  func testTheWordsComeToSayAndToPasteWithWhatWasFoldedAway() throws {
+    let page = try standupSource()
 
-    XCTAssertTrue(board.contains("Text(\"Out loud\").tag(false)"))
-    XCTAssertTrue(board.contains("Text(\"To paste\").tag(true)"))
-    XCTAssertTrue(board.contains("Detail it folded away"))
+    XCTAssertTrue(page.contains("(\"Out loud\", false), (\"To paste\", true)"))
+    XCTAssertTrue(page.contains("folded(words.folded)"))
   }
 
-  /// The paste tab used to show its own markdown syntax. Sections are drawn.
-  func testThePasteTabDrawsSectionsRatherThanPrintingMarkdown() throws {
-    let board = try standupSource()
-
-    XCTAssertTrue(board.contains("} else if showPasteRendering, !script.sections.isEmpty {"))
-    XCTAssertTrue(board.contains("sectionBlocks(script.sections)"))
-    XCTAssertTrue(board.contains("Text(section.label.uppercased())"))
+  func testPastingDrawsSectionsRatherThanPrintingMarkdown() throws {
+    XCTAssertTrue(try standupSource().contains("if pastes, !words.sections.isEmpty { parts(words.sections, style) }"))
   }
 
-  /// Asking for a change is the primary path; typing one stays for the
-  /// surgical fix, and neither is offered when no model wrote the script.
-  func testTheScriptCanBeRevisedByAskingAndStillEditedByHand() throws {
-    let board = try standupSource()
+  func testStartingOverForgetsWhatWasMovedAndCanBeTakenBack() async throws {
+    let state = makeState(cards: [card(id: "task-a:since", taskID: "task-a", column: .since)])
+    state.moveStandupCard(id: "task-a:since", to: .leftOut)
+    XCTAssertTrue(state.standupBoardEdited)
 
-    XCTAssertTrue(board.contains("Text(\"Change it by asking\")"))
-    XCTAssertTrue(board.contains("Text(\"Remember this for next time\")"))
-    XCTAssertTrue(board.contains("if appState.standupWrittenByModel, !isEditingScript {"))
-    XCTAssertTrue(board.contains("\"Edit wording myself\""))
+    await state.startStandupOver()
+    XCTAssertFalse(state.standupBoardEdited)
+
+    await state.performUndo()
+    XCTAssertTrue(state.standupBoardEdited)
+    XCTAssertEqual(state.standupBoard?.cards.first?.column, .leftOut)
   }
 
   // MARK: - Helpers
@@ -149,9 +130,8 @@ final class StandupBoardTests: XCTestCase {
       .deletingLastPathComponent()
       .deletingLastPathComponent()
       .deletingLastPathComponent()
-      .appendingPathComponent("Serenity/Shared/App/SerenityAppScene.swift")
-    let source = try String(contentsOf: sourceURL, encoding: .utf8)
-    return String(try XCTUnwrap(source.slice(from: "struct StandupSectionView", to: "private struct StandupFormatSheet")))
+      .appendingPathComponent("Serenity/Shared/App/DeskStandup.swift")
+    return try String(contentsOf: sourceURL, encoding: .utf8)
   }
 
   private func makeState(cards: [StandupCard]) -> AppState {

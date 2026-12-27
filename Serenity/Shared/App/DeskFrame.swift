@@ -64,6 +64,7 @@ struct DeskWindow: View {
     case .plan:
       ScrollView { TodayPlanPanel().padding(EdgeInsets(top: 30, leading: DeskPage.edge, bottom: 40, trailing: DeskPage.edge)) }
     case .journal: DeskJournalPage()
+    case .standup: DeskStandupPage()
     default:
       NavigationStack { SectionView(section: section) }
     }
