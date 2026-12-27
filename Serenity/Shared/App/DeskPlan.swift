@@ -144,9 +144,13 @@ struct DeskPlanPage: View {
       let isToday = day.offset == 0
       return VStack(alignment: .leading, spacing: 1) {
         HStack(alignment: .bottom, spacing: 0) {
-          Text(verbatim: isToday && !isTight ? "Today" : day.date.formatted(.dateTime.weekday(.abbreviated))).look(DeskText.detail).foregroundStyle(isToday ? DeskLook.ink : DeskLook.mid)
+          ViewThatFits(in: .horizontal) {
+            Text(verbatim: isToday && !isTight ? "Today" : day.date.formatted(.dateTime.weekday(.abbreviated)))
+            Text(day.date.formatted(.dateTime.weekday(.narrow)))
+          }
+          .look(DeskText.detail).foregroundStyle(isToday ? DeskLook.ink : DeskLook.mid).layoutPriority(1)
           Spacer(minLength: 0)
-          Text(day.date.formatted(.dateTime.day())).look(DeskText.style(isTight ? 18 : 25, .light, tracking: -0.04, figure: true)).foregroundStyle(isToday ? DeskLook.ink : DeskLook.mid).offset(y: isTight ? 1 : 3)
+          Text(day.date.formatted(.dateTime.day())).look(DeskText.style(isTight ? 18 : 25, .light, tracking: -0.04, figure: true)).foregroundStyle(isToday ? DeskLook.ink : DeskLook.mid).fixedSize().offset(y: isTight ? 1 : 3)
         }
         .frame(height: 20, alignment: .bottom)
         Text(verbatim: isTight ? "\(DeskClock.hours(day.minutes)) h" : DeskClock.length(day.minutes)).look(DeskText.style(12)).foregroundStyle(DeskLook.dim).frame(height: 15)

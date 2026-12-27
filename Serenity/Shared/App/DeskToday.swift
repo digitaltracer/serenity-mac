@@ -355,7 +355,9 @@ private struct DeskStrip: View {
       GeometryReader { space in
         Text("Now").frame(height: 18)
         ForEach(flow.marks, id: \.self) { hour in
-          Text(DeskClock.mark(hour)).fixedSize().frame(width: 0, height: 18).offset(x: (Double(hour) - span.lowerBound) / length * space.size.width)
+          let x = (Double(hour) - span.lowerBound) / length * space.size.width
+          // Closer than this it would run into "Now".
+          if x > 46 { Text(DeskClock.mark(hour)).fixedSize().frame(width: 0, height: 18).offset(x: x) }
         }
       }
       .look(DeskText.small)

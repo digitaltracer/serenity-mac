@@ -156,7 +156,6 @@ struct DeskProjectPage: View {
 
 /// The hours of the next fourteen days, a column for each.
 private struct DeskFortnight: View {
-  @Environment(\.deskIsTight) private var isTight
   let shelf: TaskShelf
   let now: Date
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -177,7 +176,7 @@ private struct DeskFortnight: View {
                 .animation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.52), reduceMotion), value: minutes[i])
             }
             .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-          Text(verbatim: name(day, i, calendar)).look(DeskText.style(12)).foregroundStyle(i == 0 ? DeskLook.ink : DeskLook.dim).fixedSize().frame(width: 1, alignment: .leading)
+          name(day, i, calendar).look(DeskText.style(12)).foregroundStyle(i == 0 ? DeskLook.ink : DeskLook.dim)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .help("\(DeskClock.day(day, now: now)), \(minutes[i] > 0 ? DeskClock.length(minutes[i]) : "nothing")")
@@ -189,10 +188,27 @@ private struct DeskFortnight: View {
     .accessibilityValue(zip(days, minutes).filter { $0.1 > 0 }.map { "\(DeskClock.day($0.0, now: now)) \(DeskClock.length($0.1))" }.joined(separator: ", "))
   }
 
-  private func name(_ day: Date, _ i: Int, _ calendar: Calendar) -> String {
+  /// The weekday goes where it does not fit its column, and tomorrow's name where "Today" reaches into it.
+  @ViewBuilder
+  private func name(_ day: Date, _ i: Int, _ calendar: Calendar) -> some View {
     let number = "\(calendar.component(.day, from: day))"
-    if i == 0 { return "Today" }
-    return !isTight && (i == 1 || calendar.component(.weekday, from: day) == 2) ? "\(day.formatted(.dateTime.weekday(.abbreviated))) \(number)" : number
+    if i == 0 {
+      Text("Today").fixedSize().frame(width: 1, alignment: .leading)
+    } else {
+      ViewThatFits(in: .horizontal) {
+        if i == 1 || calendar.component(.weekday, from: day) == 2 { label("\(day.formatted(.dateTime.weekday(.abbreviated))) \(number)", i) }
+        label(number, i)
+        Text(verbatim: " ")
+      }
+    }
+  }
+
+  private func label(_ name: String, _ i: Int) -> some View {
+    ZStack(alignment: .leading) {
+      if i == 1 { Text("Today").hidden() }
+      Text(verbatim: name)
+    }
+    .lineLimit(1)
   }
 }
 
