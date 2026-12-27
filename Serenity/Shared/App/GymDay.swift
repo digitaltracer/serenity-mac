@@ -187,11 +187,11 @@ extension MuscleGroup {
 }
 
 extension MuscleWeek {
-  /// "Quads 12, glutes 7, calves 2": sets for each area, with part of a set where it only helped.
+  /// "Quads 12 sets, glutes 7, calves 2, counting the part other exercises do"; nil for a group with one muscle, whose sets stand beside it.
   func detail(_ group: MuscleGroup) -> String? {
     let worked = group.areas.compactMap { area in sets[area].map { (area, $0) } }.sorted { $0.1 > $1.1 }
-    guard !worked.isEmpty else { return nil }
-    let text = worked.map { "\($0.0.lowercased()) \($0.1.formatted(.number.precision(.fractionLength(0...1))))" }.joined(separator: ", ")
+    guard !worked.isEmpty, group.areas.count > 1 else { return nil }
+    let text = worked.enumerated().map { "\($1.0.lowercased()) \($1.1.formatted(.number.precision(.fractionLength(0...1))))\($0 == 0 ? ($1.1 == 1 ? " set" : " sets") : "")" }.joined(separator: ", ") + ", counting the part other exercises do"
     return text.prefix(1).uppercased() + text.dropFirst()
   }
 

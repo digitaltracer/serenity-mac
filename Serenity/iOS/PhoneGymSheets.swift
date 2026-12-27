@@ -48,7 +48,7 @@ struct GymHowTo: View {
               .overlay(alignment: .bottomLeading) { if let mistake { avoid(mistake).padding(.horizontal, 22) } }
               .accessibilityElement()
               .accessibilityLabel("\(target.name), moving")
-            if let plates = GymPlan.plates(target.libraryId, kg: kg) { Text(plates).look(PhoneText.note).foregroundStyle(PhoneLook.dim).frame(maxWidth: .infinity).padding(.top, 4) }
+            if let plates = GymPlan.plates(target.libraryId, kg: kg) { Text(plates).look(PhoneText.note).foregroundStyle(PhoneLook.dim).padding(.horizontal, 22).padding(.top, 4) }
             mistakes(movement.mistakes)
           }
           VStack(alignment: .leading, spacing: 0) {

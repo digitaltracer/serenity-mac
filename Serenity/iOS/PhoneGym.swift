@@ -613,7 +613,9 @@ struct PhoneGymView: View {
       if let text = GymPlan.about(exercise.libraryId) { Text(text).look(PhoneText.note).foregroundStyle(PhoneLook.dim).fixedSize(horizontal: false, vertical: true) }
       if GymPlan.takesWeight(exercise.libraryId) {
         if let plates = GymPlan.plates(exercise.libraryId, kg: shown.weight) { Text(plates).look(PhoneText.note).foregroundStyle(PhoneLook.dim).contentTransition(.opacity) }
-        PhoneStepper(less: "Less weight", more: "More weight", step: { step(exercise, by: $0) }) { GymNumber(number: WorkoutFormat.weight(shown.weight ?? 0), unit: "kg") }
+        PhoneStepper(less: "Less weight", more: "More weight", step: { step(exercise, by: $0) }) {
+          if let kg = shown.weight, kg > 0 { GymNumber(number: WorkoutFormat.weight(kg), unit: "kg") } else { Text("Set a weight").look(PhoneText.note).frame(minWidth: 104) }
+        }
           .foregroundStyle(PhoneLook.ink)
       }
     } actions: {
@@ -767,7 +769,7 @@ struct PhoneGymView: View {
           GymRowNumber(number: "\(have)", unit: want > 0 ? "of \(want) sets" : "sets")
         } picture: {
           GymBar(share: want > 0 ? Double(have) / Double(want) : 1)
-          if isOpen { Text(worked.detail(group) ?? "Nothing yet this week.").look(PhoneText.note).foregroundStyle(PhoneLook.dim).fixedSize(horizontal: false, vertical: true).padding(.top, 2).transition(.opacity) }
+          if isOpen, group.areas.count > 1 { Text(worked.detail(group) ?? "Nothing yet this week.").look(PhoneText.note).foregroundStyle(PhoneLook.dim).fixedSize(horizontal: false, vertical: true).padding(.top, 2).transition(.opacity) }
         }
       }
       if groups.isEmpty { quiet("The sets for each muscle show here once there is a plan.") }

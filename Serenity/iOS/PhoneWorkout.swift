@@ -168,7 +168,7 @@ extension PhoneGymView {
       }
     } else {
       Button { typesNumbers = true } label: {
-        LandscapeFigure((model.draft.weight > 0 || GymPlan.takesWeight(currentExercise?.libraryId) ? [.init(number: WorkoutFormat.weight(model.draft.weight), unit: "kg")] : []) + [.init(number: "\(model.draft.reps)", unit: model.draft.reps == 1 ? "rep" : "reps")])
+        LandscapeFigure((model.draft.weight > 0 ? [.init(number: WorkoutFormat.weight(model.draft.weight), unit: "kg")] : []) + [.init(number: "\(model.draft.reps)", unit: model.draft.reps == 1 ? "rep" : "reps")])
           .minimumScaleFactor(0.7)
           .contentShape(Rectangle())
       }
@@ -182,7 +182,8 @@ extension PhoneGymView {
   var workoutLine: String {
     guard let exercise = currentExercise else { return "Add the first exercise" }
     let set = "set \(exercise.sets.count + 1) of \(max(exercise.targetSets, exercise.sets.count + 1))"
-    return model.restEnds == nil ? "\(exercise.name), \(set)" : "Rest, then \(exercise.name.lowercased()), \(set)"
+    let asks = model.draft.weight == 0 && GymPlan.takesWeight(exercise.libraryId) && exercise.sets.isEmpty
+    return model.restEnds == nil ? "\(exercise.name), \(set)\(asks ? ". Set a weight" : "")" : "Rest, then \(exercise.name.lowercased()), \(set)"
   }
 
   /// One mark for each set of this exercise.
