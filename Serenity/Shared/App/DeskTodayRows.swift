@@ -26,6 +26,11 @@ struct DeskWorkoutRow: View {
       .frame(minHeight: 44)
       .contentShape(Rectangle())
       .onTapGesture { appState.openRoutine(routineID) }
+      .contextMenu {
+        Button("Open") { appState.openRoutine(routineID) }
+        Button("Done") { Task { await appState.deskLog(routineID) } }
+        Button("Not today") { Task { await appState.undoable("Not today", [.routine(routineID)]) { await appState.toggleRoutineSkip(id: routineID) } } }
+      }
       .accessibilityElement(children: .contain)
       .accessibilityAction(named: "Open") { appState.openRoutine(routineID) }
     }
@@ -67,6 +72,13 @@ struct DeskBlockRow: View {
       .frame(minHeight: 44)
       .contentShape(Rectangle())
       .onTapGesture { desk.sheet = .editFocus(blockID) }
+      .contextMenu {
+        if block?.status == .planned { Button("Start") { Task { await appState.startFocusBlock(id: blockID) } } }
+        Button("Change") { desk.sheet = .editFocus(blockID) }
+        Button("Link to a task or entry") { desk.sheet = .linkFocus(blockID) }
+        Divider()
+        Button("Delete", role: .destructive) { Task { await appState.deleteFocusBlock(id: blockID) } }
+      }
     }
   }
 }
@@ -184,6 +196,11 @@ struct DeskEntryRow: View {
         .padding(EdgeInsets(top: 13, leading: 14, bottom: 13, trailing: 14))
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
+        .contextMenu {
+          Button("Open", action: open)
+          Divider()
+          Button("Delete", role: .destructive, action: delete)
+        }
         .accessibilityElement(children: .contain)
       }
     }
