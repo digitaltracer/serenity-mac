@@ -301,7 +301,9 @@
 		A00000000000000000000215 /* MovementRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000214 /* MovementRenderer.swift */; };
 		A00000000000000000000216 /* MovementRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000214 /* MovementRenderer.swift */; };
 		A00000000000000000000218 /* MovementStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000217 /* MovementStage.swift */; };
+		A0000000000000000000C03B /* MovementStand.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C03A /* MovementStand.swift */; };
 		A00000000000000000000219 /* MovementStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000217 /* MovementStage.swift */; };
+		A0000000000000000000C03C /* MovementStand.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C03A /* MovementStand.swift */; };
 		A0000000000000000000021B /* MovementStills.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000021A /* MovementStills.swift */; };
 		A0000000000000000000021C /* MovementStills.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000021A /* MovementStills.swift */; };
 		A0000000000000000000021E /* MovementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000021D /* MovementView.swift */; };
@@ -541,6 +543,7 @@
 		A00000000000000000000211 /* MovementShaders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementShaders.swift; sourceTree = "<group>"; };
 		A00000000000000000000214 /* MovementRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementRenderer.swift; sourceTree = "<group>"; };
 		A00000000000000000000217 /* MovementStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementStage.swift; sourceTree = "<group>"; };
+		A0000000000000000000C03A /* MovementStand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementStand.swift; sourceTree = "<group>"; };
 		A0000000000000000000021A /* MovementStills.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementStills.swift; sourceTree = "<group>"; };
 		A0000000000000000000021D /* MovementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementView.swift; sourceTree = "<group>"; };
 		A00000000000000000000220 /* MovementFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementFormView.swift; sourceTree = "<group>"; };
@@ -942,6 +945,7 @@
 				A00000000000000000000211 /* MovementShaders.swift */,
 				A00000000000000000000214 /* MovementRenderer.swift */,
 				A00000000000000000000217 /* MovementStage.swift */,
+				A0000000000000000000C03A /* MovementStand.swift */,
 				A0000000000000000000021A /* MovementStills.swift */,
 				A0000000000000000000021D /* MovementView.swift */,
 				A00000000000000000000220 /* MovementFormView.swift */,
@@ -1178,6 +1182,7 @@
 				A00000000000000000000212 /* MovementShaders.swift in Sources */,
 				A00000000000000000000215 /* MovementRenderer.swift in Sources */,
 				A00000000000000000000218 /* MovementStage.swift in Sources */,
+				A0000000000000000000C03B /* MovementStand.swift in Sources */,
 				A0000000000000000000021B /* MovementStills.swift in Sources */,
 				A0000000000000000000021E /* MovementView.swift in Sources */,
 				A00000000000000000000221 /* MovementFormView.swift in Sources */,
@@ -1319,6 +1324,7 @@
 				A00000000000000000000213 /* MovementShaders.swift in Sources */,
 				A00000000000000000000216 /* MovementRenderer.swift in Sources */,
 				A00000000000000000000219 /* MovementStage.swift in Sources */,
+				A0000000000000000000C03C /* MovementStand.swift in Sources */,
 				A0000000000000000000021C /* MovementStills.swift in Sources */,
 				A0000000000000000000021F /* MovementView.swift in Sources */,
 				A00000000000000000000222 /* MovementFormView.swift in Sources */,

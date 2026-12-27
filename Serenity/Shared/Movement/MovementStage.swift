@@ -34,6 +34,8 @@ final class MovementStage {
   /// What the whole loop covers in the camera's square picture, -1 to 1 each way: left, bottom, right, top.
   private(set) var covers = SIMD4<Float>(-1, -1, 1, 1)
   var padding: Float = 1.02
+  /// Where the clip of the week's body has its arms a little out.
+  static let standingFrame: Float = 12
   var onPlateLanded: (() -> Void)?
 
   private var home = Angle()
@@ -64,7 +66,10 @@ final class MovementStage {
       look = .dusk
     }
     angle = home
-    guard !bare else { return }
+    guard !bare else {
+      if standing { covers = measure() }
+      return
+    }
     let names = [clip.header.prop].compactMap { $0 } + (clip.header.rigid ?? [])
     if let name = names.first(where: { clip.gear[$0]?.mount != nil }), let mount = clip.gear[name]?.mount {
       // Deadlifts start on the floor, so their plates must reach it.
@@ -93,8 +98,8 @@ final class MovementStage {
 
   private func measure() -> SIMD4<Float> {
     var low = SIMD2<Float>(repeating: .infinity), high = -low
-    let step = max(1, Float(clip.frames) / 10)
-    for frame in stride(from: Float(0), to: Float(clip.frames), by: step) {
+    let step = max(1, Float(clip.frames) / 10), all = Array(stride(from: Float(0), to: Float(clip.frames), by: step))
+    for frame in bare ? [Self.standingFrame] : all {
       body.pose(frame)
       let scene = lens(MovementScene(body: body, heat: [])), view = MovementRenderer.perspective(aspect: 1) * MovementRenderer.look(from: scene.eye, at: scene.target)
       func take(_ p: SIMD3<Float>, _ m: simd_float4x4) {
@@ -103,7 +108,7 @@ final class MovementStage {
         high = simd_max(high, at)
       }
       for i in Swift.stride(from: 0, to: body.points.count, by: 3) { take(body.points[i], view) }
-      for item in gear() where item.castsShadow {
+      for item in bare ? [] : gear() where item.castsShadow {
         let place = view * item.place, vertices = item.mesh.vertices
         for i in Swift.stride(from: 0, to: vertices.count, by: max(1, vertices.count / 900)) { take(SIMD3(vertices[i].x, vertices[i].y, vertices[i].z), place) }
       }
@@ -154,6 +159,9 @@ final class MovementStage {
     turning = false
     go(Angle(yaw: Self.views[index].yaw, pitch: Self.views[index].pitch, zoom: angle.zoom, center: angle.center))
   }
+
+  /// Turns a standing body to another side of itself.
+  func turn(to yaw: Float) { go(Angle(yaw: yaw, pitch: angle.pitch, zoom: angle.zoom, center: angle.center)) }
 
   private func go(_ to: Angle) {
     var to = to
@@ -264,7 +272,7 @@ final class MovementStage {
   }
 
   /// The height in metres that the square picture shows.
-  private var tall: Float { max(clip.header.camera.height, clip.header.camera.width) * padding / angle.zoom }
+  private var tall: Float { (bare ? 1.98 : max(clip.header.camera.height, clip.header.camera.width)) * padding / angle.zoom }
 
   func scene(aspect: Float) -> MovementScene {
     body.pose(clock)
