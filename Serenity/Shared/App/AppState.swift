@@ -1618,17 +1618,21 @@ final class AppState: ObservableObject {
 
   /// Settles a Slack proposal decided from the Suggested list, where the task was already made.
   func markSlackProposal(id: String, status: SlackProposalStatus) async {
-    guard let proposal = slackProposals.first(where: { $0.id == id }) else { return }
+    let proposal = slackProposals.first { $0.id == id }
+    // One taken back is no longer among the waiting ones.
+    guard proposal != nil || status == .pending else { return }
     do {
       let repositories = try await requireSlackRepositories()
       let now = Date()
       try repositories.proposals.updateStatus(id: id, status: status, decidedAt: now)
-      try repositories.proposals.supersedePending(
-        channelID: proposal.source.channelID,
-        threadTS: proposal.source.threadTS,
-        excluding: id,
-        at: now
-      )
+      if let proposal {
+        try repositories.proposals.supersedePending(
+          channelID: proposal.source.channelID,
+          threadTS: proposal.source.threadTS,
+          excluding: id,
+          at: now
+        )
+      }
       slackProposals = try repositories.proposals.fetchPending()
     } catch {
       AppLogger.error("Suggestions: could not settle Slack proposal: \(error.localizedDescription)")
