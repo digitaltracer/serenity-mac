@@ -185,6 +185,7 @@ final class AppState: ObservableObject {
   @Published private(set) var lastShutdownDay: String? = UserDefaults.standard.string(forKey: AppState.lastShutdownDayKey)
   @Published private(set) var snoozedAttention: [String: String] =
     UserDefaults.standard.dictionary(forKey: AppState.snoozedAttentionKey) as? [String: String] ?? [:]
+  @Published private(set) var todayOrder = TodayOrder(stored: UserDefaults.standard.dictionary(forKey: AppState.todayOrderKey))
   @Published var taskFilter = TaskWorkflowFilter()
   @Published var selectedTaskIDs: Set<String> = []
   @Published var journalDateRangeEnabled = false
@@ -402,6 +403,9 @@ final class AppState: ObservableObject {
     if keys.contains(Self.snoozedAttentionKey) {
       snoozedAttention = UserDefaults.standard.dictionary(forKey: Self.snoozedAttentionKey) as? [String: String] ?? [:]
     }
+    if keys.contains(Self.todayOrderKey) {
+      todayOrder = TodayOrder(stored: UserDefaults.standard.dictionary(forKey: Self.todayOrderKey))
+    }
   }
 
   var filteredTasks: [TaskEntity] {
@@ -543,6 +547,23 @@ final class AppState: ObservableObject {
   private func saveSnoozedAttention(_ value: [String: String]) {
     snoozedAttention = value
     SettingsSyncCoordinator.shared.setSyncable(value.isEmpty ? nil : value, forKey: Self.snoozedAttentionKey)
+  }
+
+  // MARK: Today's order
+
+  static let todayOrderKey = "serenity.today.order"
+
+  /// Keeps the order today's list was dragged into, on every device, until the day is over.
+  func setTodayOrder(_ ids: [String], now: Date = Date()) {
+    let previous = todayOrder, next = TodayOrder(day: TodayOrder.key(for: now), ids: ids)
+    guard next != previous else { return }
+    saveTodayOrder(next)
+    offerUndo("New order") { [weak self] in self?.saveTodayOrder(previous) }
+  }
+
+  private func saveTodayOrder(_ value: TodayOrder?) {
+    todayOrder = value
+    SettingsSyncCoordinator.shared.setSyncable(value?.stored, forKey: Self.todayOrderKey)
   }
 
   static func snoozeDayText(_ day: Date) -> String {
