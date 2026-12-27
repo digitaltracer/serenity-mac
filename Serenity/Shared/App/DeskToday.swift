@@ -6,6 +6,12 @@ enum DeskPage {
   static let edge: CGFloat = 44
   /// Rows reach a little past the column so that their words line up with it.
   static let rowEdge: CGFloat = 32
+  static let widest: CGFloat = 1040
+}
+
+extension View {
+  /// On a wide window the page stops growing and stays in the middle.
+  func deskColumn() -> some View { frame(maxWidth: DeskPage.widest).frame(maxWidth: .infinity) }
 }
 
 /// Today: when you will be finished, the day as blocks, and one place whose content the four tiles swap.
@@ -55,6 +61,7 @@ struct DeskTodayPage: View {
             if desk.tab == .todo || desk.tab == .journal { addBox }
           }
         }
+        .deskColumn()
       }
       .scrollIndicators(.never)
       .coordinateSpace(.named(DeskPage.space))
@@ -420,6 +427,7 @@ private struct DeskStrip: View {
           let name = Text(verbatim: stop.entry.title).look(DeskText.style(12.5, .medium)).lineLimit(1)
           ViewThatFits(in: .horizontal) {
             name.fixedSize().padding(.horizontal, 11)
+            name.fixedSize().padding(.horizontal, 5)
             if width > 88 { name.padding(.horizontal, 11) } else { Color.clear.frame(width: 1, height: 1) }
           }
           .foregroundStyle(isNext ? Color(red: 0.11, green: 0.051, blue: 0.024) : DeskLook.ink)
@@ -427,7 +435,6 @@ private struct DeskStrip: View {
         .padding(.trailing, isSmall ? 1 : 1.5)
         .frame(width: width, height: 36)
         .contentShape(Rectangle())
-            name.fixedSize().padding(.horizontal, 5)
     }
     .buttonStyle(.plain)
     .onHover { hot.over(stop.id, $0) }
