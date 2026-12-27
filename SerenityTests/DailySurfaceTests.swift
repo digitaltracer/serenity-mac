@@ -1,3 +1,4 @@
+import Combine
 import XCTest
 @testable import SerenityMac
 
@@ -139,6 +140,26 @@ final class DailySurfaceTests: XCTestCase {
     XCTAssertEqual(state.overdueTasks.map(\.id), ["late"])
     XCTAssertEqual(Set(state.todayLeft.map(\.id)), ["today", "ahead"])
     XCTAssertEqual(state.menuBarRemainingCount, 3)
+    XCTAssertEqual(state.menuBarNextChange(after: now).timeIntervalSince(soon.addingTimeInterval(1200)), 0, accuracy: 1, "the next meeting to end")
+    state.tasks.removeAll { $0.id == "ahead" }
+    XCTAssertEqual(state.menuBarNextChange(after: now), calendar.startOfDay(for: calendar.date(byAdding: .day, value: 1, to: now)!), "else the end of the day")
+  }
+
+  func testTheMenuBarNumberIsReadAgainWhenAMeetingEnds() async throws {
+    let state = makeState(), clock = MenuBarClock(appState: state), start = Date().addingTimeInterval(-600)
+    guard Calendar.current.isDateInToday(start) else { throw XCTSkip("Too close to midnight") }
+    var meeting = task(id: "ending", dueDate: start)
+    meeting.tags = [TodayBriefing.calendarTag] + CalendarEventInfo.tags(end: Date().addingTimeInterval(1.2), otherAttendees: 2)
+    state.tasks = [meeting]
+    XCTAssertEqual(state.menuBarRemainingCount, 1)
+    try await Task.sleep(for: .milliseconds(200))
+    var told = 0
+    let watch = state.objectWillChange.sink { told += 1 }
+    try await Task.sleep(for: .milliseconds(2600))
+    watch.cancel()
+    XCTAssertEqual(told, 1)
+    XCTAssertEqual(state.menuBarRemainingCount, 0)
+    XCTAssertGreaterThan(clock.timer?.fireDate ?? .distantPast, Date(), "waits for the next one")
   }
 
   func testLastSectionRoundTripsThroughDefaults() {

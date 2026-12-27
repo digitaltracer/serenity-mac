@@ -7,6 +7,7 @@ import AppKit
 struct SerenityMacApp: App {
   @NSApplicationDelegateAdaptor(SerenityMacAppDelegate.self) private var appDelegate
   @StateObject private var appState: AppState
+  private let menuBarClock: MenuBarClock
 
   init() {
     DotEnv.loadIfPresent()
@@ -14,6 +15,7 @@ struct SerenityMacApp: App {
     let state = AppState()
     NudgeResponder.shared.appState = state
     _appState = StateObject(wrappedValue: state)
+    menuBarClock = MenuBarClock(appState: state)
   }
 
   var body: some Scene {

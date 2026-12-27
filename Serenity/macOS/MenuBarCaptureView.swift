@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// The day at a glance from the menu bar, and a place to add to it without raising the app.
@@ -134,5 +135,33 @@ struct MenuBarCaptureView: View {
     NSApp.setActivationPolicy(.regular)
     NSApp.activate(ignoringOtherApps: true)
     appState.setSection(.home)
+  }
+}
+
+/// Lets the menu bar number change when a meeting or the day ends: one timer, for the next of these.
+@MainActor
+final class MenuBarClock {
+  private weak var appState: AppState?
+  private(set) var timer: Timer?
+  private var watching: Set<AnyCancellable> = []
+
+  init(appState: AppState) {
+    self.appState = appState
+    appState.$tasks.receive(on: RunLoop.main).sink { [weak self] _ in self?.wait() }.store(in: &watching)
+    // Timers stand still while the Mac sleeps.
+    NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification).receive(on: RunLoop.main).sink { [weak self] _ in self?.tell() }.store(in: &watching)
+  }
+
+  private func wait() {
+    timer?.invalidate()
+    guard let appState else { return }
+    let next = Timer(fire: appState.menuBarNextChange().addingTimeInterval(0.5), interval: 0, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.tell() } }
+    RunLoop.main.add(next, forMode: .common)
+    timer = next
+  }
+
+  private func tell() {
+    appState?.objectWillChange.send()
+    wait()
   }
 }

@@ -498,6 +498,15 @@ final class AppState: ObservableObject {
     overdueTasks.count + todayLeft.count
   }
 
+  /// When that number next changes by itself: a meeting of today ends, or the day does.
+  func menuBarNextChange(after now: Date = Date()) -> Date {
+    let calendar = Calendar.current, midnight = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now.addingTimeInterval(3600)
+    return tasks.compactMap { task in
+      guard !task.completed, WeeklyRecap.isCalendarEvent(task), let due = task.dueDate, DeskClock.isTimed(due), let end = TaskLength.interval(of: task)?.end else { return nil }
+      return end > now ? end : nil
+    }.min().map { min($0, midnight) } ?? midnight
+  }
+
   /// Open today, without the meetings that are over.
   var todayLeft: [TaskEntity] {
     let now = Date()
