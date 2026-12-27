@@ -13,6 +13,7 @@ final class PhoneSheets: ObservableObject {
     case routine(RoutineDraft)
     case write(JournalDraft)
     case goal(GoalForm)
+    case standupFormat(String)
   }
 
   @Published private(set) var sheet: Sheet?
@@ -63,6 +64,7 @@ struct PhoneSheetHost: View {
           case .routine(let draft): PhoneRoutineSheet(draft: draft)
           case .write(let draft): PhoneWriteSheet(draft: draft)
           case .goal(let form): PhoneGoalSheet(form: form)
+          case .standupFormat(let text): PhoneStandupFormatSheet(text: text)
           }
         }
         .environmentObject(sheets)

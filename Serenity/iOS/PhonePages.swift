@@ -89,7 +89,7 @@ struct PhonePagesHost: View {
     case .menu: PhoneMenuPage()
     case .search: PhoneSearchPage()
     case .goals: PhoneGoalsPage()
-    case .standup: PhoneOldPage { SectionView(section: .standup, showsPageHeader: false) }
+    case .standup: PhoneStandupPage()
     case .review: PhoneOldPage { SectionView(section: .review, showsPageHeader: false) }
     case .settings: PhoneOldPage { SectionView(section: .settings, showsPageHeader: false) }
     }
@@ -203,22 +203,22 @@ struct PhoneLinkRow: View {
 private struct PhoneMenuPage: View {
   @EnvironmentObject private var appState: AppState
   @EnvironmentObject private var pages: PhonePages
-  @State private var standupPending = 0
+  @State private var standup = " "
 
   var body: some View {
     let goals = appState.goalsOnPace()
     PhonePageBody(title: "Menu") {
       PhoneLinkRow(icon: .goals, title: "Goals", note: goals.all == 0 ? "None under way" : "\(goals.onPace) of \(goals.all) on pace") { pages.open(.goals) }
-      PhoneLinkRow(icon: .standup, title: "Stand-up", note: standupPending == 0 ? "Nothing new to say yet" : "\(standupPending) thing\(standupPending == 1 ? "" : "s") to say") { pages.open(.standup) }
+      PhoneLinkRow(icon: .standup, title: "Stand-up", note: standup) { pages.open(.standup) }
       PhoneLinkRow(icon: .review, title: "Review", note: appState.isWeeklyReviewDue ? "This week's is waiting" : "Finished for this week") { pages.open(.review) }
-      PhoneLinkRow(icon: .settings, title: "Settings", note: "\(appState.themePreference.title), nudges, keys, lock", isLast: true) { pages.open(.settings) }
+      PhoneLinkRow(icon: .settings, title: "Settings", note: appState.themePreference.title, isLast: true) { pages.open(.settings) }
       PhoneHeading("Now and then").padding(.horizontal, -8).padding(.top, 8)
       quiet("Start a focus", "On anything, for any length") { pages.startsFocus = true }
       quiet("Today, hour by hour", "Sessions and meetings, and what still fits") { pages.showsDayPlan = true }
       quiet("Close the day", appState.isShutdownDone ? "Closed. It can be opened again" : "Settle what is open and pick tomorrow's three") { appState.isShutdownPresented = true }
       quiet("Help", nil, isLast: true) { appState.openHelpCenter() }
     }
-    .task { standupPending = await appState.standupPendingCount() }
+    .task { standup = await appState.standupNote() }
   }
 
   private func quiet(_ title: String, _ note: String?, isLast: Bool = false, _ run: @escaping () -> Void) -> some View {
