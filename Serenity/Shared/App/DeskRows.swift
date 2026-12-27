@@ -267,7 +267,7 @@ struct DeskTaskRow: View {
         Button("Someday") { move(.someday) }
         Menu("Hide until") {
           Button("Tomorrow") { Task { await appState.snoozeTask(id: task.id, until: Snooze.tomorrow()) } }
-          Button("Next week") { Task { await appState.snoozeTask(id: task.id, until: Snooze.nextWeek()) } }
+          Button("Next week") { Task { await appState.snoozeTask(id: task.id, until: PhoneTaskList.nextWeek()) } }
         }
       }
       Divider()
