@@ -26,12 +26,14 @@
 		A00000000000000000000238 /* DayShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000237 /* DayShape.swift */; };
 		A0000000000000000000025A /* TaskDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000259 /* TaskDraft.swift */; };
 		A00000000000000000000257 /* PlanShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000256 /* PlanShape.swift */; };
+		A00000000000000000000267 /* MonthShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000266 /* MonthShape.swift */; };
 		A00000000000000000000250 /* TodayOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024F /* TodayOrder.swift */; };
 		A0000000000000000000024D /* TaskLength.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024C /* TaskLength.swift */; };
 		A000000000000000000001EF /* DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EE /* DayPlan.swift */; };
 		A00000000000000000000239 /* DayShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000237 /* DayShape.swift */; };
 		A0000000000000000000025B /* TaskDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000259 /* TaskDraft.swift */; };
 		A00000000000000000000258 /* PlanShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000256 /* PlanShape.swift */; };
+		A00000000000000000000268 /* MonthShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000266 /* MonthShape.swift */; };
 		A00000000000000000000251 /* TodayOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024F /* TodayOrder.swift */; };
 		A0000000000000000000024E /* TaskLength.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024C /* TaskLength.swift */; };
 		A000000000000000000001ED /* AppState+Nudges.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EB /* AppState+Nudges.swift */; };
@@ -333,6 +335,7 @@
 		A00000000000000000000237 /* DayShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayShape.swift; sourceTree = "<group>"; };
 		A00000000000000000000259 /* TaskDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskDraft.swift; sourceTree = "<group>"; };
 		A00000000000000000000256 /* PlanShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanShape.swift; sourceTree = "<group>"; };
+		A00000000000000000000266 /* MonthShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthShape.swift; sourceTree = "<group>"; };
 		A0000000000000000000024F /* TodayOrder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayOrder.swift; sourceTree = "<group>"; };
 		A0000000000000000000024C /* TaskLength.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskLength.swift; sourceTree = "<group>"; };
 		A000000000000000000001EB /* AppState+Nudges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Nudges.swift"; sourceTree = "<group>"; };
@@ -606,6 +609,7 @@
 				A00000000000000000000237 /* DayShape.swift */,
 				A00000000000000000000259 /* TaskDraft.swift */,
 				A00000000000000000000256 /* PlanShape.swift */,
+				A00000000000000000000266 /* MonthShape.swift */,
 				A0000000000000000000024F /* TodayOrder.swift */,
 				A0000000000000000000024C /* TaskLength.swift */,
 				A000000000000000000001EB /* AppState+Nudges.swift */,
@@ -1050,6 +1054,7 @@
 				A00000000000000000000239 /* DayShape.swift in Sources */,
 				A0000000000000000000025B /* TaskDraft.swift in Sources */,
 				A00000000000000000000258 /* PlanShape.swift in Sources */,
+				A00000000000000000000268 /* MonthShape.swift in Sources */,
 				A00000000000000000000251 /* TodayOrder.swift in Sources */,
 				A0000000000000000000024E /* TaskLength.swift in Sources */,
 				A000000000000000000001EC /* AppState+Nudges.swift in Sources */,
@@ -1165,6 +1170,7 @@
 				A00000000000000000000238 /* DayShape.swift in Sources */,
 				A0000000000000000000025A /* TaskDraft.swift in Sources */,
 				A00000000000000000000257 /* PlanShape.swift in Sources */,
+				A00000000000000000000267 /* MonthShape.swift in Sources */,
 				A00000000000000000000250 /* TodayOrder.swift in Sources */,
 				A0000000000000000000024D /* TaskLength.swift in Sources */,
 				A000000000000000000001ED /* AppState+Nudges.swift in Sources */,
