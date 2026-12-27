@@ -68,6 +68,8 @@
 		A00000000000000000000097 /* RateGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000037 /* RateGuard.swift */; };
 		A00000000000000000000098 /* SecurityAuditRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000038 /* SecurityAuditRepository.swift */; };
 		A00000000000000000000099 /* SerenityDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000039 /* SerenityDesignSystem.swift */; };
+		A00000000000000000000241 /* SerenityIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000240 /* SerenityIcons.swift */; };
+		A0000000000000000000023E /* SerenityLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000023D /* SerenityLook.swift */; };
 		A0000000000000000000009A /* SerenityMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000003A /* SerenityMacApp.swift */; };
 		A0000000000000000000009B /* DotEnv.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000040 /* DotEnv.swift */; };
 		A000000000000000000000A0 /* AppLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000020 /* AppLogger.swift */; };
@@ -96,6 +98,8 @@
 		A000000000000000000000B7 /* RateGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000037 /* RateGuard.swift */; };
 		A000000000000000000000B8 /* SecurityAuditRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000038 /* SecurityAuditRepository.swift */; };
 		A000000000000000000000B9 /* SerenityDesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000039 /* SerenityDesignSystem.swift */; };
+		A00000000000000000000242 /* SerenityIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000240 /* SerenityIcons.swift */; };
+		A0000000000000000000023F /* SerenityLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000023D /* SerenityLook.swift */; };
 		A000000000000000000000BA /* SerenityIOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000003B /* SerenityIOSApp.swift */; };
 		A000000000000000000000BB /* DotEnv.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000040 /* DotEnv.swift */; };
 		A000000000000000000000C0 /* GoogleSignIn in Frameworks */ = {isa = PBXBuildFile; productRef = A000000000000000000000C2 /* GoogleSignIn */; };
@@ -344,6 +348,8 @@
 		A00000000000000000000037 /* RateGuard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RateGuard.swift; sourceTree = "<group>"; };
 		A00000000000000000000038 /* SecurityAuditRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecurityAuditRepository.swift; sourceTree = "<group>"; };
 		A00000000000000000000039 /* SerenityDesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerenityDesignSystem.swift; sourceTree = "<group>"; };
+		A00000000000000000000240 /* SerenityIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerenityIcons.swift; sourceTree = "<group>"; };
+		A0000000000000000000023D /* SerenityLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerenityLook.swift; sourceTree = "<group>"; };
 		A0000000000000000000003A /* SerenityMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerenityMacApp.swift; sourceTree = "<group>"; };
 		A0000000000000000000003B /* SerenityIOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerenityIOSApp.swift; sourceTree = "<group>"; };
 		A0000000000000000000003C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -675,6 +681,8 @@
 				A000000000000000000001D2 /* WorkoutSharedViews.swift */,
 				A00000000000000000000234 /* ExercisePickerView.swift */,
 				A00000000000000000000039 /* SerenityDesignSystem.swift */,
+				A00000000000000000000240 /* SerenityIcons.swift */,
+				A0000000000000000000023D /* SerenityLook.swift */,
 			);
 			path = UI;
 			sourceTree = "<group>";
@@ -1062,6 +1070,8 @@
 				A00000000000000000000097 /* RateGuard.swift in Sources */,
 				A00000000000000000000098 /* SecurityAuditRepository.swift in Sources */,
 				A00000000000000000000099 /* SerenityDesignSystem.swift in Sources */,
+				A00000000000000000000241 /* SerenityIcons.swift in Sources */,
+				A0000000000000000000023E /* SerenityLook.swift in Sources */,
 				A0000000000000000000009A /* SerenityMacApp.swift in Sources */,
 				A000000000000000000000D1 /* SettingsSyncCoordinator.swift in Sources */,
 				A000000000000000000000E1 /* CloudSyncStateStore.swift in Sources */,
@@ -1188,6 +1198,8 @@
 				A000000000000000000000B7 /* RateGuard.swift in Sources */,
 				A000000000000000000000B8 /* SecurityAuditRepository.swift in Sources */,
 				A000000000000000000000B9 /* SerenityDesignSystem.swift in Sources */,
+				A00000000000000000000242 /* SerenityIcons.swift in Sources */,
+				A0000000000000000000023F /* SerenityLook.swift in Sources */,
 				A000000000000000000000BA /* SerenityIOSApp.swift in Sources */,
 				A000000000000000000000D2 /* SettingsSyncCoordinator.swift in Sources */,
 				A000000000000000000000E2 /* CloudSyncStateStore.swift in Sources */,
