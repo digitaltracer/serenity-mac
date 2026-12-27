@@ -99,7 +99,6 @@ enum PhoneSky {
 
 /// The date, and the way to search and the menu.
 struct PhoneTopBar: View {
-  @EnvironmentObject private var appState: AppState
   @EnvironmentObject private var pages: PhonePages
   let now: Date
 
@@ -109,7 +108,7 @@ struct PhoneTopBar: View {
         .look(PhoneText.date).opacity(0.8).lineLimit(1).minimumScaleFactor(0.7)
         .accessibilityAddTraits(.isHeader)
       Spacer()
-      button(.find, "Search") { appState.openGlobalSearch() }
+      button(.find, "Search") { pages.open(.search) }
       button(.menu, "Menu: goals, stand-up, review, settings") { pages.open(.menu) }
     }
   }

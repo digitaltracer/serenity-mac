@@ -87,7 +87,7 @@ struct PhonePagesHost: View {
   private func content(_ page: PhonePages.Page) -> some View {
     switch page {
     case .menu: PhoneMenuPage()
-    case .search: EmptyView()
+    case .search: PhoneSearchPage()
     case .goals: PhoneOldPage { PhoneGoalsView() }
     case .standup: PhoneOldPage { SectionView(section: .standup, showsPageHeader: false) }
     case .review: PhoneOldPage { SectionView(section: .review, showsPageHeader: false) }
