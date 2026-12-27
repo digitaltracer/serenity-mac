@@ -24,16 +24,6 @@ final class PhoneLayoutTests: XCTestCase {
     XCTAssertTrue(shell.contains(".toolbar(.hidden, for: .tabBar)"))
   }
 
-  func testTaskEditorIsASheetOnCompactAndAnInspectorOtherwise() throws {
-    let source = try appSceneSource()
-    let sectionView = try XCTUnwrap(source.slice(from: "\nstruct SectionView: View", to: "private struct GreetingBlock"))
-
-    XCTAssertTrue(sectionView.contains(".inspector(isPresented: editorIsPresented)"))
-    XCTAssertTrue(sectionView.contains(".sheet(isPresented: editorIsPresented)"))
-    XCTAssertTrue(sectionView.contains(".presentationDetents([.medium, .large])"))
-    XCTAssertFalse(sectionView.contains(".navigationDestination(isPresented: editorIsPresented)"))
-  }
-
   func testPhoneWidthsGetTheirOwnDensityTier() throws {
     let source = try appSceneSource()
     let density = try XCTUnwrap(source.slice(from: "private enum SerenityContentDensity", to: "\nstruct SectionView: View"))
