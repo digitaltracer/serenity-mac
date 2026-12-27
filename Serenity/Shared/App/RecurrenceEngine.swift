@@ -30,8 +30,11 @@ enum RecurrenceEngine {
 
     // `Calendar` clamps overflowing days, so Jan 31 + 1 month lands on the last
     // day of February rather than spilling into March.
-    guard let next = calendar.date(byAdding: component, value: interval, to: date) else {
+    guard var next = calendar.date(byAdding: component, value: interval, to: date) else {
       return nil
+    }
+    if pattern.weekdaysOnly == true {
+      while calendar.isDateInWeekend(next), let later = calendar.date(byAdding: .day, value: 1, to: next) { next = later }
     }
 
     if let endDate = pattern.endDate, next > endDate {

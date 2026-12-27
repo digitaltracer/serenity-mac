@@ -106,6 +106,19 @@ final class RoutineStreakTests: XCTestCase {
     XCTAssertFalse(result.lastSevenDays.contains(.missed))
   }
 
+  func testBarsOutsideTheCountedWeekAreMarkedOnlyWhenAWeekIsCounted() {
+    // Today is Wednesday the 11th: the seven days begin on the 5th, the counted week on Monday the 9th.
+    let marks: [(Int, Int, RoutineCheckStatus)] = [(11, 5, .done), (11, 6, .done), (11, 9, .done), (11, 10, .done)]
+    let weekly = summary(marks, schedule: .timesPerWeek(3), created: date(10, 1)), daily = summary(marks, schedule: .daily, created: date(10, 1))
+
+    XCTAssertEqual(weekly.bars.map(\.mark), weekly.lastSevenDays)
+    XCTAssertEqual(weekly.bars.map(\.isBeforeThisWeek), [true, true, true, true, false, false, false])
+    XCTAssertEqual(weekly.bars.filter { $0.mark == .done && !$0.isBeforeThisWeek }.count, weekly.weekProgress?.done)
+    XCTAssertEqual(weekly.bars.filter { $0.mark == .done }.count, 4)
+    XCTAssertFalse(daily.bars.contains(where: \.isBeforeThisWeek))
+    XCTAssertEqual(daily.bars.map(\.isToday), Array(repeating: false, count: 6) + [true])
+  }
+
   func testTimesAWeekResetsAfterAShortWeek() {
     let result = summary([(11, 2, .done)], schedule: .timesPerWeek(3), created: date(10, 1))
 
