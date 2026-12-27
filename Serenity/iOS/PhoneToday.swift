@@ -671,6 +671,7 @@ private struct PhoneTodayJournal: View {
         TextField("", text: $text, prompt: Text("Write about today").foregroundStyle(PhoneLook.dim), axis: .vertical)
           .look(SerenityLook.TextStyle(size: 19, tracking: -0.015))
           .foregroundStyle(PhoneLook.ink)
+          .tint(PhoneLook.sun)
           .lineLimit(2...8)
           .focused($isWriting)
           .accessibilityLabel("Write about today")

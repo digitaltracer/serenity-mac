@@ -499,6 +499,7 @@ struct PhoneCaptureOverlay: View {
       TextField("", text: $model.text, prompt: Text(prompt).foregroundStyle(PhoneLook.dim), axis: .vertical)
         .look(SerenityLook.TextStyle(size: 19, tracking: -0.015))
         .foregroundStyle(PhoneLook.ink)
+        .tint(PhoneLook.sun)
         .lineLimit(2...7)
         .focused($fieldFocused)
         .submitLabel(.send)
@@ -778,6 +779,7 @@ private struct PhoneFoundRow: View {
     VStack(alignment: .leading, spacing: 10) {
       if item.kind != .taskDone {
         TextField(item.kind == .task || item.kind == .journal ? "What is it?" : "A note, if you like", text: $item.text, axis: .vertical)
+          .tint(PhoneLook.sun)
           .look(PhoneText.body)
           .foregroundStyle(PhoneLook.ink)
           .lineLimit(1...6)
@@ -798,7 +800,7 @@ private struct PhoneFoundRow: View {
             ForEach(context.goals, id: \.id) { goal in Button(goal.title) { item.goalId = goal.id } }
           }
           .modifier(PhoneChip(isOn: true))
-          TextField("Amount", value: $item.amount, format: .number).keyboardType(.decimalPad).frame(width: 64).modifier(PhoneChip(isOn: false))
+          TextField("Amount", value: $item.amount, format: .number).keyboardType(.decimalPad).tint(PhoneLook.sun).frame(width: 64).modifier(PhoneChip(isOn: false))
         case .routineDone:
           Menu(context.routines.first { $0.id == item.routineId }?.title ?? "Choose a routine") {
             ForEach(context.routines, id: \.id) { routine in Button(routine.title) { item.routineId = routine.id } }

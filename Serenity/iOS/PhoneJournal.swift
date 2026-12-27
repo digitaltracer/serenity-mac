@@ -23,7 +23,7 @@ struct PhoneJournalView: View {
     let days = Set(written.map { Calendar.current.startOfDay(for: $0.date) }).count, day = touched.map { month.days[$0] }
     return PhoneLandPage(
       now: now,
-      line: day.map { line($0, now: now) } ?? "written in \(now.formatted(.dateTime.month(.wide))), \(written.count) entr\(written.count == 1 ? "y" : "ies")",
+      line: day.map { line($0, now: now) } ?? "written in \(now.formatted(.dateTime.month(.wide))), \(written.isEmpty ? "no" : "\(written.count)") entr\(written.count == 1 ? "y" : "ies")",
       labels: month.labels(now: now),
       pose: .place(touched.map(MonthShape.u(day:)) ?? last, warm: MonthShape.u(day: 20)...1),
       hill: month.wordsHill,
