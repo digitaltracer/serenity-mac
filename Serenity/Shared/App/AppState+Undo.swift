@@ -6,6 +6,7 @@ enum UndoSubject: Hashable {
   case goal(String)
   case routine(String)
   case entry(String)
+  case project(String)
   case focus(String)
   /// By its week.
   case review(String)
@@ -19,6 +20,7 @@ extension AppState {
     /// With its ticks and workouts, since deleting a routine takes those too.
     case routine(String, RoutineEntity?, [RoutineCheckEntity], [WorkoutEntity])
     case entry(String, JournalEntryEntity?)
+    case project(String, ProjectEntity?)
     case focus(String, FocusBlockEntity?)
     case review(String, WeeklyReviewEntity?)
   }
@@ -67,6 +69,7 @@ extension AppState {
     case .goal(let id): .goal(id, nil)
     case .routine(let id): .routine(id, nil, [], [])
     case .entry(let id): .entry(id, nil)
+    case .project(let id): .project(id, nil)
     case .focus(let id): .focus(id, nil)
     case .review(let week): .review(week, nil)
     }
@@ -78,6 +81,7 @@ extension AppState {
     case .goal(let id): .goal(id, goals.first { $0.id == id })
     case .routine(let id): .routine(id, routines.first { $0.id == id }, routineChecks.filter { $0.routineId == id }, workouts.filter { $0.routineId == id })
     case .entry(let id): .entry(id, journalEntries.first { $0.id == id })
+    case .project(let id): .project(id, projects.first { $0.id == id })
     case .focus(let id): .focus(id, focusBlocks.first { $0.id == id })
     case .review(let week): .review(week, weeklyReview(forWeek: week))
     }
@@ -134,6 +138,14 @@ extension AppState {
             if exists { try await saveJournalEntry(old) } else { try await createJournalEntry(old) }
           } else if exists {
             try await deleteJournalEntry(id: id, in: profile)
+          }
+        case .project(let id, let old):
+          let exists = projects.contains { $0.id == id }
+          if var old {
+            old.updatedAt = now
+            if exists { try await saveProject(old) } else { try await createProject(old) }
+          } else if exists {
+            try await deleteProject(id: id, in: profile)
           }
         case .focus(let id, let old):
           if var old {

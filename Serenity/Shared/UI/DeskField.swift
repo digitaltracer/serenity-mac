@@ -2,8 +2,9 @@ import SwiftUI
 
 /// Every place on the Mac's new pages that takes typing.
 enum DeskFieldID: Hashable {
-  case add, find, project
-  case title(String), notes(String), step(String), tags(String), comment(String)
+  case add, find, project, wanted
+  case projectName(String), projectAbout(String)
+  case title(String), notes(String), step(String), stepName(String), tags(String), comment(String)
   case entry(String), entryTitle(String)
   case journalFind
   /// A field that only its own page knows.

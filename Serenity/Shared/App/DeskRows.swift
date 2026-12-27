@@ -4,6 +4,7 @@ import SwiftUI
 struct DeskRowGround<Content: View>: View {
   let row: DeskModel.Row?
   var hotID: String?
+  var isPicked = false
   /// Rows with their own click, such as routines, are not opened here.
   @ViewBuilder let content: (_ isActive: Bool) -> Content
 
@@ -36,7 +37,7 @@ struct DeskRowGround<Content: View>: View {
   }
 
   private func ground(isOpen: Bool, isSelected: Bool) -> Color {
-    isOpen ? DeskLook.raised : isSelected ? DeskLook.selected : isOver ? DeskLook.hover : .clear
+    isOpen ? DeskLook.raised : isPicked ? DeskLook.accent.opacity(0.13) : isSelected ? DeskLook.selected : isOver ? DeskLook.hover : .clear
   }
 }
 
@@ -92,10 +93,28 @@ private struct DeskDragging: ViewModifier {
   }
 }
 
+/// A click opens the row; with Command it chooses it, to change several at once.
+private struct DeskRowTap: ViewModifier {
+  let canPick: Bool
+  let open: () -> Void
+  let pick: () -> Void
+
+  func body(content: Content) -> some View {
+#if os(macOS)
+    content
+      .onTapGesture(perform: open)
+      .highPriorityGesture(TapGesture().modifiers(.command).onEnded(pick), including: canPick ? .all : .subviews)
+#else
+    content.onTapGesture(perform: open)
+#endif
+  }
+}
+
 // MARK: - A task
 
 struct DeskTaskRow: View {
-  enum Place { case today, later, done }
+  /// `earlier` is done as well, but on a day that has to be named.
+  enum Place { case today, later, done, earlier }
 
   let task: TaskEntity
   var place = Place.today
@@ -103,23 +122,28 @@ struct DeskTaskRow: View {
   /// The hour of the focus booked for it, when it has no time of its own.
   var bookedHour: Double?
   var canOrder = false
+  /// Several can be chosen on this page: Command and click, or from the row's menu.
+  var canPick = false
+  /// Off where every row is of the same project.
+  var namesProject = true
 
   @EnvironmentObject private var appState: AppState
   @EnvironmentObject private var desk: DeskModel
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private var isMeeting: Bool { WeeklyRecap.isCalendarEvent(task) }
+  private var isBehind: Bool { place == .done || place == .earlier }
 
   var body: some View {
     let row = DeskModel.Row.task(task.id)
-    DeskRowGround(row: row, hotID: task.id) { isActive in
+    DeskRowGround(row: row, hotID: task.id, isPicked: desk.picked.contains(task.id)) { isActive in
       if desk.open == row { DeskOpenTask(task: task) } else { line(isActive).modifier(DeskDragging(task: task, isOn: canOrder)) }
     }
     .contextMenu { menu }
   }
 
   private func line(_ isActive: Bool) -> some View {
-    let isDone = task.completed || place == .done || desk.ticking.contains(task.id), detail = detail
+    let isDone = task.completed || isBehind || desk.ticking.contains(task.id), detail = detail
     return HStack(spacing: 13) {
       mark(isDone)
       HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -135,14 +159,20 @@ struct DeskTaskRow: View {
     .padding(.horizontal, 14)
     .frame(minHeight: 44)
     .contentShape(Rectangle())
-    .onTapGesture { open() }
+    .modifier(DeskRowTap(canPick: canPick && !isMeeting, open: open, pick: { desk.pick(task.id) }))
     .animation(.easeOut(duration: 0.3), value: isDone)
     .accessibilityElement(children: .contain)
     .accessibilityLabel([task.title, detail?.text, DeskClock.length(TaskLength.minutes(of: task))].compactMap { $0 }.joined(separator: ", "))
     .accessibilityAction(named: "Open", open)
   }
 
-  private func open() { withAnimation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.3), reduceMotion)) { desk.show(.task(task.id)) } }
+  private func open() {
+#if os(iOS)
+    // A finger has no Command key: once one is chosen, a tap chooses the next.
+    if canPick, !isMeeting, !desk.picked.isEmpty { return desk.pick(task.id) }
+#endif
+    withAnimation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.3), reduceMotion)) { desk.show(.task(task.id)) }
+  }
 
   @ViewBuilder
   private func mark(_ isDone: Bool) -> some View {
@@ -158,17 +188,17 @@ struct DeskTaskRow: View {
   private var isRunning: Bool { place == .today && appState.isFocusing(onTask: task.id) }
 
   private var hour: Double? {
-    if place == .done, !isMeeting { return task.completedAt.map { DeskClock.hour(of: $0) } }
+    if isBehind, !isMeeting { return task.completedAt.map { DeskClock.hour(of: $0) } }
     guard let due = task.dueDate, DeskClock.isTimed(due), place != .today || Calendar.current.isDateInToday(due) else { return bookedHour }
     return DeskClock.hour(of: due)
   }
 
   private var facts: some View {
     HStack(spacing: 18) {
-      if let project = appState.projects.first(where: { $0.id == task.projectId }) { Text(verbatim: project.name).foregroundStyle(DeskLook.dim).frame(maxWidth: 130, alignment: .trailing).fixedSize(horizontal: true, vertical: false) }
-      Text(verbatim: isRunning ? "Now" : isAllDay ? "All day" : hour.map(DeskClock.short) ?? DeskClock.length(TaskLength.minutes(of: task)))
+      if namesProject, let project = appState.projects.first(where: { $0.id == task.projectId }) { Text(verbatim: project.name).foregroundStyle(DeskLook.dim).frame(maxWidth: 130, alignment: .trailing).fixedSize(horizontal: true, vertical: false) }
+      Text(verbatim: isRunning ? "Now" : place == .earlier ? (task.completedAt ?? task.updatedAt).formatted(.dateTime.day().month(.abbreviated)) : isAllDay ? "All day" : hour.map(DeskClock.short) ?? DeskClock.length(TaskLength.minutes(of: task)))
         .monospacedDigit()
-        .foregroundStyle(hour != nil && place != .done ? DeskLook.ink : DeskLook.dim)
+        .foregroundStyle(hour != nil && !isBehind ? DeskLook.ink : DeskLook.dim)
         .frame(width: 74, alignment: .trailing)
     }
     .look(DeskText.detail)
@@ -199,7 +229,8 @@ struct DeskTaskRow: View {
 
   private func focus() {
     desk.close()
-    Task { await appState.deskFocus(task.id) }
+    // The clock is on Today.
+    Task { await appState.deskFocus(task.id); if appState.selectedSection != .home { appState.setSection(.home) } }
   }
 
   private func move(_ day: AppState.DeskDay) {
@@ -211,7 +242,8 @@ struct DeskTaskRow: View {
   /// One thing about it, the one that matters most.
   private var detail: (text: String, isLate: Bool)? {
     let today = Calendar.current.startOfDay(for: Date())
-    if !isMeeting, let due = task.dueDate, due < today, !task.completed { return (DeskWords.late(due), true) }
+    if !isMeeting, let due = task.dueDate, due < today, !task.completed, place != .later { return (DeskWords.late(due), true) }
+    if place == .later, Snooze.isSnoozed(task.tags) { return ("Hidden until then", false) }
     if isMeeting { return CalendarEventInfo.otherAttendees(of: task).flatMap { $0 > 0 ? ("with \($0) other\($0 == 1 ? "" : "s")", false) : nil } }
     if !task.subtasks.isEmpty { return ("\(task.subtasks.filter(\.completed).count) of \(task.subtasks.count) steps", false) }
     if let pattern = task.recurring { return (DeskWords.repeats(pattern), false) }
@@ -222,7 +254,8 @@ struct DeskTaskRow: View {
 
   @ViewBuilder
   private var menu: some View {
-    Button("Open") { open() }
+    Button("Open") { desk.show(.task(task.id)) }
+    if canPick, !isMeeting { Button(desk.picked.contains(task.id) ? "Leave out of the choice" : "Choose several") { desk.pick(task.id) } }
     if !isMeeting {
       Button(task.completed ? "Not done" : "Done") { desk.tick(task.id, in: appState, calm: reduceMotion) }
       if !task.completed {
@@ -245,8 +278,10 @@ struct DeskTaskRow: View {
 
 // MARK: - The task, open
 
-private struct DeskOpenTask: View {
+struct DeskOpenTask: View {
   let task: TaskEntity
+  /// On the small card in Plan, which says when it is and closes by a click beside it.
+  let isCard: Bool
   @EnvironmentObject private var appState: AppState
   @EnvironmentObject private var desk: DeskModel
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -255,10 +290,12 @@ private struct DeskOpenTask: View {
   @State private var notes: String
   @State private var tags: String
   @State private var step = ""
+  @State private var stepName = ""
   @State private var hoverStep: String?
 
-  init(task: TaskEntity) {
+  init(task: TaskEntity, isCard: Bool = false) {
     self.task = task
+    self.isCard = isCard
     _title = State(initialValue: task.title)
     _notes = State(initialValue: task.description ?? "")
     _tags = State(initialValue: AppState.ownWords(task.tags).joined(separator: ", "))
@@ -288,7 +325,8 @@ private struct DeskOpenTask: View {
             return true
           })
         }
-        about.padding(.top, 4)
+        if isCard { Text(verbatim: when).look(DeskText.detail).foregroundStyle(DeskLook.dim).padding(.top, 3) }
+        about.padding(.top, isCard ? 8 : 4)
         if !isMeeting {
           steps.padding(.top, 10)
           DeskComments(task: task).padding(.top, 8)
@@ -332,19 +370,39 @@ private struct DeskOpenTask: View {
     VStack(alignment: .leading, spacing: 0) {
       ForEach(task.subtasks.sorted { $0.order < $1.order }) { item in
         HStack(spacing: 11) {
-          Button { Task { await appState.toggleSubtask(taskID: task.id, subtaskID: item.id) } } label: {
-            HStack(spacing: 11) {
-              DeskTick(isOn: item.completed, size: 16)
-              Text(verbatim: item.title).look(DeskText.body).foregroundStyle(item.completed ? DeskLook.dim : DeskLook.ink).multilineTextAlignment(.leading)
-              Spacer(minLength: 0)
-            }
+          if desk.focus == .stepName(item.id) {
+            DeskTick(isOn: item.completed, size: 16)
+            DeskField(id: .stepName(item.id), text: $stepName, focus: $desk.focus, placeholder: "Name of the step", key: { key in
+              guard key == .enter else { return false }
+              desk.focus = nil
+              return true
+            })
             .frame(minHeight: 30)
-            .contentShape(Rectangle())
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel("\(item.title), \(item.completed ? "done" : "not done")")
-          DeskIconButton(icon: .close, label: "Remove \(item.title)", size: 26, iconSize: 14, hint: "Remove") { Task { await appState.deskRemoveStep(task.id, item.id) } }
+          } else {
+            Button { Task { await appState.toggleSubtask(taskID: task.id, subtaskID: item.id) } } label: {
+              HStack(spacing: 11) {
+                DeskTick(isOn: item.completed, size: 16)
+                Text(verbatim: item.title).look(DeskText.body).foregroundStyle(item.completed ? DeskLook.dim : DeskLook.ink).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+              }
+              .frame(minHeight: 30)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(item.title), \(item.completed ? "done" : "not done")")
+            HStack(spacing: 0) {
+              DeskIconButton(icon: .pen, label: "Rename \(item.title)", size: 26, iconSize: 14, hint: "Rename") { stepName = item.title; desk.focus = .stepName(item.id) }
+              DeskIconButton(icon: .close, label: "Remove \(item.title)", size: 26, iconSize: 14, hint: "Remove") { Task { await appState.deskRemoveStep(task.id, item.id) } }
+            }
+#if os(macOS)
             .opacity(hoverStep == item.id ? 1 : 0)
+#endif
+          }
+        }
+        .onChange(of: desk.focus) { old, now in
+          guard old == .stepName(item.id), now != old, stepName != item.title else { return }
+          let name = stepName
+          Task { await appState.deskRenameStep(task.id, item.id, name) }
         }
         .onHover { hoverStep = $0 ? item.id : hoverStep == item.id ? nil : hoverStep }
       }
@@ -362,11 +420,18 @@ private struct DeskOpenTask: View {
     }
   }
 
+  private var when: String {
+    guard let due = task.dueDate else { return "No day yet" }
+    let day = DeskClock.day(due), start = DeskClock.hour(of: due)
+    return DeskClock.isTimed(due) ? "\(day), \(DeskClock.short(start)) to \(DeskClock.full(start + TaskLength.minutes(of: task) / 60))" : "\(day), \(isMeeting ? "all day" : "any time")"
+  }
+
   private var foot: some View {
-    HStack(alignment: .bottom, spacing: 6) {
+    let layout = isCard ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: .bottom, spacing: 6))
+    return layout {
       if isMeeting, let due = task.dueDate {
         let start = DeskClock.hour(of: due)
-        Text(DeskClock.isTimed(due) ? "\(DeskClock.short(start)) to \(DeskClock.full(start + TaskLength.minutes(of: task) / 60)), from your calendar" : "All day, from your calendar")
+        Text(isCard ? "From your calendar" : DeskClock.isTimed(due) ? "\(DeskClock.short(start)) to \(DeskClock.full(start + TaskLength.minutes(of: task) / 60)), from your calendar" : "All day, from your calendar")
           .look(DeskText.detail).foregroundStyle(DeskLook.dim).frame(height: 30)
       } else {
         SerenityFlowLayout(spacing: 6) {
@@ -382,15 +447,16 @@ private struct DeskOpenTask: View {
           .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(DeskLook.hairline, lineWidth: 1).allowsHitTesting(false))
         }
       }
-      Spacer(minLength: 8)
+      if !isCard { Spacer(minLength: 8) }
       HStack(spacing: 4) {
         if !isMeeting {
-          if !task.completed { DeskIconButton(icon: .focus, label: "Focus") { shut(); Task { await appState.deskFocus(task.id) } } }
+          if !task.completed { DeskIconButton(icon: .focus, label: "Focus") { shut(); Task { await appState.deskFocus(task.id); if appState.selectedSection != .home { appState.setSection(.home) } } } }
           DeskIconButton(icon: .bin, label: "Delete") { withAnimation { desk.delete(task.id, in: appState) } }
         }
-        Button("Close", action: shut).buttonStyle(DeskQuietStyle(look: .filled)).padding(.leading, 4)
+        if !isCard { Button("Close", action: shut).buttonStyle(DeskQuietStyle(look: .filled)).padding(.leading, 4) }
       }
       .fixedSize()
+      .padding(.leading, isCard ? -7 : 0)
     }
   }
 

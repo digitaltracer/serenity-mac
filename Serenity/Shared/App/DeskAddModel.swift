@@ -32,7 +32,14 @@ final class DeskAddModel: ObservableObject {
   @Published private(set) var note: String?
   @Published var choosesPhotos = false
 
+  /// What a new task on this page has when nothing else is said.
+  struct About: Equatable {
+    var projectID: String?
+    var isUndated = false
+  }
+
   weak var appState: AppState?
+  var about = About() { didSet { if about != oldValue, !isFound { read() } } }
   var isJournal = false { didSet { if isJournal != oldValue { typed() } } }
 
   let recorder = VoiceRecorder()
@@ -71,7 +78,10 @@ final class DeskAddModel: ObservableObject {
       if chosen.day == .someday { draft.tags.append(AppState.somedayTag) }
     case nil: break
     }
-    if let hour = chosen.hour { draft.hour = hour }
+    if let hour = chosen.hour {
+      draft.hour = hour
+      if hour != nil, chosen.day == nil { draft.isUndated = false }
+    }
     if let minutes = chosen.minutes { draft.minutes = minutes }
     if let project = chosen.project { draft.projectID = project }
     if let priority = chosen.priority { draft.priority = priority }
@@ -142,7 +152,16 @@ final class DeskAddModel: ObservableObject {
     }
     // The same line keeps its row while it is being typed.
     for i in next.indices where i < things.count && next[i].isTask && things[i].isTask { next[i].id = things[i].id }
-    things = next
+    things = next.map(placed)
+  }
+
+  private func placed(_ thing: DeskThing) -> DeskThing {
+    guard case .task(var draft) = thing.kind else { return thing }
+    var thing = thing
+    if draft.projectID == nil { draft.projectID = about.projectID }
+    if about.isUndated, draft.day == nil, draft.hour == nil, draft.repeats == nil { draft.isUndated = true }
+    thing.kind = .task(draft)
+    return thing
   }
 
   func leaveOut(_ id: String) {
@@ -225,7 +244,8 @@ final class DeskAddModel: ObservableObject {
     return found.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
   }
 
-  private func take(_ items: [DeskThing], from source: String?) {
+  private func take(_ found: [DeskThing], from source: String?) {
+    let items = found.map(placed)
     self.source = source
     marks = []
     if items.count == 1, let only = items.first, case .task(let draft) = only.kind {

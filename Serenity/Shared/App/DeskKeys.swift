@@ -19,25 +19,24 @@ extension DeskModel {
     }
     if press.key == .escape { return escape() }
 
-    let isToday = appState.selectedSection == .home, hasRows = isToday || appState.selectedSection == .journal
+    let section = appState.selectedSection ?? .home, hasRows = [.home, .actionHub, .projects, .journal].contains(section)
     if press.command {
       switch press.key {
       case .letter("j") where !press.shift:
-        if appState.selectedSection == .journal {
-          focus = .add
-          return true
+        // Tasks, projects and Journal have the box too, and nothing beside it.
+        if section == .home || !hasRows {
+          appState.setSection(.home)
+          turn(to: tab == .journal ? .todo : .journal)
         }
-        appState.setSection(.home)
-        turn(to: tab == .journal ? .todo : .journal)
         focus = .add
         return true
       case .letter("z") where !press.shift && !isTyping && appState.undoToast != nil:
         Task { await appState.performUndo() }
         return true
-      case .enter where isToday && focus != .add:
+      case .enter where hasRows && focus != .add:
         guard case .task(let id) = selected, let task = appState.task(id), !task.completed, !WeeklyRecap.isCalendarEvent(task) else { return false }
         close()
-        Task { if let block = appState.activeFocusBlock { await appState.finishFocusBlock(id: block.id) } else { await appState.deskFocus(id) } }
+        Task { if let block = appState.activeFocusBlock { await appState.finishFocusBlock(id: block.id) } else { await appState.deskFocus(id); appState.setSection(.home) } }
         return true
       default: return false
       }
@@ -85,6 +84,13 @@ extension DeskModel {
       menu = nil
     } else if drag != nil {
       drag = nil
+    } else if !picked.isEmpty {
+      picked = []
+    } else if renames != nil {
+      renames = nil
+      focus = nil
+    } else if focus == .wanted, !wanted.isEmpty {
+      wanted = ""
     } else if open != nil {
       withAnimation(SerenityLook.Motion.ease(0.3)) { close() }
     } else if focus == .add, !add.photos.isEmpty || add.isMany {

@@ -44,7 +44,7 @@ enum DeskQuiet {
         add(item.id, .behind, item.title, item.reason, Choice(title: "Open goal") { appState.focusedGoalID = id; appState.setSection(.goals) }, later(item.id))
       case .routine(let id): add(item.id, .behind, item.title, item.reason, Choice(title: "See routine") { appState.openRoutine(id) }, later(item.id))
       case .inbox: add(item.id, .waiting, item.title, item.reason, Choice(title: item.actionTitle) { appState.isInboxTriagePresented = true }, later(item.id))
-      case .slackProposals: add(item.id, .waiting, item.title, item.reason, Choice(title: "Review") { desk.showsSlack = true }, later(item.id))
+      case .slackProposals: add(item.id, .waiting, item.title, item.reason, Choice(title: "Review") { desk.showAll(); appState.setSection(.actionHub) }, later(item.id))
       case .standup: add(item.id, .ready, "Stand-up is ready", item.reason, Choice(title: "Open") { appState.setSection(.standup) }, later(item.id))
       case .weeklyReview: add(item.id, .ready, item.title, item.reason, Choice(title: "Open") { appState.setSection(.review) }, later(item.id))
       case .shutdown: add(item.id, .behind, item.title, figures(appState, now), Choice(title: "Close the day") { appState.isShutdownPresented = true }, later(item.id))

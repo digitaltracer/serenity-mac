@@ -16,14 +16,17 @@ final class DeskModel: ObservableObject {
     }
   }
 
-  enum Fold: Hashable { case tomorrow, done }
+  enum Fold: Hashable { case tomorrow, done, someday, earlier, finished }
+
+  /// What the Tasks page shows.
+  enum Shelf: String { case open, late, noDay, done }
 
   /// Written on the Journal page and not saved yet.
   var unsaved = ""
 
   /// A row as the arrow keys meet it.
   enum Row: Hashable {
-    case task(String), workout(String), block(String), entry(String)
+    case task(String), workout(String), block(String), entry(String), decision(String)
   }
 
   struct Drag: Equatable {
@@ -47,8 +50,17 @@ final class DeskModel: ObservableObject {
   /// The row just added, which comes from the field and not from nowhere.
   @Published var landed: Row?
   @Published var showsQuiet = false
-  @Published var showsSlack = false
   @Published var startsFocus = false
+  @Published var shelf = Shelf.open
+  /// Tasks of one project only.
+  @Published var only: String?
+  @Published var wanted = ""
+  /// The seven days Plan shows; 0 starts today.
+  @Published var week = 0
+  /// Several tasks chosen to be changed at once.
+  @Published var picked: Set<String> = []
+  /// The project whose name is being changed.
+  @Published var renames: String?
   /// Asks the page to bring a row into sight.
   @Published var reveal: Row?
 
@@ -77,6 +89,8 @@ final class DeskModel: ObservableObject {
     selected = nil
     menu = nil
     focus = nil
+    picked = []
+    renames = nil
   }
 
   /// Opens a row on another page, which would otherwise begin with nothing open.
@@ -86,6 +100,18 @@ final class DeskModel: ObservableObject {
     appState.setSection(section)
     settle()
     show()
+  }
+
+  /// Tasks shows everything again.
+  func showAll() {
+    shelf = .open
+    only = nil
+    wanted = ""
+  }
+
+  func pick(_ id: String) {
+    if open != nil { close() }
+    if picked.contains(id) { picked.remove(id) } else { picked.insert(id) }
   }
 
   func show(_ row: Row) {
