@@ -28,7 +28,7 @@ final class SectionViewSmokeTests: XCTestCase {
   func testTaskInspectorIsHostedOutsideActionHubScrollContent() throws {
     let source = try appSceneSource()
     let sectionView = try XCTUnwrap(source.slice(from: "\nstruct SectionView: View", to: "private struct GreetingBlock"))
-    let actionHub = try XCTUnwrap(source.slice(from: "private struct ActionHubSectionView", to: "private struct JournalSectionView"))
+    let actionHub = try XCTUnwrap(source.slice(from: "private struct ActionHubSectionView", to: "private struct VoiceVocabularyField"))
 
     XCTAssertTrue(sectionView.contains(".inspector(isPresented: editorIsPresented)"))
     XCTAssertFalse(actionHub.contains(".inspector(isPresented:"))
@@ -36,7 +36,7 @@ final class SectionViewSmokeTests: XCTestCase {
 
   func testActionHubUsesSingleTaskListContainer() throws {
     let source = try appSceneSource()
-    let actionHub = try XCTUnwrap(source.slice(from: "private struct ActionHubSectionView", to: "private struct JournalSectionView"))
+    let actionHub = try XCTUnwrap(source.slice(from: "private struct ActionHubSectionView", to: "private struct VoiceVocabularyField"))
     let taskRow = try XCTUnwrap(String(actionHub).slice(from: "private func taskRow", to: "private func taskEditorButton"))
 
     XCTAssertTrue(actionHub.contains("LazyVStack(spacing: 0)"))
