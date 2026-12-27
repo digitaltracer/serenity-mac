@@ -134,7 +134,7 @@ struct DeskFind: View {
         Hit(id: "r\(routine.id)", name: routine.title, note: routine.isWorkout ? "Workout" : "Routine") { appState.openRoutine(routine.id) }
       }
       let goals = appState.goalReports().filter { has($0.goal.title, $0.unit) }.map { report in
-        Hit(id: "g\(report.id)", name: report.goal.title, note: report.statusLabel.prefix(1).uppercased() + report.statusLabel.dropFirst()) { appState.focusedGoalID = report.id; appState.setSection(.goals) }
+        Hit(id: "g\(report.id)", name: report.goal.title, note: report.statusLabel.prefix(1).uppercased() + report.statusLabel.dropFirst()) { desk.openGoal(report.id, in: appState) }
       }
       add("Routines and goals", sessions + goals)
       add("Journal", appState.journalEntries.filter { has($0.title, $0.content, $0.tags.joined(separator: " ")) }.sorted { $0.date > $1.date }.prefix(4).map { entry in

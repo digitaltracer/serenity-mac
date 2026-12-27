@@ -26,7 +26,7 @@ final class DeskModel: ObservableObject {
 
   /// A row as the arrow keys meet it.
   enum Row: Hashable {
-    case task(String), workout(String), block(String), entry(String), decision(String)
+    case task(String), workout(String), block(String), entry(String), decision(String), goal(String)
   }
 
   struct Drag: Equatable {
@@ -138,11 +138,12 @@ final class DeskModel: ObservableObject {
     open = nil
   }
 
-  func step(_ by: Int) {
+  /// `toBox`: going up from the first row lands in the add box, where the page has one.
+  func step(_ by: Int, toBox: Bool = true) {
     let at = selected.flatMap { rows.firstIndex(of: $0) }
     if by < 0, at ?? 0 == 0 {
       selected = nil
-      if tab == .todo || tab == .journal || add.isJournal { focus = .add }
+      if toBox, tab == .todo || tab == .journal || add.isJournal { focus = .add }
       return
     }
     guard !rows.isEmpty else { return }

@@ -120,6 +120,7 @@ struct DeskRoutineRow: View {
 struct DeskGoalRow: View {
   let report: GoalReport
   @EnvironmentObject private var appState: AppState
+  @EnvironmentObject private var desk: DeskModel
 
   var body: some View {
     DeskRowGround(row: nil) { _ in
@@ -130,7 +131,7 @@ struct DeskGoalRow: View {
           Text(verbatim: report.statusLabel.prefix(1).uppercased() + report.statusLabel.dropFirst()).look(DeskText.detail).foregroundStyle(DeskLook.dim)
         }
         .lineLimit(1)
-        figure
+        DeskGoalFigure(report: report).frame(minWidth: 128, alignment: .trailing)
         if report.isManual, !report.needsSetup {
           Button("+\(GoalReport.format(amount))") { Task { await appState.undoable("Logged \(report.amountPhrase(amount))", [.goal(report.id)]) { await appState.checkInGoal(id: report.id, amount: amount, note: nil) } } }
             .buttonStyle(DeskQuietStyle(look: .filled, minWidth: 62))
@@ -142,26 +143,13 @@ struct DeskGoalRow: View {
       .padding(.horizontal, 14)
       .frame(minHeight: 68)
       .contentShape(Rectangle())
-      .onTapGesture { appState.focusedGoalID = report.id; appState.setSection(.goals) }
+      .onTapGesture { desk.openGoal(report.id, in: appState) }
     }
   }
 
   private var amount: Double {
     if report.logsByOne { return 1 }
     return report.logPresets.count > 1 ? report.logPresets[1] : report.logPresets.first ?? 1
-  }
-
-  private var figure: some View {
-    let isMoney = report.isMoney
-    func number(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...1))) }
-    return HStack(alignment: .firstTextBaseline, spacing: 7) {
-      Text(verbatim: "\(isMoney ? report.unit : "")\(number(report.current))").look(DeskText.style(28, .light, tracking: -0.03, figure: true)).monospacedDigit().foregroundStyle(DeskLook.ink)
-      Text(verbatim: "of \(number(report.target))\(isMoney || report.unit.isEmpty ? "" : " \(report.unit)")").look(DeskText.detail).foregroundStyle(DeskLook.dim)
-    }
-    .lineLimit(1)
-    .frame(minWidth: 128, alignment: .trailing)
-    .fixedSize()
-    .accessibilityElement(children: .combine)
   }
 }
 

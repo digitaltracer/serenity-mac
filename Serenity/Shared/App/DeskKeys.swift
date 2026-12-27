@@ -19,12 +19,17 @@ extension DeskModel {
     }
     if press.key == .escape { return escape() }
 
-    let section = appState.selectedSection ?? .home, hasRows = [.home, .actionHub, .projects, .journal].contains(section)
+    let section = appState.selectedSection ?? .home, hasBox = [.home, .actionHub, .projects, .journal].contains(section), hasRows = hasBox || section == .goals
     if press.command {
       switch press.key {
       case .letter("j") where !press.shift:
         // Tasks, projects and Journal have the box too, and nothing beside it.
-        if section == .home || !hasRows {
+        if section == .home || !hasBox {
+          if section != .home {
+            // Turning the page lets go of the cursor, unless it was asked for.
+            settle()
+            keepsOpen = true
+          }
           appState.setSection(.home)
           turn(to: tab == .journal ? .todo : .journal)
         }
@@ -43,7 +48,7 @@ extension DeskModel {
     }
     guard hasRows, !press.option, !isTyping else { return false }
     switch press.key {
-    case .up: step(-1)
+    case .up: step(-1, toBox: hasBox)
     case .down: step(1)
     case .enter:
       guard let selected else { return false }
@@ -68,6 +73,9 @@ extension DeskModel {
       case .entry(let id):
         stepAside(from: row)
         Task { await appState.deskDeleteEntry(id) }
+      case .goal(let id):
+        stepAside(from: row)
+        Task { await appState.deskDeleteGoal(id) }
       default: return false
       }
     default: return false

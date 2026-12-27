@@ -141,7 +141,7 @@ struct DeskProjectPage: View {
   }
 
   private func goal(_ report: GoalReport) -> some View {
-    Button { appState.focusedGoalID = report.id; appState.setSection(.goals) } label: {
+    Button { desk.openGoal(report.id, in: appState) } label: {
       HStack(spacing: 18) {
         Text(verbatim: report.goal.title).look(DeskText.body).foregroundStyle(DeskLook.ink).lineLimit(1).layoutPriority(1)
         DeskBar(fraction: report.fraction, expected: report.expectedFraction).frame(minWidth: 60)

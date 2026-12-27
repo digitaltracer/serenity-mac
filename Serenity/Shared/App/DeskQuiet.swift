@@ -41,7 +41,7 @@ enum DeskQuiet {
     for item in attention where !appState.isAttentionSnoozed(item.id, now: now) {
       switch item.destination {
       case .goal(let id):
-        add(item.id, .behind, item.title, item.reason, Choice(title: "Open goal") { appState.focusedGoalID = id; appState.setSection(.goals) }, later(item.id))
+        add(item.id, .behind, item.title, item.reason, Choice(title: "Open goal") { desk.openGoal(id, in: appState) }, later(item.id))
       case .routine(let id): add(item.id, .behind, item.title, item.reason, Choice(title: "See routine") { appState.openRoutine(id) }, later(item.id))
       case .inbox: add(item.id, .waiting, item.title, item.reason, Choice(title: item.actionTitle) { appState.isInboxTriagePresented = true }, later(item.id))
       case .slackProposals: add(item.id, .waiting, item.title, item.reason, Choice(title: "Review") { desk.showAll(); appState.setSection(.actionHub) }, later(item.id))
@@ -71,7 +71,7 @@ enum DeskQuiet {
     }
     for (id, hint) in review.goalHints.sorted(by: { $0.key < $1.key }) where !appState.isAttentionSnoozed("hint-\(id)", now: now) {
       add("hint-\(id)", .behind, appState.goals.first { $0.id == id }?.title ?? "A goal", hint,
-          Choice(title: "Open goal") { appState.focusedGoalID = id; appState.setSection(.goals) }, later("hint-\(id)"))
+          Choice(title: "Open goal") { desk.openGoal(id, in: appState) }, later("hint-\(id)"))
     }
 
     let left = appState.overdueTasks.filter { !WeeklyRecap.isCalendarEvent($0) } + appState.todayTasks.filter { !$0.completed && !WeeklyRecap.isCalendarEvent($0) }

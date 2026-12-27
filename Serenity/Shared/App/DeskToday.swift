@@ -124,7 +124,7 @@ struct DeskTodayPage: View {
             }
           case .workout(let id): DeskWorkoutRow(stop: stop, routineID: id)
           case .block(let id): DeskBlockRow(stop: stop, blockID: id)
-          case .entry, .decision: EmptyView()
+          case .entry, .decision, .goal: EmptyView()
           }
         }
         .id(day.row(stop))
