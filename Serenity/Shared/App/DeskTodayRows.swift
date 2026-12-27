@@ -324,9 +324,13 @@ extension AppState {
 
   /// Leaves a routine out for today, or takes it back in.
   func deskSkip(_ id: String) async {
-    guard let summary = routineSummaries().first(where: { $0.id == id }) else { return }
-    let title = summary.routine.title
-    await undoable(summary.today == .skipped ? "\(title) is back on today" : "\(title), not today. It does not break the run", [.routine(id)]) { await toggleRoutineSkip(id: id) }
+    guard routineSummaries().contains(where: { $0.id == id }) else { return }
+    await undoable(skipMessage(id), [.routine(id)]) { await toggleRoutineSkip(id: id) }
+  }
+
+  func skipMessage(_ id: String) -> String {
+    guard let summary = routineSummaries().first(where: { $0.id == id }) else { return "Not today" }
+    return summary.today == .skipped ? "\(summary.routine.title) is back on today" : "\(summary.routine.title), not today. It does not break the run"
   }
 
   func deskDeleteEntry(_ id: String) async {

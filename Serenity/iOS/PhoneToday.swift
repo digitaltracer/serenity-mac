@@ -274,7 +274,7 @@ struct PhoneTodayView: View {
         .contextMenu {
           if summary.today != .done {
             Button(summary.today == .skipped ? "Back on today" : "Not today") {
-              Task { await appState.undoable(summary.today == .skipped ? "Back on today" : "Not today", [.routine(summary.id)]) { await appState.toggleRoutineSkip(id: summary.id) } }
+              Task { await appState.deskSkip(summary.id) }
             }
           }
         }

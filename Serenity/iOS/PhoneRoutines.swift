@@ -141,7 +141,7 @@ struct PhoneRoutinesView: View {
       .contextMenu {
         if summary.isScheduledToday, !isDone {
           let skipped = summary.today == .skipped
-          Button(skipped ? "Back on today" : "Not today") { Task { await appState.undoable(skipped ? "\(routine.title) is on for today" : "\(routine.title), not today", [.routine(routine.id)]) { await appState.toggleRoutineSkip(id: routine.id) } } }
+          Button(skipped ? "Back on today" : "Not today") { Task { await appState.deskSkip(routine.id) } }
         }
         Button("Edit") { sheets.open(.routine(RoutineDraft(routine))) }
         Button("Archive") { Task { await appState.undoable("Archived \(routine.title)", [.routine(routine.id)]) { await appState.setRoutineArchived(id: routine.id, archived: true) } } }
@@ -396,8 +396,8 @@ struct PhoneRoutineSheet: View {
     let summary = appState.routineSummaries().first { $0.id == routine.id }, skipped = summary?.today == .skipped
     return VStack(alignment: .leading, spacing: 0) {
       if summary?.isScheduledToday == true, summary?.today != .done {
-        link(skipped ? "Do it today after all" : "Not today", "It does not break your run") {
-          act(skipped ? "\(routine.title) is on for today" : "\(routine.title), not today") { await appState.toggleRoutineSkip(id: routine.id) }
+        link(skipped ? "Back on today" : "Not today", skipped ? nil : "It does not break your run") {
+          act(appState.skipMessage(routine.id)) { await appState.toggleRoutineSkip(id: routine.id) }
         }
       }
       link("Archive", "It keeps its history, and can come back") { act("Archived \(routine.title)") { await appState.setRoutineArchived(id: routine.id, archived: true) } }

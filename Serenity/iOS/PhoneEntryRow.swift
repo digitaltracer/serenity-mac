@@ -207,7 +207,7 @@ struct PhoneEntryRow: View {
       .buttonStyle(PhoneGoStyle(quiet: tick != nil))
       if tick != nil {
         Button("Not today") {
-          list.finish(entry.id, "Not today", [.routine(entry.id)], in: appState, tick: false) { await appState.toggleRoutineSkip(id: entry.id) }
+          list.finish(entry.id, appState.skipMessage(entry.id), [.routine(entry.id)], in: appState, tick: false) { await appState.toggleRoutineSkip(id: entry.id) }
         }
         .buttonStyle(PhoneGoStyle(quiet: true))
       }
