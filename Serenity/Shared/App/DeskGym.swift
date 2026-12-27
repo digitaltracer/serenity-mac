@@ -6,6 +6,7 @@ struct DeskGymPage: View {
   @EnvironmentObject private var desk: DeskModel
   @ObservedObject var gym: DeskGymModel
   let routine: RoutineEntity
+  @Environment(\.deskIsTight) private var isTight
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private func calm(_ animation: Animation) -> Animation? { SerenityLook.Motion.calm(animation, reduceMotion) }
@@ -96,7 +97,7 @@ struct DeskGymPage: View {
     let lift = (mine.isEmpty ? lifts : mine).max { ($0.change ?? 0) < ($1.change ?? 0) }, change = lift?.change ?? 0, isDone = today?.isFinished == true
     let weeks = past.last.flatMap { GoalReports.date(fromDayKey: $0.day) }.map { max(1, Int((Date().timeIntervalSince($0) / 604_800).rounded(.up))) } ?? 0
     // A long name stands beside the figure above; here it would be cut.
-    let isLong = (session?.name.count ?? 0) > 11
+    let isLong = (session?.name.count ?? 0) > (isTight ? 3 : 11)
     return [
       DeskTile(id: "now", name: routine.timeOfDay == .evening ? "Tonight" : "Today", number: isDone ? "Done" : count == 0 ? "Free" : isLong ? "\(count)" : session?.name ?? "Free", unit: isDone ? "" : count == 0 ? "no plan" : isLong ? "exercises" : count == 1 ? "1 exercise" : "\(count) exercises"),
       DeskTile(id: "plan", name: "The plan", number: "\(sessions)", unit: sessions == 1 ? "session" : "sessions"),
@@ -192,8 +193,11 @@ struct DeskTonight: View {
     }
   }
 
+  @Environment(\.deskIsTight) private var isTight
+
+  @ViewBuilder
   private func two<Left: View, Right: View>(@ViewBuilder _ left: () -> Left, @ViewBuilder stage: () -> Right) -> some View {
-    HStack(alignment: .top, spacing: 30) { left().frame(maxWidth: .infinity, alignment: .leading); stage().frame(width: 306) }
+    if isTight { VStack(alignment: .leading, spacing: 26) { left(); stage().frame(maxWidth: .infinity) } } else { HStack(alignment: .top, spacing: 30) { left().frame(maxWidth: .infinity, alignment: .leading); stage().frame(width: 306) } }
   }
 
   @ViewBuilder

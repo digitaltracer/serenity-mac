@@ -4,6 +4,7 @@ import SwiftUI
 
 /// Every lift with its line, one of them open with its weeks; under them the week's muscles and the visits.
 struct DeskLifts: View {
+  @Environment(\.deskIsTight) private var isTight
   @EnvironmentObject private var appState: AppState
   @ObservedObject var gym: DeskGymModel
   let routine: RoutineEntity
@@ -22,9 +23,9 @@ struct DeskLifts: View {
         ForEach(lifts, id: \.key) { lift in DeskLiftRow(lift: lift, points: WorkoutProgress.weekly(lift.key, workouts: past, today: today), isFirst: lift.key == lifts.first?.key, isOpen: gym.lift == lift.key, today: today, open: { withAnimation(SerenityLook.Motion.ease(0.36)) { gym.lift = gym.lift == lift.key ? nil : lift.key } }, howTo: { gym.target = GymDetailTarget(key: lift.key, name: lift.name, kg: lift.heaviest.weight) }) }
       }
       .padding(.horizontal, -12)
-      HStack(alignment: .top, spacing: 30) {
+      (isTight ? AnyLayout(VStackLayout(alignment: .leading, spacing: 30)) : AnyLayout(HStackLayout(alignment: .top, spacing: 30))) {
         muscles(MuscleWeek(workouts: past, today: today), today: today)
-        visits(today).frame(width: 306)
+        visits(today).frame(width: isTight ? nil : 306)
       }
       .padding(.top, 34)
     }
@@ -107,6 +108,7 @@ struct DeskLifts: View {
 }
 
 private struct DeskLiftRow: View {
+  @Environment(\.deskIsTight) private var isTight
   let lift: WorkoutProgress.LiftRow
   let points: [WorkoutProgress.WeekPoint]
   let isFirst: Bool
@@ -126,7 +128,7 @@ private struct DeskLiftRow: View {
           }
           .lineLimit(1)
           .frame(maxWidth: .infinity, alignment: .leading)
-          DeskLine(values: points.compactMap(\.weight), dot: isFirst ? DeskLook.accent : DeskLook.ink).frame(width: 212, height: 50).opacity(isOpen ? 0 : 1)
+          DeskLine(values: points.compactMap(\.weight), dot: isFirst ? DeskLook.accent : DeskLook.ink).frame(width: isTight ? 110 : 212, height: 50).opacity(isOpen ? 0 : 1)
           HStack(alignment: .firstTextBaseline, spacing: 7) {
             Text(verbatim: WorkoutFormat.weight(lift.heaviest.weight)).look(DeskText.style(28, .light, tracking: -0.03, figure: true)).monospacedDigit().foregroundStyle(DeskLook.ink)
             Text("kg").look(DeskText.detail).foregroundStyle(DeskLook.dim)
@@ -213,6 +215,7 @@ private struct DeskWeeks: View {
 
 /// Every workout as tall as the weight lifted. The chosen one shows what was done, and can be put right.
 struct DeskPastWorkouts: View {
+  @Environment(\.deskIsTight) private var isTight
   @EnvironmentObject private var appState: AppState
   @ObservedObject var gym: DeskGymModel
   let routine: RoutineEntity
@@ -289,7 +292,7 @@ struct DeskPastWorkouts: View {
   }
 
   private func detail(_ workout: WorkoutEntity) -> some View {
-    HStack(alignment: .top, spacing: 40) {
+    (isTight ? AnyLayout(VStackLayout(alignment: .leading, spacing: 26)) : AnyLayout(HStackLayout(alignment: .top, spacing: 40))) {
       VStack(alignment: .leading, spacing: 0) {
         ForEach(workout.log.exercises.filter { !$0.sets.isEmpty }) { DeskSetsLine(exercise: $0) }
         if let numbers = workout.log.watch, numbers.trace == nil, numbers.zones?.isEmpty != false { DeskHeart(numbers: numbers) }
@@ -304,7 +307,7 @@ struct DeskPastWorkouts: View {
         .padding(.top, 12)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      if let numbers = workout.log.watch, numbers.trace != nil || numbers.zones?.isEmpty == false { DeskHeart(numbers: numbers).frame(width: 306) }
+      if let numbers = workout.log.watch, numbers.trace != nil || numbers.zones?.isEmpty == false { DeskHeart(numbers: numbers).frame(width: isTight ? nil : 306) }
     }
   }
 

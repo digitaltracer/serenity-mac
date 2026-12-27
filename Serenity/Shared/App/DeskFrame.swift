@@ -55,10 +55,14 @@ struct DeskWindow: View {
     .onReceive(NotificationCenter.default.publisher(for: .deskVoiceRequested)) { _ in desk.closeSheet(in: appState) }
   }
 
+  @State private var isTight = false
+
   private func panel(_ section: AppSection) -> some View {
     let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
     return page(section)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .environment(\.deskIsTight, isTight)
+      .onGeometryChange(for: Bool.self) { $0.size.width < 760 } action: { isTight = $0 }
       .background(DeskLook.panel)
       .clipShape(shape)
       .overlay(shape.stroke(DeskLook.hairline, lineWidth: 1).allowsHitTesting(false))

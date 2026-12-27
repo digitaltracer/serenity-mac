@@ -202,8 +202,10 @@ private struct DeskGoalLine: View {
     .onChange(of: desk.focus) { was, now in if was == nameField, now != was { keepName() } }
   }
 
+  @Environment(\.deskIsTight) private var isTight
+
   private var line: some View {
-    HStack(spacing: 22) {
+    HStack(spacing: isTight ? 14 : 22) {
       VStack(alignment: .leading, spacing: 1) {
         if isOpen {
           DeskField(id: nameField, text: $name, focus: $desk.focus, placeholder: "Name of the goal", style: DeskText.style(18, .medium, tracking: -0.012), lineHeight: 26, key: { key in
@@ -214,15 +216,15 @@ private struct DeskGoalLine: View {
         } else {
           Text(verbatim: report.goal.title).look(DeskText.row).foregroundStyle(DeskLook.ink).lineLimit(2)
         }
-        Text(verbatim: report.standing).look(DeskText.detail).foregroundStyle(report.isQuiet && report.goal.status == .active ? DeskLook.late : DeskLook.dim).lineLimit(1)
+        Text(verbatim: report.standing).look(DeskText.detail).foregroundStyle(report.isQuiet && report.goal.status == .active ? DeskLook.late : DeskLook.dim).lineLimit(isTight ? 2 : 1)
       }
       .padding(.vertical, 8)
       .frame(maxWidth: .infinity, alignment: .leading)
       if !isFinished {
         if report.kind == .area {
-          DeskGoalDays(days: report.activityDays).frame(width: 176)
+          DeskGoalDays(days: report.activityDays).frame(width: isTight ? 104 : 176)
         } else if !report.needsSetup {
-          DeskBar(fraction: isIn || reduceMotion ? report.fraction : 0, expected: report.isPaused || report.goal.status == .paused ? nil : report.expectedFraction).frame(width: 176)
+          DeskBar(fraction: isIn || reduceMotion ? report.fraction : 0, expected: report.isPaused || report.goal.status == .paused ? nil : report.expectedFraction).frame(width: isTight ? 90 : 176)
         }
       }
       Group {

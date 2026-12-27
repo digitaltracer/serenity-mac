@@ -150,10 +150,12 @@ private struct DeskRoutineList: View {
     .scrollIndicators(.never)
   }
 
+  @Environment(\.deskIsTight) private var isTight
+
   private var labels: some View {
     HStack(spacing: 11) {
       Spacer(minLength: 0)
-      ForEach(Array(RoutineMonth.labels(now: now).enumerated()), id: \.offset) { _, text in Text(verbatim: text).look(DeskText.style(12)).foregroundStyle(DeskLook.dim).frame(width: 88) }
+      ForEach(Array(RoutineMonth.labels(now: now).suffix(isTight ? 2 : 4).enumerated()), id: \.offset) { _, text in Text(verbatim: text).look(DeskText.style(12)).foregroundStyle(DeskLook.dim).frame(width: 88) }
     }
     .padding(.trailing, 14 + 16 + 15 + 58 + 15)
     .frame(height: 0)
@@ -329,12 +331,13 @@ private struct DeskMonthRow: View {
 
 private struct DeskMonth: View {
   let month: RoutineMonth
+  @Environment(\.deskIsTight) private var isTight
   @State private var shown = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     HStack(spacing: 11) {
-      ForEach(0..<4, id: \.self) { week in
+      ForEach((isTight ? 2 : 0)..<4, id: \.self) { week in
         HStack(spacing: 3) {
           ForEach(Array(month.days.enumerated()).filter { $0.offset / 7 == week }, id: \.offset) { i, day in
             RoundedRectangle(cornerRadius: 3, style: .continuous).fill(ground(day)).frame(width: 10, height: 22)

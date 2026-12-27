@@ -184,7 +184,7 @@ struct DeskTiles: View {
     var body: some View {
       Button(action: choose) {
         VStack(alignment: .leading, spacing: 0) {
-          Text(tile.name).look(DeskText.detail).foregroundStyle(isOn ? DeskLook.ink : DeskLook.mid)
+          Text(tile.name).minimumScaleFactor(0.85).look(DeskText.detail).foregroundStyle(isOn ? DeskLook.ink : DeskLook.mid)
           Spacer(minLength: 0)
           HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(verbatim: tile.number).look(DeskText.tileFigure).monospacedDigit().contentTransition(.numericText())

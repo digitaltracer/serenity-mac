@@ -156,6 +156,7 @@ struct DeskProjectPage: View {
 
 /// The hours of the next fourteen days, a column for each.
 private struct DeskFortnight: View {
+  @Environment(\.deskIsTight) private var isTight
   let shelf: TaskShelf
   let now: Date
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -191,7 +192,7 @@ private struct DeskFortnight: View {
   private func name(_ day: Date, _ i: Int, _ calendar: Calendar) -> String {
     let number = "\(calendar.component(.day, from: day))"
     if i == 0 { return "Today" }
-    return i == 1 || calendar.component(.weekday, from: day) == 2 ? "\(day.formatted(.dateTime.weekday(.abbreviated))) \(number)" : number
+    return !isTight && (i == 1 || calendar.component(.weekday, from: day) == 2) ? "\(day.formatted(.dateTime.weekday(.abbreviated))) \(number)" : number
   }
 }
 

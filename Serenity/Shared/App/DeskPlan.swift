@@ -137,17 +137,19 @@ struct DeskPlanPage: View {
 
   // MARK: Days
 
+  @Environment(\.deskIsTight) private var isTight
+
   private func names(_ week: DeskWeekShape) -> some View {
     columns(week) { day in
       let isToday = day.offset == 0
       return VStack(alignment: .leading, spacing: 1) {
         HStack(alignment: .bottom, spacing: 0) {
-          Text(verbatim: isToday ? "Today" : day.date.formatted(.dateTime.weekday(.abbreviated))).look(DeskText.detail).foregroundStyle(isToday ? DeskLook.ink : DeskLook.mid)
+          Text(verbatim: isToday && !isTight ? "Today" : day.date.formatted(.dateTime.weekday(.abbreviated))).look(DeskText.detail).foregroundStyle(isToday ? DeskLook.ink : DeskLook.mid)
           Spacer(minLength: 0)
-          Text(day.date.formatted(.dateTime.day())).look(DeskText.style(25, .light, tracking: -0.04, figure: true)).foregroundStyle(isToday ? DeskLook.ink : DeskLook.mid).offset(y: 3)
+          Text(day.date.formatted(.dateTime.day())).look(DeskText.style(isTight ? 18 : 25, .light, tracking: -0.04, figure: true)).foregroundStyle(isToday ? DeskLook.ink : DeskLook.mid).offset(y: isTight ? 1 : 3)
         }
         .frame(height: 20, alignment: .bottom)
-        Text(verbatim: DeskClock.length(day.minutes)).look(DeskText.style(12)).foregroundStyle(DeskLook.dim).frame(height: 15)
+        Text(verbatim: isTight ? "\(DeskClock.hours(day.minutes)) h" : DeskClock.length(day.minutes)).look(DeskText.style(12)).foregroundStyle(DeskLook.dim).frame(height: 15)
       }
       .lineLimit(1)
       .fixedSize(horizontal: false, vertical: true)

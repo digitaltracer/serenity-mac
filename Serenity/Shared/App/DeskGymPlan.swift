@@ -5,6 +5,7 @@ struct DeskPlanFace: View {
   @EnvironmentObject private var appState: AppState
   @ObservedObject var gym: DeskGymModel
   let past: [WorkoutEntity]
+  @Environment(\.deskIsTight) private var isTight
 
   var body: some View {
     if let draft = gym.draft {
@@ -20,17 +21,20 @@ struct DeskPlanFace: View {
             .padding(.top, 26)
             .padding(.bottom, 10)
             DeskBalance(sets: GymPlan.sets(draft.sessions.flatMap(\.exercises).map { ($0.libraryId, $0.sets) }))
+            if isTight { DeskPlanStage(gym: gym, draft: draft, size: .small).padding(.top, 26); DeskLibrary(gym: gym, draft: draft, scrolls: false) }
           }
           .padding(.horizontal, 12)
           .padding(.bottom, 40)
         }
         .padding(.horizontal, -12)
         .scrollIndicators(.never)
-        VStack(alignment: .leading, spacing: 0) {
-          DeskPlanStage(gym: gym, draft: draft, size: .small)
-          DeskLibrary(gym: gym, draft: draft)
+        if !isTight {
+          VStack(alignment: .leading, spacing: 0) {
+            DeskPlanStage(gym: gym, draft: draft, size: .small)
+            DeskLibrary(gym: gym, draft: draft)
+          }
+          .frame(width: 350)
         }
-        .frame(width: 350)
       }
       .modifier(DeskGymDragging(gym: gym))
     }
@@ -160,13 +164,15 @@ private struct DeskPlannedRow: View {
     let picked = PickedExercise(libraryId: exercise.libraryId, name: exercise.name), isOn = gym.look.map { $0 == picked } ?? (draft.exerciseId == exercise.id)
     let kg = exercise.weight ?? GymPlan.lastWeight(exercise.key, before: "9999", in: appState.workouts), menu = "planned-\(exercise.id)", isOpen = desk.menu?.id == menu
     let shows = isOver || isOpen
+    // Without a pointer the steps always show.
+    let isApart = isOver || DeskStep.rest > 0
     HStack(spacing: 7) {
       Text(verbatim: exercise.name).look(DeskText.row).foregroundStyle(DeskLook.ink).fixedSize(horizontal: false, vertical: true).padding(.vertical, 5).frame(maxWidth: .infinity, alignment: .leading)
       // The two numbers stand together, and part when the pointer brings their steps.
       HStack(spacing: 0) {
-        amount(exercise.sets, "sets") { $0.stepSets($1) }.offset(x: isOver ? 0 : 13)
-        Text(verbatim: "×").look(DeskText.style(14)).foregroundStyle(DeskLook.dim).opacity(isOver ? 0 : 1).fixedSize().frame(width: 8)
-        amount(exercise.reps, "repeats") { $0.stepReps($1) }.offset(x: isOver ? 0 : -13)
+        amount(exercise.sets, "sets") { $0.stepSets($1) }.offset(x: isApart ? 0 : 13)
+        Text(verbatim: "×").look(DeskText.style(14)).foregroundStyle(DeskLook.dim).opacity(isApart ? 0 : 1).fixedSize().frame(width: 8)
+        amount(exercise.reps, "repeats") { $0.stepReps($1) }.offset(x: isApart ? 0 : -13)
       }
       .animation(SerenityLook.Motion.ease(0.2), value: isOver)
       if GymPlan.takesWeight(exercise.libraryId) {
@@ -343,6 +349,7 @@ struct DeskNewWorkout: View {
   @ObservedObject var gym: DeskGymModel
   let draft: GymPlanDraft
   @FocusState private var names: Bool
+  @Environment(\.deskIsTight) private var isTight
 
   var body: some View {
     let minutes = draft.session.exercises.isEmpty ? 0 : GymPlan.minutes(draft.session)
@@ -364,6 +371,7 @@ struct DeskNewWorkout: View {
         ScrollView {
           VStack(alignment: .leading, spacing: 0) {
             DeskSessions(gym: gym, draft: draft)
+            if isTight { DeskPlanStage(gym: gym, draft: draft, size: .small).padding(.top, 18) }
             DeskLibrary(gym: gym, draft: draft, scrolls: false)
           }
           .padding(.horizontal, 12)
@@ -372,7 +380,7 @@ struct DeskNewWorkout: View {
         .scrollIndicators(.never)
         .overlay(alignment: .bottom) { LinearGradient(colors: [DeskLook.panel.opacity(0), DeskLook.panel], startPoint: .top, endPoint: .bottom).frame(height: 22).allowsHitTesting(false) }
         .padding(.horizontal, -12)
-        DeskPlanStage(gym: gym, draft: draft, size: .large).frame(width: 350)
+        if !isTight { DeskPlanStage(gym: gym, draft: draft, size: .large).frame(width: 350) }
       }
       .modifier(DeskGymDragging(gym: gym))
       .padding(.top, 18)

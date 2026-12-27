@@ -9,6 +9,15 @@ enum DeskPage {
   static let widest: CGFloat = 1040
 }
 
+private struct DeskIsTightKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+  /// An iPad held upright. The Mac's window is never this narrow.
+  var deskIsTight: Bool {
+    get { self[DeskIsTightKey.self] }
+    set { self[DeskIsTightKey.self] = newValue }
+  }
+}
+
 extension View {
   /// On a wide window the page stops growing and stays in the middle.
   func deskColumn() -> some View { frame(maxWidth: DeskPage.widest).frame(maxWidth: .infinity) }
