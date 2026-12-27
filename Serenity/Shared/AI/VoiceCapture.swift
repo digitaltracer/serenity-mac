@@ -605,6 +605,11 @@ final class VoiceRecorder: ObservableObject {
   static let maximumDuration: TimeInterval = 10 * 60
   static let levelCount = 48
 
+  static func elapsedText(_ interval: TimeInterval) -> String {
+    let seconds = Int(interval)
+    return String(format: "%d:%02d", seconds / 60, seconds % 60)
+  }
+
   @Published private(set) var levels: [Double] = Array(repeating: 0.04, count: levelCount)
   @Published private(set) var elapsed: TimeInterval = 0
   @Published private(set) var isRecording = false

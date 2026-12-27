@@ -273,7 +273,7 @@ private struct PhoneRecorderStrip: View {
 
   var body: some View {
     HStack(spacing: 10) {
-      Text(VoiceCaptureView.elapsedText(recorder.elapsed)).look(PhoneText.button).monospacedDigit()
+      Text(VoiceRecorder.elapsedText(recorder.elapsed)).look(PhoneText.button).monospacedDigit()
       PhoneVoiceBars(levels: recorder.levels, count: 20, height: 34)
         .frame(maxWidth: .infinity)
       Text(armedToCancel ? "Let go to cancel" : "Slide away to cancel").look(PhoneText.tileName).opacity(armedToCancel ? 1 : 0.62).fixedSize()

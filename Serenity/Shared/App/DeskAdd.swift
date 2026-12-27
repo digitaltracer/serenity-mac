@@ -6,6 +6,8 @@ struct DeskAddBox: View {
   @EnvironmentObject private var appState: AppState
   @EnvironmentObject private var desk: DeskModel
   @ObservedObject var add: DeskAddModel
+  /// Off where the box lies on a card of its own.
+  var floats = true
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.colorScheme) private var scheme
   @State private var isOver = false
@@ -24,7 +26,7 @@ struct DeskAddBox: View {
     .background { ground }
     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     .overlay { edge }
-    .shadow(color: .black.opacity(isOpen ? (scheme == .dark ? 0.8 : 0.14) : 0), radius: 16, y: 13)
+    .shadow(color: .black.opacity(isOpen && floats ? (scheme == .dark ? 0.8 : 0.14) : 0), radius: 16, y: 13)
     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     .onTapGesture { if !speaks { desk.focus = .add } }
     .deskHover($isOver)

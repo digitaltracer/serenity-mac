@@ -53,6 +53,11 @@ final class GlobalHotKey {
   }
 }
 
+/// Without a frame a panel takes no typing unless it says so.
+private final class Floating: NSPanel {
+  override var canBecomeKey: Bool { true }
+}
+
 /// Voice capture over whatever app is in front: Option-Space opens a floating panel and starts
 /// recording. A second press, or letting go after holding, stops it.
 @MainActor
@@ -90,21 +95,16 @@ final class VoiceCapturePanelController: NSObject, NSWindowDelegate {
       return
     }
 
-    let root = VoiceCaptureView { [weak self] in
-      self?.close()
-    }
-    .environmentObject(appState)
-    .tint(SerenityPalette.accent)
-    .foregroundStyle(SerenityPalette.textPrimary)
+    let root = DeskVoiceStage { [weak self] in self?.close() }
+      .environmentObject(appState)
+      .tint(DeskLook.accent)
 
-    let panel = NSPanel(
-      contentRect: NSRect(x: 0, y: 0, width: 560, height: 360),
-      styleMask: [.titled, .closable, .fullSizeContentView, .nonactivatingPanel],
-      backing: .buffered,
-      defer: false
-    )
-    panel.titleVisibility = .hidden
-    panel.titlebarAppearsTransparent = true
+    // Clear around the card, with room for the menus of its buttons.
+    let panel = Floating(contentRect: NSRect(x: 0, y: 0, width: 700, height: 640), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    panel.title = "Add to Serenity"
+    panel.isOpaque = false
+    panel.backgroundColor = .clear
+    panel.hasShadow = false
     panel.isFloatingPanel = true
     panel.level = .floating
     panel.hidesOnDeactivate = false
@@ -113,10 +113,10 @@ final class VoiceCapturePanelController: NSObject, NSWindowDelegate {
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     panel.appearance = Self.appearance(for: appState.themePreference)
     let hosting = NSHostingView(rootView: root)
-    hosting.sizingOptions = [.preferredContentSize]
+    hosting.sizingOptions = []
     panel.contentView = hosting
     panel.delegate = self
-    panel.center()
+    if let screen = NSScreen.main?.visibleFrame { panel.setFrameTopLeftPoint(NSPoint(x: screen.midX - 350, y: screen.maxY - screen.height * 0.2)) } else { panel.center() }
     panel.makeKeyAndOrderFront(nil)
     self.panel = panel
   }
@@ -132,7 +132,9 @@ final class VoiceCapturePanelController: NSObject, NSWindowDelegate {
 
   private func hotKeyPressed() {
     pressedAt = Date()
-    if panel == nil, let window = NSApp.keyWindow, NSApp.isActive, window.attachedSheet == nil, let appState, !appState.isLockOverlayVisible {
+    if panel == nil, appState?.isVoiceCapturePresented == true {
+      NotificationCenter.default.post(name: .voiceCaptureFinishRequested, object: nil)
+    } else if panel == nil, let window = NSApp.keyWindow, NSApp.isActive, window.attachedSheet == nil, let appState, !appState.isLockOverlayVisible {
       // Serenity is in front, so the page's own add box listens.
       if appState.selectedSection != .home { appState.setSection(.home) }
       DispatchQueue.main.async { NotificationCenter.default.post(name: .deskVoiceRequested, object: nil) }
