@@ -188,6 +188,8 @@ final class AppState: ObservableObject {
   @Published private(set) var todayOrder = TodayOrder(stored: UserDefaults.standard.dictionary(forKey: AppState.todayOrderKey))
   @Published var taskFilter = TaskWorkflowFilter()
   @Published var selectedTaskIDs: Set<String> = []
+  /// The project whose page is open.
+  @Published var openProjectID: String?
   @Published var journalDateRangeEnabled = false
   @Published var journalRangeStartDate: Date = Calendar.current.date(byAdding: .day, value: -30, to: Date()) ?? Date()
   @Published var journalRangeEndDate: Date = Date()
@@ -5652,7 +5654,7 @@ final class AppState: ObservableObject {
     }
   }
 
-  private func createProject(_ project: ProjectEntity) async throws {
+  func createProject(_ project: ProjectEntity) async throws {
     switch settings.backendProfile {
     case .sqliteLocal:
       let repositories = try await requireSQLiteCoreRepositories()
@@ -5671,7 +5673,7 @@ final class AppState: ObservableObject {
     }
   }
 
-  private func saveProject(_ project: ProjectEntity) async throws {
+  func saveProject(_ project: ProjectEntity) async throws {
     switch settings.backendProfile {
     case .sqliteLocal:
       let repositories = try await requireSQLiteCoreRepositories()
@@ -5690,7 +5692,7 @@ final class AppState: ObservableObject {
     }
   }
 
-  private func deleteProject(id: String, in profile: BackendProfile) async throws {
+  func deleteProject(id: String, in profile: BackendProfile) async throws {
     switch profile {
     case .sqliteLocal:
       let repositories = try await requireSQLiteCoreRepositories()

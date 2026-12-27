@@ -6,6 +6,7 @@ enum UndoSubject: Hashable {
   case goal(String)
   case routine(String)
   case entry(String)
+  case project(String)
 }
 
 extension AppState {
@@ -16,6 +17,7 @@ extension AppState {
     /// With its ticks and workouts, since deleting a routine takes those too.
     case routine(String, RoutineEntity?, [RoutineCheckEntity], [WorkoutEntity])
     case entry(String, JournalEntryEntity?)
+    case project(String, ProjectEntity?)
   }
 
   /// What saving these items can touch.
@@ -58,6 +60,7 @@ extension AppState {
     case .goal(let id): .goal(id, goals.first { $0.id == id })
     case .routine(let id): .routine(id, routines.first { $0.id == id }, routineChecks.filter { $0.routineId == id }, workouts.filter { $0.routineId == id })
     case .entry(let id): .entry(id, journalEntries.first { $0.id == id })
+    case .project(let id): .project(id, projects.first { $0.id == id })
     }
   }
 
@@ -91,6 +94,14 @@ extension AppState {
             if exists { try await saveJournalEntry(old) } else { try await createJournalEntry(old) }
           } else if exists {
             try await deleteJournalEntry(id: id, in: profile)
+          }
+        case .project(let id, let old):
+          let exists = projects.contains { $0.id == id }
+          if var old {
+            old.updatedAt = now
+            if exists { try await saveProject(old) } else { try await createProject(old) }
+          } else if exists {
+            try await deleteProject(id: id, in: profile)
           }
         case .routine(let id, let old, let checks, let done):
           await putBackRoutine(id: id, old, checks: checks, workouts: done, now: now)
