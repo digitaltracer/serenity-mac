@@ -56,21 +56,34 @@ struct SerenityAppScene: View {
       }
     }
     .overlay(alignment: .top) {
-      if let toast = appState.activeToast {
+      if let toast = appState.activeToast, !isCompactLayout {
         ToastBanner(message: toast.message)
           .padding(.top, 12)
       }
     }
+#if os(iOS)
     .overlay(alignment: .bottom) {
-      if let toast = appState.undoToast {
+      if isCompactLayout, let message = appState.undoToast?.message ?? appState.activeToast?.message {
+        PhoneMessageBar(message: message, undo: appState.undoToast.map { _ in { Task { await appState.performUndo() } } })
+          .id(message)
+          .padding(.horizontal, 20)
+          .padding(.bottom, 78)
+          .frame(maxHeight: .infinity, alignment: .bottom)
+          .ignoresSafeArea(.keyboard, edges: .bottom)
+          .transition(.opacity.combined(with: .offset(y: 12)))
+      }
+    }
+    .animation(SerenityLook.Motion.ease(0.4), value: isCompactLayout ? appState.undoToast?.message ?? appState.activeToast?.message : nil)
+#endif
+    .overlay(alignment: .bottom) {
+      if let toast = appState.undoToast, !isCompactLayout {
         UndoToastBanner(
           toast: toast,
           onUndo: { Task { await appState.performUndo() } },
           onDismiss: { appState.dismissUndo() }
         )
         .id(toast.id)
-        // Clears the phone's floating tab bar.
-        .padding(.bottom, isCompactLayout ? 96 : 28)
+        .padding(.bottom, 28)
         .padding(.horizontal, 16)
         .transition(.move(edge: .bottom).combined(with: .opacity))
       }

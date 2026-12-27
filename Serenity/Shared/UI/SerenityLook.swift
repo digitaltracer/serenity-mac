@@ -123,8 +123,8 @@ enum SerenityLook {
   enum PhoneText {
     static let figure = TextStyle(size: 76, weight: .light, tracking: -0.045, scalesWith: .largeTitle, growth: 1.15)
     static let figureUnit = TextStyle(size: 28, tracking: -0.02, scalesWith: .largeTitle, growth: 1.15)
-    static let figureLine = TextStyle(size: 17, growth: 1.5)
-    static let date = TextStyle(size: 15, weight: .medium, scalesWith: .subheadline, growth: 1.5)
+    static let figureLine = TextStyle(size: 17, weight: .medium, tracking: -0.01, growth: 1.5)
+    static let date = TextStyle(size: 15, weight: .semibold, scalesWith: .subheadline, growth: 1.5)
     static let hour = TextStyle(face: .mono, size: 11, weight: .medium, scalesWith: .caption2, growth: 1.3)
     static let row = TextStyle(size: 17, weight: .medium, tracking: -0.012)
     static let body = TextStyle(size: 17)
