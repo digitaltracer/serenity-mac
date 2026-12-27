@@ -14468,7 +14468,8 @@ struct TaskEditorDraft: Equatable, Identifiable {
     return TaskRecurringPattern(
       type: type,
       interval: repeatRule == .customDays ? max(repeatInterval, 1) : 1,
-      endDate: original.recurring?.endDate
+      endDate: original.recurring?.endDate,
+      weekdaysOnly: repeatRule == .daily ? original.recurring?.weekdaysOnly : nil
     )
   }
 

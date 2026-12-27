@@ -61,11 +61,14 @@ public struct TaskRecurringPattern: Codable, Equatable, Sendable {
   public var type: RecurringType
   public var interval: Int
   public var endDate: Date?
+  /// Every day but the weekend. An older app reads the same repeat as every day.
+  public var weekdaysOnly: Bool?
 
-  public init(type: RecurringType, interval: Int, endDate: Date?) {
+  public init(type: RecurringType, interval: Int, endDate: Date?, weekdaysOnly: Bool? = nil) {
     self.type = type
     self.interval = interval
     self.endDate = endDate
+    self.weekdaysOnly = weekdaysOnly
   }
 }
 
