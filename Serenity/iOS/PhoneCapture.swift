@@ -4,8 +4,8 @@ import PhotosUI
 import Speech
 import SwiftUI
 
-/// The capture surface behind the round button: typing, hold-to-talk with a live transcript,
-/// and "what Serenity heard". Nothing is saved until the review is confirmed.
+/// The sheet behind the round button: saying it, typing it, a photo, and "here is where it goes".
+/// Nothing is saved until that is confirmed, except one line typed with no AI provider.
 @MainActor
 final class PhoneCaptureModel: ObservableObject {
   enum Phase: Equatable {
@@ -30,13 +30,11 @@ final class PhoneCaptureModel: ObservableObject {
   @Published var engineNote: String?
   @Published var splitProblem: String?
   @Published var saving = false
-  @Published var showTranscript = false
+  /// What was just saved, so Today can go to it.
+  @Published private(set) var added: [String] = []
   /// Started by holding the button, so letting go sorts it; a tap start shows Stop and sort instead.
   @Published private(set) var holding = false
-  /// The hold began on the tab bar's button, so the bar shows the recorder instead of the sheet.
-  @Published private(set) var heldFromBar = false
   @Published var armedToCancel = false
-  @Published private(set) var recordedSeconds: TimeInterval = 0
   @Published private(set) var source: Source = .voice
   @Published var photos: [CapturePhoto] = []
   @Published private(set) var loadingPhotos = false
@@ -49,18 +47,19 @@ final class PhoneCaptureModel: ObservableObject {
   weak var appState: AppState?
 
   var isHidden: Bool { phase == .hidden }
-  var isRecordingFromBar: Bool { phase == .listening && holding && heldFromBar }
+  var isRecordingFromBar: Bool { phase == .listening && holding }
+  var hasProvider: Bool { appState?.defaultQuickCaptureCredentialID != nil }
 
   func openTyping() {
     guard phase == .hidden || phase == .review || isFailed else { return }
     phase = .typing
   }
 
-  /// One tap entry for both the floating button and the sheet's microphone.
+  /// A tap listens when there is a provider to sort what it hears; otherwise it types.
   func tapped() {
     switch phase {
     case .hidden:
-      openTyping()
+      if hasProvider { Task { await beginListening(holding: false) } } else { openTyping() }
     case .typing, .failed:
       Task { await beginListening(holding: false) }
     case .listening where !holding:
@@ -70,7 +69,7 @@ final class PhoneCaptureModel: ObservableObject {
     }
   }
 
-  func beginListening(holding: Bool, fromBar: Bool = false) async {
+  func beginListening(holding: Bool) async {
     guard appState != nil, phase != .listening, !isWorking else { return }
     var holding = holding
     let micUndecided = AVAudioApplication.shared.recordPermission == .undetermined
@@ -93,11 +92,20 @@ final class PhoneCaptureModel: ObservableObject {
     }
     live.start()
     self.holding = holding
-    heldFromBar = fromBar
     armedToCancel = false
     source = .voice
     phase = .listening
     PhoneHaptics.holdStart()
+  }
+
+  /// Listening gives way to the keyboard, with what was heard so far already typed.
+  func typeInstead() {
+    let heard = live.text
+    recorder.cancel()
+    live.stop()
+    holding = false
+    if text.isEmpty { text = heard }
+    phase = .typing
   }
 
   func releaseHold(cancel: Bool) {
@@ -123,7 +131,6 @@ final class PhoneCaptureModel: ObservableObject {
   func finish() {
     guard phase == .listening else { return }
     let current = session
-    recordedSeconds = recorder.elapsed
     let liveText = live.text
     live.stop()
     holding = false
@@ -131,7 +138,7 @@ final class PhoneCaptureModel: ObservableObject {
       close()
       return
     }
-    phase = .working("Transcribing…")
+    phase = .working("Writing it down")
     Task {
       defer { try? FileManager.default.removeItem(at: url) }
       do {
@@ -170,24 +177,51 @@ final class PhoneCaptureModel: ObservableObject {
       }
       return
     }
+    guard hasProvider else { return addTyped(typed) }
     await sort(typed)
+  }
+
+  /// Read on the phone: one task goes straight in, a goal check-in is shown first.
+  private func addTyped(_ typed: String) {
+    items = placed(VoiceGoalMatcher.split(typed, goals: appState?.voiceCaptureContext.goals ?? []), readsDates: true)
+    transcript = typed
+    if items.count == 1, items[0].kind == .task { save() } else { phase = .review }
+  }
+
+  /// A task with no day goes on today, where it can be seen and moved.
+  private func placed(_ found: [VoiceCaptureItem], readsDates: Bool = false) -> [VoiceCaptureItem] {
+    found.map { item in
+      var item = item
+      guard item.kind == .task else { return item }
+      if readsDates, item.dueDate == nil {
+        let read = QuickCaptureDateParser.parse(item.text)
+        if let due = read.dueDate { (item.text, item.dueDate, item.hasTime) = (read.title, due, read.hasTime) }
+      }
+      if item.minutes == nil { (item.text, item.minutes) = TaskLength.read(item.text) }
+      if item.dueDate == nil { item.dueDate = Calendar.current.startOfDay(for: Date()) }
+      item.text = item.text.prefix(1).uppercased() + item.text.dropFirst()
+      return item
+    }
   }
 
   func save() {
     guard let appState, !saving else { return }
     saving = true
-    let chosen = items
+    let chosen = items.filter(\.include)
     let tag: String
     switch source {
     case .typed: tag = "capture"
     case .voice: tag = "voice"
     case .photo: tag = "photo"
     }
+    let message = chosen.count > 1 ? "\(chosen.count) things in place" : chosen.first?.kind == .task ? "Added" : "Done"
     Task {
-      let saved = await appState.saveVoiceCaptureItems(chosen, tag: tag)
+      await appState.undoable(message, appState.undoSubjects(of: chosen)) { _ = await appState.saveVoiceCaptureItems(chosen, tag: tag) }
       saving = false
-      if saved > 0 { PhoneHaptics.success() }
+      let new = chosen.filter { item in item.kind == .task && appState.tasks.contains { $0.id == item.id } }.map(\.id)
+      if !new.isEmpty || appState.undoToast?.message == message { PhoneHaptics.success() }
       close()
+      if !new.isEmpty { added = new }
     }
   }
 
@@ -203,7 +237,6 @@ final class PhoneCaptureModel: ObservableObject {
     transcript = ""
     engineNote = nil
     splitProblem = nil
-    showTranscript = false
     saving = false
     photos = []
     loadingPhotos = false
@@ -257,11 +290,11 @@ final class PhoneCaptureModel: ObservableObject {
     transcript = instruction
     photoProblem = nil
     splitProblem = nil
-    phase = .working(photos.count == 1 ? "Reading your photo…" : "Reading your photos…")
+    phase = .working(photos.count == 1 ? "Reading your photo" : "Reading your photos")
     do {
       let found = try await appState.readPhotoTasks(photos, instruction: instruction)
       guard session == current else { return }
-      items = found
+      items = placed(found)
       if found.isEmpty { photoProblem = PhotoCaptureParser.nothingFound(photoCount: photos.count) }
       phase = found.isEmpty ? .typing : .review
     } catch {
@@ -275,12 +308,12 @@ final class PhoneCaptureModel: ObservableObject {
     guard let appState else { return }
     transcript = heard
     splitProblem = nil
-    phase = .working("Sorting what you said…")
+    phase = .working(source == .typed ? "Sorting it" : "Sorting what you said")
     do {
-      items = try await appState.splitVoiceCapture(transcript: heard)
+      items = placed(try await appState.splitVoiceCapture(transcript: heard))
     } catch {
-      items = VoiceGoalMatcher.split(heard, goals: appState.voiceCaptureContext.goals)
-      splitProblem = "Couldn't sort it with your AI provider, so goal check-ins were matched by unit and the rest is one task you can edit."
+      items = placed(VoiceGoalMatcher.split(heard, goals: appState.voiceCaptureContext.goals), readsDates: true)
+      if hasProvider { splitProblem = "Your AI provider couldn't sort it, so goals were matched by unit and the rest is one task." }
     }
     phase = .review
   }
@@ -377,6 +410,8 @@ struct PhoneCaptureOverlay: View {
   @State private var showLibrary = false
   @State private var showCamera = false
   @State private var picked: [PhotosPickerItem] = []
+  @State private var openItem: String?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   init(model: PhoneCaptureModel) {
     self.model = model
@@ -386,15 +421,16 @@ struct PhoneCaptureOverlay: View {
 
   var body: some View {
     ZStack(alignment: .bottom) {
-      Color.black.opacity(0.55)
-        .ignoresSafeArea()
-        .onTapGesture {
-          if model.phase != .listening { model.close() }
-        }
-        .accessibilityHidden(true)
-
-      sheet
+      if !model.isHidden {
+        Color(red: 0.043, green: 0.039, blue: 0.031).opacity(0.6)
+          .ignoresSafeArea()
+          .onTapGesture { if model.phase != .listening { model.close() } }
+          .accessibilityHidden(true)
+          .transition(.opacity)
+        sheet.transition(.move(edge: .bottom))
+      }
     }
+    .animation(SerenityLook.Motion.calm(SerenityLook.Motion.capture, reduceMotion), value: model.phase)
     .photosPicker(
       isPresented: $showLibrary,
       selection: $picked,
@@ -404,6 +440,7 @@ struct PhoneCaptureOverlay: View {
     .onChange(of: picked) { _, items in
       guard !items.isEmpty else { return }
       picked = []
+      if model.phase == .listening { model.typeInstead() }
       Task { await model.attachPhotos(items.map { item in { try? await item.loadTransferable(type: Data.self) } }) }
     }
     .fullScreenCover(isPresented: $showCamera) {
@@ -417,6 +454,7 @@ struct PhoneCaptureOverlay: View {
   }
 
   private func openCamera() {
+    if model.phase == .listening { model.typeInstead() }
     Task {
       if await AVCaptureDevice.requestAccess(for: .video) {
         showCamera = true
@@ -440,32 +478,171 @@ struct PhoneCaptureOverlay: View {
 
   private var hasPhotos: Bool { !model.photos.isEmpty || model.loadingPhotos }
 
+  private var sheet: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      switch model.phase {
+      case .hidden: EmptyView()
+      case .typing: typing
+      case .listening: listening
+      case .working(let label): working(label)
+      case .review: review
+      case .failed(let message): failed(message)
+      }
+    }
+    .padding(.horizontal, 22)
+    .padding(.top, 24)
+    .padding(.bottom, model.isRecordingFromBar ? PhoneTabBarMetrics.reserved + 14 : 12)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background {
+      UnevenRoundedRectangle(topLeadingRadius: 32, topTrailingRadius: 32, style: .circular)
+        .fill(PhoneLook.card)
+        .ignoresSafeArea(edges: .bottom)
+    }
+    .accessibilityAddTraits(.isModal)
+    .accessibilityAction(.escape) { if model.phase == .listening { model.cancelListening() } else { model.close() } }
+  }
+
+  private func heading(_ text: String, close: String? = "Cancel") -> some View {
+    HStack {
+      Text(text).look(PhoneText.note).foregroundStyle(PhoneLook.dim).accessibilityAddTraits(.isHeader)
+      Spacer()
+      if let close {
+        Button(close) { if model.phase == .listening { model.cancelListening() } else { model.close() } }
+          .buttonStyle(.plain)
+          .look(PhoneText.note)
+          .foregroundStyle(PhoneLook.dim)
+          .frame(minHeight: 44)
+          .contentShape(Rectangle())
+          .padding(.vertical, -11)
+      }
+    }
+  }
+
+  // MARK: Saying it
+
+  private var listening: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      heading(appState.meetingFollowUp.map { "Anything from \($0.title)?" } ?? "Listening", close: model.isRecordingFromBar ? nil : "Cancel")
+      Text(live.text.isEmpty ? (live.isRunning ? " " : "The words appear when you stop.") : live.text)
+        .look(SerenityLook.TextStyle(size: 23, tracking: -0.02, scalesWith: .title2))
+        .foregroundStyle(live.text.isEmpty ? PhoneLook.dim : PhoneLook.ink)
+        .lineSpacing(3)
+        .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, 10)
+        .padding(.bottom, 4)
+        .animation(.easeOut(duration: 0.3), value: live.text)
+        .accessibilityLabel(live.text.isEmpty ? "Listening" : "Heard so far: \(live.text)")
+      if model.isRecordingFromBar {
+        Text(model.armedToCancel ? "Let go to cancel" : "Let go when you're done").look(PhoneText.note).foregroundStyle(PhoneLook.dim).frame(maxWidth: .infinity)
+      } else {
+        PhoneVoiceBars(levels: recorder.levels, count: 36, height: 52)
+          .foregroundStyle(PhoneLook.sun)
+          .frame(maxWidth: .infinity, minHeight: 58)
+        foot {
+          Button("Type instead") { model.typeInstead() }.buttonStyle(PhoneGoStyle(quiet: true, wide: true))
+          photoMenu { Text("Photo").look(PhoneText.row).foregroundStyle(PhoneLook.dim).padding(.horizontal, 10).frame(minHeight: 52).contentShape(Rectangle()) }
+            .accessibilityLabel("From a photo")
+          Button("Done") { model.finish() }.buttonStyle(PhoneGoStyle(wide: true))
+        }
+      }
+    }
+  }
+
+  private func foot<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 4) { content() }
+      VStack(spacing: 4) { content() }
+    }
+    .padding(.top, 16)
+  }
+
+  // MARK: Typing it, or a photo
+
+  private var typing: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      if hasPhotos { photoStrip }
+      TextField("", text: $model.text, prompt: Text(prompt).foregroundStyle(PhoneLook.dim), axis: .vertical)
+        .look(SerenityLook.TextStyle(size: 19, tracking: -0.015))
+        .foregroundStyle(PhoneLook.ink)
+        .lineLimit(2...7)
+        .focused($fieldFocused)
+        .submitLabel(.send)
+        // A field that wraps types a line break on Send instead of submitting.
+        .onChange(of: model.text) { old, new in
+          guard new == old + "\n" else { return }
+          model.text = old
+          Task { await model.submitTyped() }
+        }
+        .accessibilityLabel(prompt)
+      if let problem = model.photoProblem {
+        Text(problem).look(PhoneText.note).foregroundStyle(PhoneLook.late).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+      } else if !model.hasProvider, !hasPhotos {
+        understood.padding(.top, 4)
+      }
+      foot {
+        if !hasPhotos {
+          photoMenu { round(Image(systemName: "camera").font(.system(size: 18))) }.accessibilityLabel("From a photo")
+        }
+        Button { Task { await model.beginListening(holding: false) } } label: { round(SerenityIconView(.microphone)) }
+          .buttonStyle(.plain)
+          .accessibilityLabel("Say it instead")
+        Button(hasPhotos ? "Read it" : model.hasProvider ? "Sort" : "Add") { Task { await model.submitTyped() } }
+          .buttonStyle(PhoneGoStyle(wide: true))
+          .disabled(!canSend)
+          .padding(.leading, 6)
+      }
+    }
+    .onAppear { fieldFocused = true }
+  }
+
+  private var prompt: String {
+    if hasPhotos { return "What should Serenity do with it?" }
+    return model.hasProvider ? "Anything, or several things" : "Call the dentist at 4pm"
+  }
+
+  private func round<Icon: View>(_ icon: Icon) -> some View {
+    icon.foregroundStyle(PhoneLook.ink).frame(width: 52, height: 52).background(PhoneLook.ink.opacity(0.08), in: Circle()).contentShape(Circle())
+  }
+
+  /// What the phone reads in the line as it is typed: a time, a length.
+  @ViewBuilder
+  private var understood: some View {
+    let typed = model.text.trimmingCharacters(in: .whitespacesAndNewlines)
+    HStack(spacing: 7) {
+      if !typed.isEmpty {
+        let (rest, minutes) = TaskLength.read(typed), read = QuickCaptureDateParser.parse(rest)
+        chip(PhoneCaptureWords.day(read.dueDate, hasTime: read.hasTime))
+        chip(PhoneClock.length(Double(minutes ?? Int(TaskLength.usualMinutes))))
+      }
+    }
+    .frame(minHeight: 36, alignment: .leading)
+  }
+
+  private func chip(_ text: String) -> some View {
+    Text(text).look(PhoneText.detail).foregroundStyle(PhoneLook.ink).padding(.horizontal, 13).padding(.vertical, 7).background(PhoneLook.ink.opacity(0.08), in: Capsule())
+  }
+
+  private var canSend: Bool {
+    guard !model.loadingPhotos else { return false }
+    return !model.photos.isEmpty || !model.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+  }
+
   private var photoStrip: some View {
     ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 14) {
         ForEach(model.photos) { photo in
-          CapturePhotoThumbnail(photo: photo, size: CGSize(width: 120, height: 90)) {
-            model.photos.removeAll { $0 == photo }
-          }
+          CapturePhotoThumbnail(photo: photo, size: CGSize(width: 132, height: 99)) { model.photos.removeAll { $0 == photo } }
         }
         if model.loadingPhotos {
-          ProgressView()
-            .frame(width: 72, height: 90)
+          ProgressView().frame(width: 72, height: 99)
         } else if model.photos.count < CapturePhoto.limit {
           photoMenu {
-            VStack(spacing: 4) {
-              Image(systemName: "plus")
-                .font(.system(size: 17, weight: .medium))
-              Text("Add")
-                .font(.system(size: 13))
-            }
-            .foregroundStyle(SerenityPalette.textSecondary)
-            .frame(width: 72, height: 90)
-            .overlay(
-              RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(SerenityPalette.textSecondary.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-            )
-            .contentShape(Rectangle())
+            SerenityIconView(.plus)
+              .foregroundStyle(PhoneLook.dim)
+              .frame(width: 72, height: 99)
+              .background(PhoneLook.ink.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+              .contentShape(Rectangle())
           }
           .accessibilityLabel("Add another photo")
         }
@@ -474,381 +651,284 @@ struct PhoneCaptureOverlay: View {
       .padding(.top, 12)
       .padding(.trailing, 16)
     }
+    .padding(.top, -12)
+    .padding(.bottom, 14)
   }
 
-  private var isReview: Bool { model.phase == .review }
-
-  private var sheet: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      Capsule()
-        .fill(SerenityPalette.border)
-        .frame(width: 36, height: 5)
-        .frame(maxWidth: .infinity)
-        .accessibilityHidden(true)
-
-      header
-
-      switch model.phase {
-      case .hidden:
-        EmptyView()
-      case .typing:
-        typingBody
-      case .listening:
-        listeningBody
-      case .working(let label):
-        HStack(spacing: 12) {
-          ProgressView()
-          Text(label)
-            .font(SerenityType.bodyLarge)
-            .foregroundStyle(SerenityPalette.textSecondary)
+  private func working(_ label: String) -> some View {
+    VStack(alignment: .leading, spacing: 16) {
+      heading(label)
+      if let photo = model.photos.first {
+        PhoneBreathing { CapturePhotoThumbnail(photo: photo, size: CGSize(width: 240, height: 180)) }
+          .frame(maxWidth: .infinity)
+      } else {
+        PhoneBreathing {
+          Text(model.transcript.isEmpty ? live.text : model.transcript)
+            .look(SerenityLook.TextStyle(size: 23, tracking: -0.02, scalesWith: .title2))
+            .foregroundStyle(PhoneLook.ink)
+            .lineLimit(6)
         }
-        .frame(maxWidth: .infinity, minHeight: 180)
-      case .review:
-        reviewBody
-      case .failed(let message):
-        failedBody(message)
+        .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
       }
     }
-    .padding(.horizontal, 20)
-    .padding(.top, 8)
-    .padding(.bottom, model.isRecordingFromBar ? PhoneTabBarMetrics.reserved : 16)
-    .frame(maxWidth: .infinity, maxHeight: isReview ? .infinity : nil, alignment: .top)
-    .background(alignment: .top) {
-      UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
-        .fill(SerenityPalette.panelBackground)
-        .overlay(
-          UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28, style: .continuous)
-            .stroke(SerenityPalette.border, lineWidth: 1)
-        )
-        .ignoresSafeArea(edges: .bottom)
-    }
-    .padding(.top, isReview ? 12 : 0)
-    .accessibilityAddTraits(.isModal)
+    .padding(.bottom, 20)
   }
 
-  private var header: some View {
-    HStack(spacing: 10) {
-      if !isReview {
-        Circle()
-          .fill(model.phase == .listening ? SerenityPalette.attention : SerenityPalette.textSecondary.opacity(0.5))
-          .frame(width: 10, height: 10)
-          .accessibilityHidden(true)
+  private func failed(_ message: String) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      heading("That didn't work")
+      Text(message).look(PhoneText.body).foregroundStyle(PhoneLook.ink).fixedSize(horizontal: false, vertical: true).padding(.top, 12)
+      foot {
+        Button("Type instead") { model.openTyping() }.buttonStyle(PhoneGoStyle(quiet: true, wide: true))
+        Button("Try again") { Task { await model.beginListening(holding: false) } }.buttonStyle(PhoneGoStyle(wide: true))
       }
-      VStack(alignment: .leading, spacing: 2) {
-        Text(title)
-          .font(.system(size: isReview ? 20 : 17, weight: .semibold))
-        if isReview {
-          Text(reviewSubtitle)
-            .font(SerenityType.body)
-            .foregroundStyle(SerenityPalette.textSecondary)
+    }
+  }
+
+  // MARK: Here is where it goes
+
+  private var review: some View {
+    let count = model.items.filter(\.include).count
+    return VStack(alignment: .leading, spacing: 0) {
+      heading(model.items.isEmpty ? "Nothing in that to keep" : "Here is where it goes")
+      if let note = model.splitProblem ?? model.engineNote {
+        Text(note).look(PhoneText.detail).foregroundStyle(PhoneLook.dim).fixedSize(horizontal: false, vertical: true).padding(.top, 6)
+      }
+      ViewThatFits(in: .vertical) {
+        found
+        ScrollView { found }.scrollDismissesKeyboard(.interactively)
+      }
+      .padding(.top, 4)
+      foot {
+        Button(model.source == .voice ? "Again" : "Change it") { model.again() }.buttonStyle(PhoneGoStyle(quiet: true, wide: true))
+        Button(count > 1 ? "Add all \(count)" : "Add") { model.save() }
+          .buttonStyle(PhoneGoStyle(wide: true))
+          .disabled(model.saving || count == 0)
+      }
+    }
+    .onAppear { openItem = nil }
+  }
+
+  private var found: some View {
+    VStack(spacing: 0) {
+      ForEach(Array($model.items.enumerated()), id: \.element.id) { i, $item in
+        PhoneFoundRow(item: $item, index: i, tasksOnly: model.source == .photo, isOpen: openItem == item.id) {
+          withAnimation(SerenityLook.Motion.calm(SerenityLook.Motion.row, reduceMotion)) { openItem = openItem == item.id ? nil : item.id }
         }
       }
-      if model.phase == .listening, !model.isRecordingFromBar {
-        Text(VoiceCaptureView.elapsedText(recorder.elapsed))
-          .font(SerenityType.body)
-          .monospacedDigit()
-          .foregroundStyle(SerenityPalette.textSecondary)
+    }
+  }
+}
+
+enum PhoneCaptureWords {
+  static func day(_ date: Date?, hasTime: Bool) -> String {
+    guard let date else { return "Any time today" }
+    let calendar = Calendar.current
+    let day = calendar.isDateInToday(date) ? "Today" : calendar.isDateInTomorrow(date) ? "Tomorrow" : date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    guard hasTime else { return calendar.isDateInToday(date) ? "Any time today" : day }
+    let parts = calendar.dateComponents([.hour, .minute], from: date)
+    return "\(day), \(PhoneClock.text(hour: Double(parts.hour ?? 0) + Double(parts.minute ?? 0) / 60))"
+  }
+}
+
+/// The voice as bars: as loud as you are, still when you are quiet.
+struct PhoneVoiceBars: View {
+  let levels: [Double]
+  let count: Int
+  let height: CGFloat
+
+  var body: some View {
+    let recent = Array(levels.suffix(count))
+    HStack(spacing: 4) {
+      ForEach(Array(recent.enumerated()), id: \.offset) { i, level in
+        // Tallest in the middle, as a voice sits in a sentence.
+        let place = 1 - abs(Double(i) - Double(recent.count - 1) / 2) / (Double(recent.count) * 0.72)
+        Capsule().frame(width: 3, height: max(4, height * min(1, level * (0.55 + place * 0.6))))
       }
-      Spacer()
-      Button {
-        model.close()
-      } label: {
-        Image(systemName: "xmark")
-          .font(.system(size: 15, weight: .semibold))
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .frame(width: 44, height: 44)
-          .contentShape(Rectangle())
+    }
+    .frame(height: height)
+    .animation(.linear(duration: 0.09), value: recent)
+    .accessibilityHidden(true)
+  }
+}
+
+/// Fades gently in and out while something is being worked out.
+private struct PhoneBreathing<Content: View>: View {
+  @ViewBuilder let content: Content
+  @State private var dim = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    content
+      .opacity(dim ? 0.45 : 1)
+      .onAppear {
+        guard !reduceMotion else { return }
+        withAnimation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true)) { dim = true }
+      }
+  }
+}
+
+/// One thing it found: a mark, the words, and where it goes. Opens in place to be changed.
+private struct PhoneFoundRow: View {
+  @EnvironmentObject private var appState: AppState
+  @Binding var item: VoiceCaptureItem
+  let index: Int
+  let tasksOnly: Bool
+  let isOpen: Bool
+  let toggle: () -> Void
+
+  @State private var shown = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    let context = appState.voiceCaptureContext
+    VStack(alignment: .leading, spacing: 0) {
+      Button(action: toggle) {
+        HStack(spacing: 8) {
+          SerenityIconView(icon, size: 18, line: 2).foregroundStyle(PhoneLook.sun).frame(width: 24, alignment: .leading)
+          Text(title(context)).look(PhoneText.row).foregroundStyle(PhoneLook.ink).multilineTextAlignment(.leading)
+          Spacer(minLength: 8)
+          Text(item.include ? place(context) : "Left out").look(PhoneText.detail).foregroundStyle(PhoneLook.dim).multilineTextAlignment(.trailing)
+        }
+        .padding(.vertical, 8)
+        .frame(minHeight: 52)
+        .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .padding(.trailing, -10)
-      .accessibilityLabel(isReview ? "Discard and close" : "Close capture")
+      .opacity(item.include ? 1 : 0.45)
+      .accessibilityHint(isOpen ? "Closes" : "Opens to change it")
+      if isOpen { editor(context).padding(.leading, 32).padding(.bottom, 14).transition(.opacity) }
+      PhoneLook.hairline.frame(height: 1)
+    }
+    .opacity(shown ? 1 : 0)
+    .offset(y: shown ? 0 : 12)
+    .onAppear {
+      withAnimation(SerenityLook.Motion.calm(SerenityLook.Motion.capture.delay(0.09 + Double(index) * 0.17), reduceMotion)) { shown = true }
     }
   }
 
-  private var title: String {
-    if let meeting = appState.meetingFollowUp, model.phase == .listening {
-      return "Anything from \(meeting.title)?"
-    }
-    switch model.phase {
-    case .listening:
-      return "Listening"
-    case .review:
-      let count = model.items.count
-      if model.source == .photo {
-        return count == 1 ? "1 task found" : "\(count) tasks found"
-      }
-      return count == 1 ? "1 thing heard" : "\(count) things heard"
-    case .working:
-      return "Working on it"
-    default:
-      return "Capture"
+  private var icon: SerenityIcon {
+    switch item.kind {
+    case .task: .plus
+    case .journal: .phoneJournal
+    case .goalCheckIn: .goals
+    case .routineDone: .repeats
+    case .taskDone: .tick
     }
   }
 
-  private var reviewSubtitle: String {
-    if let meeting = appState.meetingFollowUp {
-      return "Each task notes it came from \(meeting.title). Nothing is saved yet."
-    }
-    if model.source == .photo {
-      return "From your \(model.photos.count == 1 ? "photo" : "photos"). Nothing is saved yet."
-    }
-    if model.source == .typed {
-      return "From what you typed. Nothing is saved yet."
-    }
-    return "From \(VoiceCaptureView.elapsedText(model.recordedSeconds)) of audio. Nothing is saved yet."
-  }
-
-  private var typingBody: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      if hasPhotos { photoStrip }
-
-      HStack(spacing: 8) {
-        if !hasPhotos {
-          photoMenu {
-            Image(systemName: "camera")
-              .font(.system(size: 18, weight: .medium))
-              .foregroundStyle(SerenityPalette.accent)
-              .frame(width: 44, height: 44)
-              .contentShape(Rectangle())
-          }
-          .accessibilityLabel("Add a photo")
-        }
-        TextField(hasPhotos ? "What should Serenity do with it?" : "Type a task, a note, a check-in…", text: $model.text, axis: hasPhotos ? .vertical : .horizontal)
-          .font(.system(size: 16))
-          .lineLimit(hasPhotos ? 1...3 : 1...1)
-          .focused($fieldFocused)
-          .submitLabel(.send)
-          .onSubmit { Task { await model.submitTyped() } }
-          // A field that wraps types a line break on Send instead of submitting.
-          .onChange(of: model.text) { old, new in
-            guard hasPhotos, new == old + "\n" else { return }
-            model.text = old
-            Task { await model.submitTyped() }
-          }
-          .padding(.leading, hasPhotos ? 14 : 0)
-          .frame(minHeight: 44)
-        Button {
-          Task { await model.submitTyped() }
-        } label: {
-          Image(systemName: "arrow.up")
-            .font(.system(size: 17, weight: .bold))
-            .foregroundStyle(SerenityPalette.primaryActionForeground)
-            .frame(width: 44, height: 44)
-            .background(SerenityPalette.primaryActionBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .disabled(!canSend)
-        .opacity(canSend ? 1 : 0.45)
-        .accessibilityLabel(hasPhotos ? "Read the photo" : "Sort what I typed")
-      }
-      .padding(4)
-      .background(SerenityPalette.inputBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-      .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(SerenityPalette.border, lineWidth: 1))
-
-      if let problem = model.photoProblem {
-        Text(problem)
-          .font(SerenityType.body)
-          .foregroundStyle(SerenityPalette.attention)
-          .fixedSize(horizontal: false, vertical: true)
-      } else {
-        Text(hasPhotos
-          ? "Say what to do with the photo, or send it on its own to get the tasks in it."
-          : "Say several things at once: a task with a day, how far you ran, how you feel. Serenity sorts them before anything is saved.")
-          .font(SerenityType.body)
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .fixedSize(horizontal: false, vertical: true)
-      }
-
-      micArea(hint: hasPhotos ? "Or tap or hold to say it" : "Tap to talk, or hold and let go to sort", diameter: hasPhotos ? 72 : 104)
-
-      if !hasPhotos {
-        Text("Also on the Lock Screen and the Home Screen widget")
-          .font(.system(size: 13))
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .frame(maxWidth: .infinity)
-      }
-    }
-    .onAppear { fieldFocused = true }
-  }
-
-  private var canSend: Bool {
-    guard !model.loadingPhotos else { return false }
-    return !model.photos.isEmpty || !model.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-  }
-
-  private var listeningBody: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      if !model.isRecordingFromBar {
-        HStack(alignment: .center, spacing: 3) {
-          ForEach(Array(recorder.levels.suffix(40).enumerated()), id: \.offset) { _, level in
-            Capsule()
-              .fill(SerenityPalette.accent)
-              .frame(maxWidth: .infinity)
-              .frame(height: max(6, 64 * level))
-          }
-        }
-        .frame(height: 64)
-        .animation(.linear(duration: 0.08), value: recorder.levels)
-        .accessibilityHidden(true)
-      }
-
-      Text(live.text.isEmpty ? (live.isRunning ? "Listening…" : "Recording. The words appear after you stop.") : live.text)
-        .font(.system(size: 18))
-        .foregroundStyle(live.text.isEmpty ? SerenityPalette.textSecondary : SerenityPalette.textPrimary)
-        .lineSpacing(3)
-        .frame(maxWidth: .infinity, minHeight: 90, alignment: .topLeading)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityLabel(live.text.isEmpty ? "Listening" : "Heard so far: \(live.text)")
-
-      if model.isRecordingFromBar {
-        micHint(model.armedToCancel ? "Release to cancel" : "Release to sort")
-          .frame(maxWidth: .infinity)
-      } else {
-        micArea(hint: model.holding
-          ? (model.armedToCancel ? "Release to cancel" : "Release to sort · slide away to cancel")
-          : "Tap the button or Stop and sort when you're done")
-      }
-
-      if !model.holding {
-        HStack(spacing: 10) {
-          Button("Cancel") { model.cancelListening() }
-            .buttonStyle(SerenitySecondaryButtonStyle())
-            .frame(maxWidth: .infinity)
-          Button("Stop and sort") { model.finish() }
-            .buttonStyle(SerenityPrimaryButtonStyle())
-            .frame(maxWidth: .infinity)
-            .layoutPriority(1)
-        }
-      }
+  private func title(_ context: VoiceCaptureContext) -> String {
+    switch item.kind {
+    case .task, .journal, .taskDone: return item.text
+    case .goalCheckIn:
+      let unit = context.goals.first { $0.id == item.goalId }?.unit ?? ""
+      return "\(GoalReport.format(item.amount ?? 1)) \(unit)"
+    case .routineDone: return context.routines.first { $0.id == item.routineId }?.title ?? item.text
     }
   }
 
-  private func micArea(hint: String, diameter: CGFloat = 104) -> some View {
-    VStack(spacing: 10) {
-      PhoneCaptureButton(
-        model: model,
-        diameter: diameter,
-        symbol: model.phase == .listening && !model.holding ? "stop.fill" : "mic.fill"
-      )
-      .overlay(
-        Circle()
-          .stroke(SerenityPalette.accent.opacity(model.phase == .listening ? 0.22 : 0), lineWidth: 14)
-          .padding(-10)
-          .allowsHitTesting(false)
-      )
-      micHint(hint)
+  private func place(_ context: VoiceCaptureContext) -> String {
+    switch item.kind {
+    case .task:
+      let day = item.dueDate == nil ? "No day yet" : PhoneCaptureWords.day(item.dueDate, hasTime: item.hasTime)
+      return item.minutes.map { "\(day), \(PhoneClock.length(Double($0)))" } ?? day
+    case .journal: return "Journal"
+    case .goalCheckIn: return context.goals.first { $0.id == item.goalId }?.title ?? "Choose a goal"
+    case .routineDone: return "Logged"
+    case .taskDone: return "Done"
     }
-    .frame(maxWidth: .infinity)
-    .padding(.vertical, 6)
   }
 
-  private func micHint(_ hint: String) -> some View {
-    Text(hint)
-      .font(SerenityType.body)
-      .foregroundStyle(model.armedToCancel ? SerenityPalette.attention : SerenityPalette.textSecondary)
-  }
-
-  private var reviewBody: some View {
+  @ViewBuilder
+  private func editor(_ context: VoiceCaptureContext) -> some View {
     VStack(alignment: .leading, spacing: 10) {
-      ScrollView {
-        VStack(alignment: .leading, spacing: 10) {
-          if model.source == .photo {
-            photoRequest
+      if item.kind != .taskDone {
+        TextField(item.kind == .task || item.kind == .journal ? "What is it?" : "A note, if you like", text: $item.text, axis: .vertical)
+          .look(PhoneText.body)
+          .foregroundStyle(PhoneLook.ink)
+          .lineLimit(1...6)
+      }
+      SerenityFlowLayout(spacing: 7) {
+        switch item.kind {
+        case .task:
+          chip("Today", on: item.dueDate.map(Calendar.current.isDateInToday) ?? false) { move(to: Date()) }
+          chip("Tomorrow", on: item.dueDate.map(Calendar.current.isDateInTomorrow) ?? false) { move(to: Snooze.tomorrow()) }
+          chip("No day yet", on: item.dueDate == nil) { (item.dueDate, item.hasTime) = (nil, false) }
+          Menu(context.projects.first { $0.id == item.projectId }?.name ?? "No project") {
+            Button("No project") { item.projectId = nil }
+            ForEach(context.projects, id: \.id) { project in Button(project.name) { item.projectId = project.id } }
           }
-          if let note = model.engineNote {
-            Label(note, systemImage: "waveform")
-              .font(SerenityType.body)
-              .foregroundStyle(SerenityPalette.textSecondary)
+          .modifier(PhoneChip(isOn: item.projectId != nil))
+        case .goalCheckIn:
+          Menu(context.goals.first { $0.id == item.goalId }?.title ?? "Choose a goal") {
+            ForEach(context.goals, id: \.id) { goal in Button(goal.title) { item.goalId = goal.id } }
           }
-          if let problem = model.splitProblem {
-            Text(problem)
-              .font(SerenityType.body)
-              .foregroundStyle(SerenityPalette.attention)
-              .fixedSize(horizontal: false, vertical: true)
+          .modifier(PhoneChip(isOn: true))
+          TextField("Amount", value: $item.amount, format: .number).keyboardType(.decimalPad).frame(width: 64).modifier(PhoneChip(isOn: false))
+        case .routineDone:
+          Menu(context.routines.first { $0.id == item.routineId }?.title ?? "Choose a routine") {
+            ForEach(context.routines, id: \.id) { routine in Button(routine.title) { item.routineId = routine.id } }
           }
-          if model.items.isEmpty {
-            Text("Nothing to save from that.")
-              .font(SerenityType.bodyLarge)
-              .foregroundStyle(SerenityPalette.textSecondary)
-          }
-          ForEach($model.items) { $item in
-            PhoneHeardItemCard(item: $item, tasksOnly: model.source == .photo)
-          }
-
-          if model.source != .photo {
-            Button(model.showTranscript ? "Hide transcript" : (model.source == .typed ? "Show what you typed" : "Show transcript")) {
-              model.showTranscript.toggle()
-            }
-            .font(SerenityType.bodyMedium)
-            .foregroundStyle(SerenityPalette.accent)
-            .frame(minHeight: 44)
-
-            if model.showTranscript {
-              Text(model.transcript)
-                .font(SerenityType.body)
-                .foregroundStyle(SerenityPalette.textSecondary)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-          }
+          .modifier(PhoneChip(isOn: true))
+        case .journal, .taskDone:
+          EmptyView()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-      }
-      .scrollDismissesKeyboard(.interactively)
-
-      HStack(spacing: 10) {
-        Button(againTitle) { model.again() }
-          .buttonStyle(SerenitySecondaryButtonStyle())
-          .frame(maxWidth: .infinity)
-        Button(saveTitle) { model.save() }
-          .buttonStyle(SerenityPrimaryButtonStyle())
-          .frame(maxWidth: .infinity)
-          .disabled(model.saving || !model.items.contains(where: \.include))
+        if !tasksOnly {
+          Menu("Make it") {
+            Button("A task") { change(to: .task, context) }
+            Button("A journal line") { change(to: .journal, context) }
+            if !context.goals.isEmpty { Button("A goal check-in") { change(to: .goalCheckIn, context) } }
+            if !context.routines.isEmpty { Button("A routine done") { change(to: .routineDone, context) } }
+          }
+          .modifier(PhoneChip(isOn: false))
+        }
+        chip(item.include ? "Leave it out" : "Put it back", on: false) { item.include.toggle() }
       }
     }
   }
 
-  private var photoRequest: some View {
-    HStack(alignment: .top, spacing: 12) {
-      ForEach(model.photos.prefix(2)) { photo in
-        CapturePhotoThumbnail(photo: photo, size: CGSize(width: 92, height: 69))
-      }
-      if !model.transcript.isEmpty {
-        Text("“\(model.transcript)”")
-          .font(SerenityType.body)
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .lineLimit(4)
-      }
+  private func chip(_ title: String, on: Bool, _ run: @escaping () -> Void) -> some View {
+    Button(title) {
+      PhoneHaptics.selection()
+      run()
     }
+    .buttonStyle(.plain)
+    .modifier(PhoneChip(isOn: on))
   }
 
-  private var againTitle: String {
-    switch model.source {
-    case .typed: return "Edit text"
-    case .voice: return "Record again"
-    case .photo: return "Edit request"
+  /// Another day keeps the time that was said.
+  private func move(to day: Date) {
+    let calendar = Calendar.current, start = calendar.startOfDay(for: day)
+    guard item.hasTime, let due = item.dueDate else {
+      item.dueDate = start
+      return
     }
+    let parts = calendar.dateComponents([.hour, .minute], from: due)
+    item.dueDate = calendar.date(bySettingHour: parts.hour ?? 0, minute: parts.minute ?? 0, second: 0, of: start)
   }
 
-  private var saveTitle: String {
-    let count = model.items.filter(\.include).count
-    return count == 1 ? "Save 1" : "Save \(count)"
+  private func change(to kind: VoiceCaptureItem.Kind, _ context: VoiceCaptureContext) {
+    item.kind = kind
+    if kind == .task, item.dueDate == nil { item.dueDate = Calendar.current.startOfDay(for: Date()) }
+    if kind == .goalCheckIn, item.goalId == nil { item.goalId = context.goals.first?.id }
+    if kind == .routineDone, item.routineId == nil { item.routineId = context.routines.first?.id }
   }
+}
 
-  private func failedBody(_ message: String) -> some View {
-    VStack(alignment: .leading, spacing: 14) {
-      Text(message)
-        .font(SerenityType.bodyLarge)
-        .fixedSize(horizontal: false, vertical: true)
-      HStack(spacing: 10) {
-        Button("Close") { model.close() }
-          .buttonStyle(SerenitySecondaryButtonStyle())
-          .frame(maxWidth: .infinity)
-        Button("Try again") { model.tapped() }
-          .buttonStyle(SerenityPrimaryButtonStyle())
-          .frame(maxWidth: .infinity)
-      }
-    }
+struct PhoneChip: ViewModifier {
+  let isOn: Bool
+
+  func body(content: Content) -> some View {
+    content
+      .look(PhoneText.button)
+      .lineLimit(1)
+      .foregroundStyle(isOn ? PhoneLook.onBar : PhoneLook.ink)
+      .tint(isOn ? PhoneLook.onBar : PhoneLook.ink)
+      .padding(.horizontal, 14)
+      .frame(minHeight: 38)
+      .background(isOn ? PhoneLook.bar : PhoneLook.ink.opacity(0.07), in: Capsule())
+      .padding(.vertical, 3)
+      .contentShape(Rectangle())
   }
 }
 
@@ -877,166 +957,6 @@ private struct PhoneCamera: UIViewControllerRepresentable {
     }
 
     func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { onFinish(nil) }
-  }
-}
-
-/// One guess in "what Serenity heard": kind, editable text and the details it picked up.
-private struct PhoneHeardItemCard: View {
-  @EnvironmentObject private var appState: AppState
-  @Binding var item: VoiceCaptureItem
-  var tasksOnly = false
-
-  var body: some View {
-    let context = appState.voiceCaptureContext
-    HStack(alignment: .top, spacing: 4) {
-      Button {
-        item.include.toggle()
-        PhoneHaptics.tick()
-      } label: {
-        SerenityCheckbox(isOn: item.include, size: 22)
-          .frame(width: 44, height: 44)
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .padding(.leading, -8)
-      .accessibilityLabel(item.include ? "Leave out: \(item.text)" : "Include: \(item.text)")
-
-      VStack(alignment: .leading, spacing: 8) {
-        HStack {
-          Text(kindTitle(item.kind).uppercased())
-            .font(.system(size: 11, weight: .semibold))
-            .tracking(0.8)
-            .foregroundStyle(SerenityPalette.textSecondary)
-          Spacer()
-          if !tasksOnly {
-            Menu {
-              ForEach(availableKinds(context), id: \.self) { kind in
-                Button(kindTitle(kind)) { change(to: kind, context: context) }
-              }
-            } label: {
-              Text("Change")
-                .font(SerenityType.bodyMedium)
-                .foregroundStyle(SerenityPalette.accent)
-                .frame(minHeight: 32)
-            }
-            .accessibilityLabel("Change what this is")
-          }
-        }
-
-        TextField(placeholder, text: $item.text, axis: .vertical)
-          .font(.system(size: 16, weight: .medium))
-          .lineLimit(1...6)
-
-        SerenityFlowLayout(spacing: 6) {
-          chips(context)
-        }
-      }
-      .padding(.top, 10)
-    }
-    .padding(.horizontal, 14)
-    .padding(.bottom, 12)
-    .background(SerenityPalette.innerCardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(SerenityPalette.thinBorder, lineWidth: 1))
-    .opacity(item.include ? 1 : 0.55)
-  }
-
-  @ViewBuilder
-  private func chips(_ context: VoiceCaptureContext) -> some View {
-    switch item.kind {
-    case .task:
-      if let due = item.dueDate {
-        chip {
-          HStack(spacing: 6) {
-            Text(item.hasTime
-              ? due.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).hour().minute())
-              : due.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)))
-            Button {
-              item.dueDate = nil
-              item.hasTime = false
-            } label: {
-              Image(systemName: "xmark.circle.fill")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Remove date")
-          }
-        }
-      }
-      Menu {
-        Button("No project") { item.projectId = nil }
-        ForEach(context.projects, id: \.id) { project in
-          Button(project.name) { item.projectId = project.id }
-        }
-      } label: {
-        chip { Text(context.projects.first { $0.id == item.projectId }?.name ?? "No project") }
-      }
-    case .journal:
-      EmptyView()
-    case .goalCheckIn:
-      Menu {
-        ForEach(context.goals, id: \.id) { goal in
-          Button(goal.title) { item.goalId = goal.id }
-        }
-      } label: {
-        chip { Text(context.goals.first { $0.id == item.goalId }?.title ?? "Choose a goal") }
-      }
-      chip {
-        HStack(spacing: 4) {
-          TextField("Amount", value: $item.amount, format: .number)
-            .keyboardType(.decimalPad)
-            .frame(width: 64)
-          if let unit = context.goals.first(where: { $0.id == item.goalId })?.unit, !unit.isEmpty {
-            Text(unit)
-          }
-        }
-      }
-    case .routineDone:
-      Menu {
-        ForEach(context.routines, id: \.id) { routine in
-          Button(routine.title) { item.routineId = routine.id }
-        }
-      } label: {
-        chip { Text(context.routines.first { $0.id == item.routineId }?.title ?? "Choose a routine") }
-      }
-    }
-  }
-
-  private func chip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-    content()
-      .font(SerenityType.body)
-      .foregroundStyle(SerenityPalette.textPrimary)
-      .padding(.horizontal, 10)
-      .frame(minHeight: 32)
-      .background(SerenityPalette.panelBackgroundRaised, in: Capsule())
-  }
-
-  private var placeholder: String {
-    switch item.kind {
-    case .task: return "Task"
-    case .journal: return "Journal line"
-    case .goalCheckIn, .routineDone: return "Note (optional)"
-    }
-  }
-
-  private func kindTitle(_ kind: VoiceCaptureItem.Kind) -> String {
-    switch kind {
-    case .task: return "Task"
-    case .journal: return "Journal"
-    case .goalCheckIn: return "Goal check-in"
-    case .routineDone: return "Routine done"
-    }
-  }
-
-  private func availableKinds(_ context: VoiceCaptureContext) -> [VoiceCaptureItem.Kind] {
-    var kinds: [VoiceCaptureItem.Kind] = [.task, .journal]
-    if !context.goals.isEmpty { kinds.append(.goalCheckIn) }
-    if !context.routines.isEmpty { kinds.append(.routineDone) }
-    return kinds
-  }
-
-  private func change(to kind: VoiceCaptureItem.Kind, context: VoiceCaptureContext) {
-    item.kind = kind
-    if kind == .goalCheckIn, item.goalId == nil { item.goalId = context.goals.first?.id }
-    if kind == .routineDone, item.routineId == nil { item.routineId = context.routines.first?.id }
   }
 }
 #endif

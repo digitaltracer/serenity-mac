@@ -3,27 +3,27 @@ import XCTest
 @testable import SerenityMac
 
 final class PhoneShellModelTests: XCTestCase {
-  func testTabsAreTodayTasksGoalsJournalInOrder() {
-    XCTAssertEqual(SerenityPhoneTab.allCases.map(\.title), ["Today", "Tasks", "Goals", "Journal"])
+  func testTabsAreTodayPlanRoutinesJournalInOrder() {
+    XCTAssertEqual(SerenityPhoneTab.allCases.map(\.title), ["Today", "Plan", "Routines", "Journal"])
   }
 
   func testSectionsWithoutATabLiveUnderToday() {
-    for section in [AppSection.routines, .review, .standup, .integrations, .settings, .home] {
-      XCTAssertEqual(SerenityPhoneTab.containing(section), .home, section.rawValue)
+    for section in [AppSection.goals, .review, .standup, .integrations, .settings, .home] {
+      XCTAssertEqual(SerenityPhoneTab.containing(section), .today, section.rawValue)
     }
-    XCTAssertEqual(SerenityPhoneTab.containing(nil), .home)
-    XCTAssertEqual(SerenityPhoneTab.containing(.projects), .actionHub)
-    XCTAssertEqual(SerenityPhoneTab.containing(.actionHub), .actionHub)
-    XCTAssertEqual(SerenityPhoneTab.containing(.goals), .goals)
+    XCTAssertEqual(SerenityPhoneTab.containing(nil), .today)
+    XCTAssertEqual(SerenityPhoneTab.containing(.projects), .plan)
+    XCTAssertEqual(SerenityPhoneTab.containing(.actionHub), .plan)
+    XCTAssertEqual(SerenityPhoneTab.containing(.routines), .routines)
     XCTAssertEqual(SerenityPhoneTab.containing(.journal), .journal)
   }
 
   func testOnlyTheOwningTabPushes() {
-    XCTAssertEqual(SerenityPhoneTab.pushedSection(for: .home, selected: .routines), .routines)
-    XCTAssertNil(SerenityPhoneTab.pushedSection(for: .goals, selected: .routines))
-    XCTAssertNil(SerenityPhoneTab.pushedSection(for: .home, selected: .home))
-    XCTAssertEqual(SerenityPhoneTab.pushedSection(for: .actionHub, selected: .projects), .projects)
-    XCTAssertNil(SerenityPhoneTab.pushedSection(for: .home, selected: nil))
+    XCTAssertEqual(SerenityPhoneTab.pushedSection(for: .today, selected: .goals), .goals)
+    XCTAssertNil(SerenityPhoneTab.pushedSection(for: .routines, selected: .goals))
+    XCTAssertNil(SerenityPhoneTab.pushedSection(for: .today, selected: .home))
+    XCTAssertEqual(SerenityPhoneTab.pushedSection(for: .plan, selected: .projects), .projects)
+    XCTAssertNil(SerenityPhoneTab.pushedSection(for: .today, selected: nil))
   }
 
   func testMoreMenuListsEverySectionWithoutATab() {

@@ -2,47 +2,47 @@ import Foundation
 
 /// The phone's four tabs. `AppState.selectedSection` stays the route; a tab is derived from it.
 enum SerenityPhoneTab: String, CaseIterable, Identifiable {
-  case home
-  case actionHub
-  case goals
+  case today
+  case plan
+  case routines
   case journal
 
   var id: String { rawValue }
 
   var rootSection: AppSection {
     switch self {
-    case .home: return .home
-    case .actionHub: return .actionHub
-    case .goals: return .goals
+    case .today: return .home
+    case .plan: return .actionHub
+    case .routines: return .routines
     case .journal: return .journal
     }
   }
 
   var title: String {
     switch self {
-    case .home: return "Today"
-    case .actionHub: return "Tasks"
-    case .goals: return "Goals"
+    case .today: return "Today"
+    case .plan: return "Plan"
+    case .routines: return "Routines"
     case .journal: return "Journal"
     }
   }
 
-  var systemImage: String {
+  var icon: SerenityIcon {
     switch self {
-    case .home: return "sun.max"
-    case .actionHub: return "checklist"
-    case .goals: return "target"
-    case .journal: return "book.closed"
+    case .today: return .phoneToday
+    case .plan: return .plan
+    case .routines: return .routines
+    case .journal: return .phoneJournal
     }
   }
 
-  /// Projects belong under Tasks; every section without a tab is one push from Today.
+  /// Projects belong under Plan; every section without a tab is one push from Today.
   static func containing(_ section: AppSection?) -> SerenityPhoneTab {
     switch section {
-    case .actionHub, .projects: return .actionHub
-    case .goals: return .goals
+    case .actionHub, .projects: return .plan
+    case .routines: return .routines
     case .journal: return .journal
-    default: return .home
+    default: return .today
     }
   }
 
@@ -56,11 +56,11 @@ enum SerenityPhoneTab: String, CaseIterable, Identifiable {
 /// What the More button on Today lists, in order. Board setup, integrations setup, Cost Center,
 /// databases and the Claude connection stay on the Mac.
 enum PhoneMoreMenu {
-  static let sections: [AppSection] = [.routines, .review, .standup, .integrations, .settings]
+  static let sections: [AppSection] = [.goals, .standup, .review, .integrations, .settings]
 
   static func detail(for section: AppSection) -> String {
     switch section {
-    case .routines: return "Streaks, skip, edit"
+    case .goals: return "Pace, log, change"
     case .review: return "Last week, step by step"
     case .standup: return "Today's script, read only"
     case .integrations: return "Status; set up on the Mac"

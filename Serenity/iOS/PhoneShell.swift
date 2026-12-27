@@ -14,22 +14,32 @@ enum PhoneHaptics {
 }
 
 enum PhoneTabBarMetrics {
-  static let height: CGFloat = 62
-  static let captureDiameter: CGFloat = 48
-  /// Room each tab keeps clear under its content so the floating bar never covers the last row.
-  static let reserved: CGFloat = height + 18
+  static let height: CGFloat = 66
+  /// Room the old screens keep clear under their content so the bar never covers the last row.
+  static let reserved: CGFloat = height + 14
 }
 
 private enum PhoneMoreAction: Equatable {
   case section(AppSection)
   case search
   case help
+  case startFocus
+  case dayPlan
+  case closeDay
 }
 
 struct SerenityPhoneTabShell: View {
   @EnvironmentObject private var appState: AppState
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @StateObject private var capture = PhoneCaptureModel()
   @State private var pendingMoreAction: PhoneMoreAction?
+  @State private var startsFocus = false
+  @State private var showsDayPlan = false
+
+  /// Focus on Today has the screen to itself.
+  private var hidesBar: Bool {
+    appState.isPhoneFocusPresented && appState.activeFocusBlock != nil && appState.selectedSection == .home
+  }
 
   var body: some View {
     ZStack(alignment: .bottom) {
@@ -39,29 +49,33 @@ struct SerenityPhoneTabShell: View {
             .tag(tab)
         }
       }
+      .environmentObject(capture)
+      .accessibilityHidden(!capture.isHidden)
 
-      PhoneTabBar(
-        selected: SerenityPhoneTab.containing(appState.selectedSection),
-        onSelect: { appState.setSection($0.rootSection) },
-        capture: capture
-      )
-      .padding(.horizontal, 14)
-      .padding(.bottom, 2)
-      .ignoresSafeArea(.keyboard, edges: .bottom)
+      GeometryReader { box in
+        PhoneTabBar(
+          selected: SerenityPhoneTab.containing(appState.selectedSection),
+          onSelect: { appState.setSection($0.rootSection) },
+          capture: capture,
+          foot: box.safeAreaInsets.bottom
+        )
+        .frame(maxHeight: .infinity, alignment: .bottom)
+        .offset(y: hidesBar ? 160 : 0)
+        .opacity(hidesBar ? 0 : 1)
+        .accessibilityHidden(hidesBar || (!capture.isHidden && !capture.isRecordingFromBar))
+        .animation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.6), reduceMotion), value: hidesBar)
+      }
+      // It stays at the foot, under the keyboard.
+      .ignoresSafeArea(.keyboard)
       // Above the capture sheet's dimming while the bar itself is the recorder.
       .zIndex(capture.isRecordingFromBar ? 2 : 0)
 
-      if !capture.isHidden {
-        PhoneCaptureOverlay(model: capture)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-          .zIndex(1)
-      }
+      PhoneCaptureOverlay(model: capture)
+        .zIndex(1)
     }
-    .animation(.spring(response: 0.34, dampingFraction: 0.9), value: capture.isHidden)
     .onAppear { capture.appState = appState }
-    .fullScreenCover(isPresented: $appState.isPhoneFocusPresented) {
-      PhoneFocusScreen()
-        .environmentObject(appState)
+    .onChange(of: appState.activeFocusBlock?.id) { _, id in
+      if id == nil { appState.isPhoneFocusPresented = false }
     }
     .onChange(of: appState.phoneDeepLink) { _, url in
       guard let url else { return }
@@ -74,6 +88,26 @@ struct SerenityPhoneTabShell: View {
         appState.isPhoneMorePresented = false
       }
       .environmentObject(appState)
+    }
+    .sheet(isPresented: $startsFocus) {
+      NavigationStack {
+        ScrollView { FocusStartPopover().padding(16) }
+          .navigationTitle("Start focus")
+          .navigationBarTitleDisplayMode(.inline)
+      }
+      .environmentObject(appState)
+      .presentationDetents([.medium, .large])
+      .presentationDragIndicator(.visible)
+    }
+    .sheet(isPresented: $showsDayPlan) {
+      NavigationStack {
+        ScrollView { TodayPlanPanel().padding(16) }
+          .navigationTitle("Today's plan")
+          .navigationBarTitleDisplayMode(.inline)
+          .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showsDayPlan = false } } }
+      }
+      .environmentObject(appState)
+      .presentationDragIndicator(.visible)
     }
   }
 
@@ -90,14 +124,15 @@ struct SerenityPhoneTabShell: View {
       PhoneTabRoot(tab: tab)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { SerenityDetailBackground() }
-        .toolbar(.hidden, for: .navigationBar)
+        // Routines still has its title and plus in the system's bar.
+        .toolbar(tab == .routines ? .visible : .hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: PhoneTabBarMetrics.reserved) }
         .navigationDestination(isPresented: pushBinding(tab)) {
           Group {
             if let pushed = SerenityPhoneTab.pushedSection(for: tab, selected: appState.selectedSection) {
-              if pushed == .routines {
-                PhoneRoutinesView()
+              if pushed == .goals {
+                PhoneGoalsView()
               } else {
                 SectionView(section: pushed, showsPageHeader: false)
                   .navigationTitle(pushed.title)
@@ -156,6 +191,12 @@ struct SerenityPhoneTabShell: View {
       appState.openGlobalSearch()
     case .help:
       appState.openHelpCenter()
+    case .startFocus:
+      startsFocus = true
+    case .dayPlan:
+      showsDayPlan = true
+    case .closeDay:
+      appState.isShutdownPresented = true
     }
   }
 }
@@ -166,12 +207,12 @@ private struct PhoneTabRoot: View {
 
   var body: some View {
     switch tab {
-    case .home:
+    case .today:
       PhoneTodayView()
-    case .actionHub:
+    case .plan:
       PhoneTasksView()
-    case .goals:
-      PhoneGoalsView()
+    case .routines:
+      PhoneRoutinesView()
     case .journal:
       PhoneJournalView()
     }
@@ -182,121 +223,108 @@ private struct PhoneTabBar: View {
   let selected: SerenityPhoneTab
   let onSelect: (SerenityPhoneTab) -> Void
   @ObservedObject var capture: PhoneCaptureModel
+  /// The height of the home indicator's strip, 0 on a phone with a button.
+  let foot: CGFloat
+
+  @EnvironmentObject private var appState: AppState
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Namespace private var marker
 
   var body: some View {
-    HStack(spacing: 0) {
-      if capture.isRecordingFromBar {
-        PhoneRecorderStrip(recorder: capture.recorder, armedToCancel: capture.armedToCancel)
-      } else {
-        ForEach(SerenityPhoneTab.allCases) { tab in
-          tabButton(tab)
+    HStack(spacing: 10) {
+      Group {
+        if capture.isRecordingFromBar {
+          PhoneRecorderStrip(recorder: capture.recorder, armedToCancel: capture.armedToCancel)
+        } else {
+          HStack(spacing: 0) {
+            ForEach(SerenityPhoneTab.allCases) { tab in tabButton(tab) }
+          }
         }
       }
-      PhoneCaptureButton(model: capture, diameter: PhoneTabBarMetrics.captureDiameter, inBar: true)
-        .overlay(
-          Circle()
-            .stroke(SerenityPalette.accent.opacity(capture.isRecordingFromBar ? 0.3 : 0), lineWidth: 4)
-            .padding(-3)
-            .allowsHitTesting(false)
-        )
-        .padding(.leading, 6)
-        .padding(.trailing, 3)
+      .padding(5)
+      .frame(height: PhoneTabBarMetrics.height)
+      .background(PhoneLook.bar, in: Capsule())
+      .shadow(color: .black.opacity(0.3), radius: 14, y: 12)
+      PhoneCaptureButton(model: capture, talks: appState.defaultQuickCaptureCredentialID != nil)
     }
-    .padding(4)
-    .background(.regularMaterial, in: Capsule())
-    .overlay(Capsule().stroke(SerenityPalette.border, lineWidth: 1))
-    .shadow(color: Color.black.opacity(0.18), radius: 14, y: 6)
+    .padding(.horizontal, 20)
+    // 26 from the glass, as drawn; closer on a phone without the home indicator.
+    .padding(.bottom, foot > 0 ? 26 - foot : 14)
+    .background(alignment: .bottom) {
+      if selected == .today {
+        LinearGradient(stops: [.init(color: PhoneLook.background.opacity(0), location: 0), .init(color: PhoneLook.background, location: 0.62)], startPoint: .top, endPoint: .bottom)
+          .frame(height: 136)
+          .padding(.bottom, -foot)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
+    }
+    .animation(SerenityLook.Motion.calm(SerenityLook.Motion.marker, reduceMotion), value: selected)
   }
 
   private func tabButton(_ tab: SerenityPhoneTab) -> some View {
-    let isSelected = tab == selected
-    return Button {
-      onSelect(tab)
-    } label: {
+    let isOn = tab == selected
+    return Button { onSelect(tab) } label: {
       VStack(spacing: 2) {
-        Image(systemName: tab.systemImage)
-          .font(.system(size: 19, weight: .semibold))
-        Text(tab.title)
-          .font(.system(size: 10, weight: .semibold))
+        SerenityIconView(tab.icon)
+        Text(tab.title).look(PhoneText.tab).lineLimit(1).minimumScaleFactor(0.7)
       }
-      .frame(maxWidth: .infinity, minHeight: 54)
-      .foregroundStyle(isSelected ? SerenityPalette.textPrimary : SerenityPalette.textSecondary)
-      // Over the bar's material a tint of the text colour reads in light and both dark styles.
-      .background(Capsule().fill(isSelected ? SerenityPalette.textPrimary.opacity(0.10) : Color.clear))
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .foregroundStyle(PhoneLook.onBar.opacity(isOn ? 1 : 0.62))
+      .background {
+        if isOn { Capsule().fill(PhoneLook.onBar.opacity(0.14)).matchedGeometryEffect(id: "marker", in: marker) }
+      }
       .contentShape(Capsule())
     }
     .buttonStyle(.plain)
     .accessibilityLabel(tab.title)
-    .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    .accessibilityAddTraits(isOn ? [.isSelected] : [])
   }
 }
 
-/// What the tabs give way to while the bar's button is held.
+/// What the tabs give way to while the button is held.
 private struct PhoneRecorderStrip: View {
   @ObservedObject var recorder: VoiceRecorder
   let armedToCancel: Bool
 
   var body: some View {
     HStack(spacing: 10) {
-      Circle()
-        .fill(SerenityPalette.attention)
-        .frame(width: 8, height: 8)
-      Text(VoiceCaptureView.elapsedText(recorder.elapsed))
-        .font(.system(size: 14, weight: .medium))
-        .monospacedDigit()
-        .foregroundStyle(SerenityPalette.textPrimary)
-      HStack(spacing: 2.5) {
-        ForEach(Array(recorder.levels.suffix(22).enumerated()), id: \.offset) { _, level in
-          Capsule()
-            .fill(SerenityPalette.accent)
-            .frame(maxWidth: 3)
-            .frame(height: max(3, 28 * level))
-        }
-      }
-      .frame(maxWidth: .infinity)
-      .animation(.linear(duration: 0.08), value: recorder.levels)
-      Label(armedToCancel ? "release to cancel" : "slide to cancel", systemImage: "chevron.left")
-        .labelStyle(.titleAndIcon)
-        .font(.system(size: 13))
-        .foregroundStyle(armedToCancel ? SerenityPalette.attention : SerenityPalette.textSecondary)
-        .fixedSize()
+      Text(VoiceCaptureView.elapsedText(recorder.elapsed)).look(PhoneText.button).monospacedDigit()
+      PhoneVoiceBars(levels: recorder.levels, count: 20, height: 34)
+        .frame(maxWidth: .infinity)
+      Text(armedToCancel ? "Let go to cancel" : "Slide away to cancel").look(PhoneText.tileName).opacity(armedToCancel ? 1 : 0.62).fixedSize()
     }
-    .padding(.leading, 14)
-    .padding(.trailing, 6)
-    .frame(maxWidth: .infinity, minHeight: 54)
+    .foregroundStyle(PhoneLook.onBar)
+    .padding(.horizontal, 16)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("Recording. Slide away to cancel.")
   }
 }
 
-/// Tap to type, hold to talk. Sliding well away from the button while holding cancels.
+/// The warm button beside the tabs. Tap to say it, or hold and let go; with no AI provider a tap types.
 struct PhoneCaptureButton: View {
   @ObservedObject var model: PhoneCaptureModel
-  var diameter: CGFloat
-  var symbol = "mic.fill"
-  var inBar = false
+  let talks: Bool
 
   @State private var tracker = CaptureHoldTracker()
   @State private var holdTask: Task<Void, Never>?
 
   var body: some View {
     Circle()
-      .fill(SerenityPalette.primaryActionBackground)
-      .overlay(
-        Image(systemName: symbol)
-          .font(.system(size: diameter * 0.38, weight: .semibold))
-          .foregroundStyle(SerenityPalette.primaryActionForeground)
-      )
-      .frame(width: diameter, height: diameter)
+      .fill(LinearGradient(colors: [Color(red: 0.953, green: 0.604, blue: 0.388), Color(red: 0.875, green: 0.416, blue: 0.208)], startPoint: UnitPoint(x: 0.33, y: 0), endPoint: UnitPoint(x: 0.67, y: 1)))
+      .overlay(SerenityIconView(talks ? .microphone : .plus, size: 27).foregroundStyle(.white))
+      .frame(width: PhoneTabBarMetrics.height, height: PhoneTabBarMetrics.height)
+      .shadow(color: Color(red: 0.706, green: 0.314, blue: 0.122).opacity(0.5), radius: 10, y: 9)
       .scaleEffect(tracker.isPressed ? 0.93 : 1)
       .animation(.easeOut(duration: 0.12), value: tracker.isPressed)
       .contentShape(Circle())
       .gesture(pressGesture)
       .accessibilityElement()
-      .accessibilityLabel("Capture: tap to type, hold to talk")
+      .accessibilityLabel(talks ? "Say anything" : "Add")
       .accessibilityAddTraits(.isButton)
-      .accessibilityAction { model.openTyping() }
-      .accessibilityAction(named: "Talk") { Task { await model.beginListening(holding: false) } }
+      .accessibilityAction { model.tapped() }
+      .accessibilityAction(named: talks ? "Type" : "Talk") { if talks { model.openTyping() } else { Task { await model.beginListening(holding: false) } } }
   }
 
   private var pressGesture: some Gesture {
@@ -307,7 +335,7 @@ struct PhoneCaptureButton: View {
           holdTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(CaptureHoldTracker.holdDelay * 1_000_000_000))
             guard !Task.isCancelled, tracker.holdBegins(at: Date()) else { return }
-            await model.beginListening(holding: true, fromBar: inBar)
+            await model.beginListening(holding: true)
           }
         }
         tracker.move(width: value.translation.width, height: value.translation.height)
@@ -332,6 +360,29 @@ struct PhoneCaptureButton: View {
   }
 }
 
+/// The clock and battery over the landscape follow its light, which the system cannot know.
+enum PhoneStatusBar {
+  private static var style = UIStatusBarStyle.default
+  private static var hooked: Set<ObjectIdentifier> = []
+
+  @MainActor
+  static func set(_ next: UIStatusBarStyle) {
+    style = next
+    guard let root = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first { $0.isKeyWindow } ?? ($0 as? UIWindowScene)?.windows.first }).first?.rootViewController else { return }
+    hook(type(of: root))
+    root.setNeedsStatusBarAppearanceUpdate()
+  }
+
+  /// SwiftUI's root controller has no public way to be asked, so it gets the answer here.
+  private static func hook(_ type: UIViewController.Type) {
+    guard hooked.insert(ObjectIdentifier(type)).inserted else { return }
+    let own: @convention(block) (AnyObject) -> Int = { _ in style.rawValue }
+    let child: @convention(block) (AnyObject) -> UIViewController? = { _ in nil }
+    class_replaceMethod(type, #selector(getter: UIViewController.preferredStatusBarStyle), imp_implementationWithBlock(own), "q@:")
+    class_replaceMethod(type, #selector(getter: UIViewController.childForStatusBarStyle), imp_implementationWithBlock(child), "@@:")
+  }
+}
+
 private struct PhoneMoreSheet: View {
   @EnvironmentObject private var appState: AppState
   let onChoose: (PhoneMoreAction) -> Void
@@ -348,6 +399,9 @@ private struct PhoneMoreSheet: View {
         }
 
         Section {
+          row("Start focus", detail: "On anything, for any length", systemImage: "timer") { onChoose(.startFocus) }
+          row("Today's plan", detail: "Every session and meeting, hour by hour", systemImage: "calendar.day.timeline.left") { onChoose(.dayPlan) }
+          row("Close the day", detail: appState.isShutdownDone ? "Closed. Open it again" : "Settle what is open, pick tomorrow's three", systemImage: "moon") { onChoose(.closeDay) }
           row("Search", detail: nil, systemImage: "magnifyingglass") { onChoose(.search) }
           row("Help", detail: nil, systemImage: "questionmark.circle") { onChoose(.help) }
           Picker(selection: Binding(

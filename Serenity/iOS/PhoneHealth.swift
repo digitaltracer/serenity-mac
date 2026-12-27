@@ -208,65 +208,6 @@ extension View {
   }
 }
 
-/// "Gym ticked from your Watch" with Undo, or the question when two routines could claim it.
-struct PhoneWatchTickBanner: View {
-  @EnvironmentObject private var appState: AppState
-  @ObservedObject private var link = PhoneHealthLink.shared
-
-  var body: some View {
-    if let notice = link.notice {
-      let detail = "\(notice.sample.numbers.minutes) min of \(PhoneHealthLink.activityName(notice.sample.activityType)) · ended \(notice.sample.end.formatted(date: .omitted, time: .shortened))"
-      switch notice.kind {
-      case .ticked(let result):
-        HStack(spacing: 10) {
-          Image(systemName: "applewatch")
-            .font(.system(size: 20))
-            .foregroundStyle(SerenityPalette.routineAccent)
-          VStack(alignment: .leading, spacing: 1) {
-            Text("\(appState.routine(id: result.routineId)?.title ?? "Gym") ticked from your Watch")
-              .font(.system(size: 15, weight: .medium))
-            Text(detail)
-              .font(.system(size: 12.5))
-              .foregroundStyle(SerenityPalette.textSecondary)
-          }
-          Spacer(minLength: 4)
-          PhoneLinkButton(title: "Undo") {
-            PhoneHaptics.tick()
-            Task { await link.undo(appState: appState) }
-          }
-        }
-        .frame(minHeight: 54)
-      case .ask(let routineIds):
-        VStack(alignment: .leading, spacing: 8) {
-          HStack(spacing: 10) {
-            Image(systemName: "applewatch")
-              .font(.system(size: 20))
-              .foregroundStyle(SerenityPalette.textSecondary)
-            VStack(alignment: .leading, spacing: 1) {
-              Text("Which routine was this Watch workout?")
-                .font(.system(size: 15, weight: .medium))
-              Text(detail)
-                .font(.system(size: 12.5))
-                .foregroundStyle(SerenityPalette.textSecondary)
-            }
-          }
-          SerenityFlowLayout(spacing: 8) {
-            ForEach(routineIds, id: \.self) { id in
-              Button(appState.routine(id: id)?.title ?? "Routine") {
-                Task { await link.choose(routineId: id, appState: appState) }
-              }
-              .buttonStyle(SerenitySecondaryButtonStyle())
-            }
-            Button("Neither") { Task { await link.choose(routineId: nil, appState: appState) } }
-              .buttonStyle(SerenitySecondaryButtonStyle())
-          }
-        }
-        .padding(.vertical, 8)
-      }
-    }
-  }
-}
-
 // MARK: - Settings
 
 struct PhoneGymWatchRow: View {

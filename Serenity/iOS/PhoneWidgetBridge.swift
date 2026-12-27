@@ -87,4 +87,24 @@ final class PhoneWidgetBridge {
     await appState.refreshCoreWorkflowData()
   }
 }
+
+extension AppState {
+  /// "Serenity 1.0 · logs time to Deep work", from the session's goal or task.
+  func phoneFocusCaption(_ block: FocusBlockEntity) -> String {
+    var parts: [String] = []
+    if let taskId = block.taskId,
+       let task = tasks.first(where: { $0.id == taskId }),
+       let projectId = task.projectId,
+       let project = projects.first(where: { $0.id == projectId }) {
+      parts.append(project.name)
+    }
+    if let goalID = block.goalId, let goal = goals.first(where: { $0.id == goalID }) {
+      parts.append("logs time to \(goal.title)")
+    } else {
+      parts.append("logs time to every focus-time goal")
+    }
+    let text = parts.joined(separator: " · ")
+    return text.prefix(1).uppercased() + text.dropFirst()
+  }
+}
 #endif
