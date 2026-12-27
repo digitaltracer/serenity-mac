@@ -16,7 +16,10 @@ final class DeskModel: ObservableObject {
     }
   }
 
-  enum Fold: Hashable { case tomorrow, done }
+  enum Fold: Hashable { case tomorrow, done, someday, earlier, finished }
+
+  /// What the Tasks page shows.
+  enum Shelf: String { case open, late, noDay, done }
 
   /// A row as the arrow keys meet it.
   enum Row: Hashable {

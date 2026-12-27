@@ -375,27 +375,31 @@ struct DeskWeek: View {
 }
 
 /// The heading every page shares: a name, one line, one figure on the right.
-struct DeskHeader<Middle: View>: View {
-  let title: String
-  let line: String
+struct DeskHead<Title: View, Line: View, Middle: View>: View {
   let figureLine: String
   let figure: String
-  @ViewBuilder var middle: () -> Middle
+  var unit = ""
+  @ViewBuilder let title: () -> Title
+  @ViewBuilder let line: () -> Line
+  @ViewBuilder let middle: () -> Middle
 
   var body: some View {
     HStack(alignment: .bottom, spacing: 20) {
       VStack(alignment: .leading, spacing: 2) {
-        Text(verbatim: title).look(DeskText.title).foregroundStyle(DeskLook.ink).frame(height: 32).accessibilityAddTraits(.isHeader)
-        Text(verbatim: line).look(DeskText.body).foregroundStyle(DeskLook.mid).frame(height: 20)
+        title().look(DeskText.title).foregroundStyle(DeskLook.ink).frame(height: 32)
+        line().look(DeskText.body).foregroundStyle(DeskLook.mid).frame(height: 20)
       }
       .lineLimit(1)
       .frame(maxWidth: .infinity, alignment: .leading)
       middle()
       HStack(alignment: .firstTextBaseline, spacing: 14) {
         Text(verbatim: figureLine).look(DeskText.body).foregroundStyle(DeskLook.mid)
-        Text(verbatim: figure).look(DeskText.figure).monospacedDigit().foregroundStyle(DeskLook.ink)
-          // The figure's tall line must not push the page down.
-          .frame(height: 52)
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+          Text(verbatim: figure).look(DeskText.figure).monospacedDigit().foregroundStyle(DeskLook.ink).contentTransition(.numericText())
+            // The figure's tall line must not push the page down.
+            .frame(height: 52)
+          if !unit.isEmpty { Text(verbatim: unit).look(DeskText.style(22, tracking: -0.02, figure: true)).foregroundStyle(DeskLook.mid) }
+        }
       }
       .lineLimit(1)
       .fixedSize()
@@ -403,5 +407,18 @@ struct DeskHeader<Middle: View>: View {
       .accessibilityElement(children: .combine)
     }
     .frame(height: 64, alignment: .bottom)
+  }
+}
+
+struct DeskHeader<Middle: View>: View {
+  let title: String
+  let line: String
+  let figureLine: String
+  let figure: String
+  var unit = ""
+  @ViewBuilder var middle: () -> Middle
+
+  var body: some View {
+    DeskHead(figureLine: figureLine, figure: figure, unit: unit) { Text(verbatim: title).accessibilityAddTraits(.isHeader) } line: { Text(verbatim: line) } middle: { middle() }
   }
 }
