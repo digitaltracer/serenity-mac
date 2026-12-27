@@ -132,7 +132,11 @@ final class VoiceCapturePanelController: NSObject, NSWindowDelegate {
 
   private func hotKeyPressed() {
     pressedAt = Date()
-    if panel == nil {
+    if panel == nil, let window = NSApp.keyWindow, NSApp.isActive, window.attachedSheet == nil, let appState, !appState.isLockOverlayVisible {
+      // Serenity is in front, so the page's own add box listens.
+      if appState.selectedSection != .home { appState.setSection(.home) }
+      DispatchQueue.main.async { NotificationCenter.default.post(name: .deskVoiceRequested, object: nil) }
+    } else if panel == nil {
       show()
     } else {
       NotificationCenter.default.post(name: .voiceCaptureFinishRequested, object: nil)

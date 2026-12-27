@@ -9,7 +9,6 @@ import UIKit
 
 struct SerenityAppScene: View {
   @ObservedObject var appState: AppState
-  @State private var splitViewVisibility: NavigationSplitViewVisibility = .all
   /// Keeps the lock screen up for a moment after unlocking, so its tick is seen before it fades.
   @State private var lockScreenLingers = false
 #if os(iOS)
@@ -55,12 +54,6 @@ struct SerenityAppScene: View {
         GoogleCalendarConfiguration.handleSignInURL(url)
       }
     }
-    .overlay(alignment: .top) {
-      if let toast = appState.activeToast, !isCompactLayout {
-        ToastBanner(message: toast.message)
-          .padding(.top, 12)
-      }
-    }
 #if os(iOS)
     .overlay(alignment: .bottom) {
       if isCompactLayout, let message = appState.undoToast?.message ?? appState.activeToast?.message {
@@ -75,24 +68,11 @@ struct SerenityAppScene: View {
     }
     .animation(SerenityLook.Motion.ease(0.4), value: isCompactLayout ? appState.undoToast?.message ?? appState.activeToast?.message : nil)
 #endif
-    .overlay(alignment: .bottom) {
-      if let toast = appState.undoToast, !isCompactLayout {
-        UndoToastBanner(
-          toast: toast,
-          onUndo: { Task { await appState.performUndo() } },
-          onDismiss: { appState.dismissUndo() }
-        )
-        .id(toast.id)
-        .padding(.bottom, 28)
-        .padding(.horizontal, 16)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
-      }
-    }
-    .animation(.spring(response: 0.35, dampingFraction: 0.85), value: appState.undoToast?.id)
     .alert(item: $appState.activeAlert) { alert in
       Alert(title: Text(alert.title), message: Text(alert.message), dismissButton: .default(Text("OK")))
     }
-    .sheet(isPresented: $appState.isGlobalSearchPresented, onDismiss: {
+    // The Mac and iPad draw find over their own window.
+    .sheet(isPresented: Binding(get: { isCompactLayout && appState.isGlobalSearchPresented }, set: { appState.isGlobalSearchPresented = $0 }), onDismiss: {
       appState.closeGlobalSearch()
     }) {
       GlobalSearchSheet()
@@ -181,82 +161,11 @@ struct SerenityAppScene: View {
     if isCompactLayout {
       SerenityPhoneTabShell()
     } else {
-      splitViewContent
+      DeskFrame()
     }
 #else
-    splitViewContent
+    DeskFrame()
 #endif
-  }
-
-  private var splitViewContent: some View {
-    NavigationSplitView(columnVisibility: $splitViewVisibility) {
-      SerenitySidebar(
-        selectedSection: Binding(
-          get: { appState.selectedSection },
-          set: { appState.setSection($0) }
-        )
-      )
-      .navigationSplitViewColumnWidth(min: SerenityChromeMetrics.sidebarMinWidth, ideal: SerenityChromeMetrics.sidebarIdealWidth, max: 246)
-    } detail: {
-      ZStack {
-        SerenityDetailBackground()
-        detailContent
-      }
-    }
-    .navigationSplitViewStyle(.balanced)
-#if os(macOS)
-    .toolbar {
-      ToolbarItemGroup(placement: .primaryAction) {
-        // The window toolbar fills from the leading edge, so this flexible
-        // space is what parks the controls opposite the page header.
-        Spacer()
-
-        TopBarButton(symbol: "magnifyingglass", accessibilityLabel: "Search") {
-          appState.openGlobalSearch()
-        }
-        TopBarButton(symbol: "questionmark.circle", accessibilityLabel: "Help") {
-          appState.openHelpCenter()
-        }
-        TopBarButton(symbol: appState.themePreference.topBarSymbol, accessibilityLabel: "Theme") {
-          cycleThemePreference()
-        }
-      }
-    }
-    .toolbarBackground(.hidden, for: .windowToolbar)
-#endif
-  }
-
-  @ViewBuilder
-  private var detailContent: some View {
-#if os(macOS)
-    detailNavigationStack
-#else
-    VStack(spacing: 0) {
-      SerenityTopBar()
-      detailNavigationStack
-    }
-#endif
-  }
-
-  private var detailNavigationStack: some View {
-    NavigationStack {
-      if let selectedSection = appState.selectedSection {
-        SectionView(section: selectedSection)
-          .environmentObject(appState)
-      } else {
-        ContentUnavailableView("Select a section", systemImage: "sidebar.left")
-      }
-    }
-  }
-
-  private func cycleThemePreference() {
-    let all = AppThemePreference.allCases
-    guard let currentIndex = all.firstIndex(of: appState.themePreference) else {
-      appState.setThemePreference(.system)
-      return
-    }
-    let next = all[(currentIndex + 1) % all.count]
-    appState.setThemePreference(next)
   }
 }
 
@@ -617,6 +526,8 @@ private extension AppSection {
       return "Your day at a glance"
     case .actionHub:
       return "Task and project control center"
+    case .plan:
+      return "The week ahead"
     case .journal:
       return "Capture notes, mood, and reflections"
     case .goals:
@@ -879,8 +790,8 @@ struct SectionView: View {
           sectionScrollView(density: density) {
             VStack(alignment: .leading, spacing: density.sectionSpacing) {
               switch section {
-              case .home:
-                HomeSectionView(density: density, onEditTask: openTaskEditor)
+              case .home, .plan:
+                EmptyView()
               case .actionHub:
                 ActionHubSectionView(onEditTask: openTaskEditor)
               case .journal:
@@ -1635,6 +1546,13 @@ struct CaptureDraftPreviewCard: View {
 
 /// The low-confidence AI capture to confirm before saving, on Today on both platforms.
 struct AIQuickCapturePreviewCard: View {
+  private static let quickCapturePreviewDateFormatter: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.dateStyle = .medium
+    formatter.timeStyle = .short
+    return formatter
+  }()
+
   @EnvironmentObject private var appState: AppState
   let preview: AIQuickCapturePreview
   var onSaved: () -> Void = {}
@@ -1758,7 +1676,7 @@ struct AIQuickCapturePreviewCard: View {
   private func taskPreviewMetadata(_ task: AIQuickCaptureTaskDraft) -> [String] {
     var metadata: [String] = []
     if let dueDate = task.dueDate {
-      metadata.append(HomeSectionView.quickCapturePreviewDateFormatter.string(from: dueDate))
+      metadata.append(Self.quickCapturePreviewDateFormatter.string(from: dueDate))
     }
     if let projectName = projectName(for: task.projectId) {
       metadata.append(projectName)

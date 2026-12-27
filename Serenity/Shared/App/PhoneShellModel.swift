@@ -39,7 +39,7 @@ enum SerenityPhoneTab: String, CaseIterable, Identifiable {
   /// Projects belong under Plan; every section without a tab is one push from Today.
   static func containing(_ section: AppSection?) -> SerenityPhoneTab {
     switch section {
-    case .actionHub, .projects: return .plan
+    case .actionHub, .projects, .plan: return .plan
     case .routines: return .routines
     case .journal: return .journal
     default: return .today
@@ -48,7 +48,7 @@ enum SerenityPhoneTab: String, CaseIterable, Identifiable {
 
   /// The section a tab pushes on top of its root, if the route is one of its pushes.
   static func pushedSection(for tab: SerenityPhoneTab, selected: AppSection?) -> AppSection? {
-    guard let selected, containing(selected) == tab, selected != tab.rootSection else { return nil }
+    guard let selected, containing(selected) == tab, selected != tab.rootSection, selected != .plan else { return nil }
     return selected
   }
 }

@@ -3,6 +3,7 @@ import Foundation
 public enum AppSection: String, CaseIterable, Identifiable {
   case home
   case actionHub
+  case plan
   case standup
   case journal
   case goals
@@ -17,7 +18,7 @@ public enum AppSection: String, CaseIterable, Identifiable {
   /// Sidebar order. The first nine take ⌘1–⌘9; Settings, last, takes ⌘, instead. `allCases` is
   /// the declaration order and is not guaranteed to match what the user sees.
   static let navigationOrder: [AppSection] = [
-    .home, .actionHub, .standup, .journal, .goals, .routines, .review, .integrations, .settings,
+    .home, .actionHub, .plan, .routines, .goals, .journal, .standup, .review, .integrations, .settings,
   ]
 
   var title: String {
@@ -25,7 +26,9 @@ public enum AppSection: String, CaseIterable, Identifiable {
     case .home:
       return "Today"
     case .actionHub:
-      return "ActionHub"
+      return "Tasks"
+    case .plan:
+      return "Plan"
     case .standup:
       return "Stand-up"
     case .journal:
@@ -35,7 +38,7 @@ public enum AppSection: String, CaseIterable, Identifiable {
     case .routines:
       return "Routines"
     case .review:
-      return "Weekly review"
+      return "Review"
     case .projects:
       return "Projects"
     case .integrations:
@@ -51,6 +54,8 @@ public enum AppSection: String, CaseIterable, Identifiable {
       return "sun.max"
     case .actionHub:
       return "checklist"
+    case .plan:
+      return "calendar"
     case .standup:
       return "mic"
     case .journal:
