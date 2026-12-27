@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// What is open, chosen and being typed in on the Mac's pages.
@@ -50,7 +51,8 @@ final class DeskModel: ObservableObject {
   /// The row just added, which comes from the field and not from nowhere.
   @Published var landed: Row?
   @Published var showsQuiet = false
-  @Published var startsFocus = false
+  /// What floats over the page.
+  @Published var sheet: DeskSheet?
   @Published var shelf = Shelf.open
   /// Tasks of one project only.
   @Published var only: String?
@@ -66,6 +68,8 @@ final class DeskModel: ObservableObject {
 
   let hot = DeskHot()
   let add = DeskAddModel()
+  /// Number keys, for the sheet that is open.
+  let numbers = PassthroughSubject<Int, Never>()
 
   /// The page that is about to show was asked for with something open on it.
   var keepsOpen = false

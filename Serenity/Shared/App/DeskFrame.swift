@@ -34,19 +34,22 @@ struct DeskWindow: View {
     .ignoresSafeArea(.container, edges: .top)
     .background(DeskKeys(desk: desk, appState: appState))
 #endif
+    .overlay { sheet }
     .modifier(DeskMenuLayer(desk: desk))
     .overlay { find }
     .animation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.26), reduceMotion), value: appState.isGlobalSearchPresented)
     .onChange(of: appState.openProjectID) { _, _ in if section == .projects { desk.settle() } }
     .onChange(of: section) { _, now in
+      desk.closeSheet(in: appState)
       if desk.keepsOpen { desk.keepsOpen = false } else { desk.settle() }
       if now == .actionHub || now == .projects { desk.turn(to: .todo) }
     }
     .onChange(of: appState.isGlobalSearchPresented) { _, isOpen in
       desk.menu = nil
+      if isOpen { desk.closeSheet(in: appState) }
       if !isOpen, desk.focus == .find { desk.focus = nil }
     }
-    .sheet(isPresented: $desk.startsFocus) { FocusStartPopover().environmentObject(appState) }
+    .onReceive(NotificationCenter.default.publisher(for: .deskVoiceRequested)) { _ in desk.closeSheet(in: appState) }
   }
 
   private func panel(_ section: AppSection) -> some View {
@@ -56,7 +59,7 @@ struct DeskWindow: View {
       .background(DeskLook.panel)
       .clipShape(shape)
       .overlay(shape.stroke(DeskLook.hairline, lineWidth: 1).allowsHitTesting(false))
-      .overlay(alignment: .bottom) { DeskMessage().padding(.bottom, desk.picked.isEmpty ? 16 : 68) }
+      .overlay(alignment: .bottom) { if desk.sheet(in: appState) == nil { DeskMessage().padding(.bottom, desk.picked.isEmpty ? 16 : 68) } }
       .padding(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 8))
   }
 
@@ -75,6 +78,26 @@ struct DeskWindow: View {
     default:
       NavigationStack { SectionView(section: section) }
     }
+  }
+
+  private var sheet: some View {
+    let now = desk.sheet(in: appState)
+    return GeometryReader { space in
+      ZStack(alignment: .top) {
+        if let now {
+          Color.black.opacity(isDark ? 0.6 : 0.2).contentShape(Rectangle()).onTapGesture { desk.closeSheet(in: appState) }.accessibilityHidden(true).transition(.opacity)
+          DeskSheetView(sheet: now, room: space.size.height)
+            .padding(.top, 58)
+            .transition(.opacity.combined(with: .offset(y: -8)).combined(with: .scale(scale: 0.985)))
+          // Said here, where it can be reached.
+          DeskMessage().padding(.bottom, 16).frame(maxHeight: .infinity, alignment: .bottom)
+        }
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+    .ignoresSafeAreaOnMac()
+    .allowsHitTesting(now != nil)
+    .animation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.26), reduceMotion), value: now)
   }
 
   @ViewBuilder

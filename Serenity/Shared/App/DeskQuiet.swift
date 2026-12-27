@@ -113,10 +113,12 @@ enum DeskQuiet {
   }
 
   /// "6 done, 1h 50m in focus, 2 of 3 routines."
-  private static func figures(_ appState: AppState, _ now: Date) -> String {
+  private static func figures(_ appState: AppState, _ now: Date) -> String { dayInFigures(appState, now) + ". Settle what is open and pick tomorrow's three." }
+
+  static func dayInFigures(_ appState: AppState, _ now: Date) -> String {
     let day = PhoneDaySnapshot.make(tasks: appState.tasks, focusBlocks: appState.focusBlocks, routines: appState.routineSummaries(now: now), now: now)
     return ["\(day.tasksDone) done", day.focusMinutes > 0 ? "\(day.focusText) in focus" : nil, day.routinesDue > 0 ? "\(day.routinesDone) of \(day.routinesDue) routines" : nil]
-      .compactMap { $0 }.joined(separator: ", ") + ". Settle what is open and pick tomorrow's three."
+      .compactMap { $0 }.joined(separator: ", ")
   }
 }
 

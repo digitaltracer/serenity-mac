@@ -399,7 +399,7 @@ private struct DeskGoalDetail: View {
       }
       .padding(.top, 14)
     } else if report.source == .focusTime {
-      Button("Start a focus") { desk.startsFocus = true }.buttonStyle(DeskQuietStyle(look: .filled, height: 32)).padding(.top, 12)
+      Button("Start a focus") { desk.sheet = .startFocus }.buttonStyle(DeskQuietStyle(look: .filled, height: 32)).padding(.top, 12)
     } else if report.source == .projectTasks, let project = appState.projects.first(where: { $0.id == goal.config.projectId }) {
       Button("Open \(project.name)") { appState.openProject(project) }.buttonStyle(DeskQuietStyle(look: .filled, height: 32)).padding(.top, 12)
     }

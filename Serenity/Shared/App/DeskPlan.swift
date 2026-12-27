@@ -32,8 +32,6 @@ struct DeskPlanPage: View {
   @State private var height: CGFloat = 700
   @State private var headHeight: CGFloat = 230
   @State private var contentHeight: CGFloat = 0
-  @State private var editsBlock: String?
-  @State private var booksFocus = false
 
   private static let axis: CGFloat = 52
   private static let looseShown = 5
@@ -49,10 +47,6 @@ struct DeskPlanPage: View {
       desk.rows = []
       desk.loose = []
       hasRisen = true
-    }
-    .sheet(isPresented: Binding(get: { editsBlock != nil }, set: { if !$0 { editsBlock = nil } })) { if let id = editsBlock { FocusEditSheet(blockID: id).environmentObject(appState) } }
-    .sheet(isPresented: $booksFocus) {
-      FocusPlanSheet(goals: appState.goals.filter { $0.status == .active }) { title, start, minutes, goalID in Task { await appState.planFocusBlock(title: title, start: start, minutes: minutes, goalId: goalID) } }
     }
   }
 
@@ -122,8 +116,8 @@ struct DeskPlanPage: View {
         Text("Plan").accessibilityAddTraits(.isHeader)
         DeskDots(id: "plan", label: "More about planning", rows: [
           ("Plan my day", { appState.setSection(.home); desk.turn(to: .todo); desk.showsQuiet = true; appState.planMyDay() }),
-          ("Book focus time", { booksFocus = true }),
-          ("Start a focus session", { desk.startsFocus = true }),
+          ("Book focus time", { desk.sheet = .bookFocus }),
+          ("Start a focus session", { desk.sheet = .startFocus }),
         ])
       }
     } line: {
@@ -271,7 +265,7 @@ struct DeskPlanPage: View {
   private func pick(_ entry: DayShape.Entry) {
     switch entry.kind {
     case .workout: appState.openRoutine(entry.id)
-    case .focus: editsBlock = entry.id
+    case .focus: desk.sheet = .editFocus(entry.id)
     case .task, .meeting:
       let row = DeskModel.Row.task(entry.id)
       withAnimation(calm(SerenityLook.Motion.ease(0.2))) { if desk.open == row { desk.close() } else { desk.close(); desk.open = row } }

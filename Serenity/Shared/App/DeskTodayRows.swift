@@ -39,7 +39,7 @@ struct DeskBlockRow: View {
   let stop: DayFlow.Stop
   let blockID: String
   @EnvironmentObject private var appState: AppState
-  @State private var edits = false
+  @EnvironmentObject private var desk: DeskModel
 
   var body: some View {
     let block = appState.focusBlocks.first { $0.id == blockID }
@@ -55,7 +55,7 @@ struct DeskBlockRow: View {
         if isActive {
           HStack(spacing: 0) {
             if block?.status == .planned { Button("Start") { Task { await appState.startFocusBlock(id: blockID) } }.buttonStyle(DeskQuietStyle(height: 32, padding: 8, text: DeskText.detail)) }
-            DeskIconButton(icon: .pen, label: "Change") { edits = true }
+            DeskIconButton(icon: .pen, label: "Change") { desk.sheet = .editFocus(blockID) }
             DeskIconButton(icon: .bin, label: "Delete") { Task { await appState.deleteFocusBlock(id: blockID) } }
           }
           .padding(.trailing, -7)
@@ -66,9 +66,8 @@ struct DeskBlockRow: View {
       .padding(.horizontal, 14)
       .frame(minHeight: 44)
       .contentShape(Rectangle())
-      .onTapGesture { edits = true }
+      .onTapGesture { desk.sheet = .editFocus(blockID) }
     }
-    .sheet(isPresented: $edits) { FocusEditSheet(blockID: blockID).environmentObject(appState) }
   }
 }
 
@@ -184,12 +183,13 @@ struct DeskEntryRow: View {
         }
         .padding(EdgeInsets(top: 13, leading: 14, bottom: 13, trailing: 14))
         .contentShape(Rectangle())
-        .onTapGesture { withAnimation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.3), reduceMotion)) { desk.show(row) } }
+        .onTapGesture(perform: open)
         .accessibilityElement(children: .contain)
       }
     }
   }
 
+  private func open() { withAnimation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.3), reduceMotion)) { desk.show(.entry(entry.id)) } }
   private func delete() { Task { await appState.deskDeleteEntry(entry.id) } }
 }
 

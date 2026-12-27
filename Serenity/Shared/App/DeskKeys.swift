@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A key as the page understands it.
 struct DeskPress: Equatable {
-  enum Key: Equatable { case up, down, enter, space, delete, escape, letter(String) }
+  enum Key: Equatable { case up, down, enter, space, delete, escape, number(Int), letter(String) }
   var key: Key
   var command = false
   var shift = false
@@ -15,6 +15,20 @@ extension DeskModel {
     if appState.isGlobalSearchPresented {
       guard press.key == .escape else { return false }
       appState.closeGlobalSearch()
+      return true
+    }
+    if sheet(in: appState) != nil {
+      // The page underneath rests.
+      if press.command, press.key == .letter("z"), !press.shift, !isTyping, appState.undoToast != nil {
+        Task { await appState.performUndo() }
+        return true
+      }
+      if case .number(let number) = press.key, menu == nil, !isTyping {
+        numbers.send(number)
+        return true
+      }
+      guard press.key == .escape else { return press.command && press.key == .letter("j") }
+      if menu != nil { menu = nil } else { closeSheet(in: appState) }
       return true
     }
     if press.key == .escape { return escape() }
@@ -173,7 +187,7 @@ extension DeskPress {
     case 49: .space
     case 51, 117: .delete
     case 53: .escape
-    default: event.modifierFlags.contains(.command) ? event.charactersIgnoringModifiers.map { .letter($0.lowercased()) } : nil
+    default: event.modifierFlags.isDisjoint(with: [.command, .option, .control]) ? event.charactersIgnoringModifiers.flatMap(Int.init).map { .number($0) } : event.modifierFlags.contains(.command) ? event.charactersIgnoringModifiers.map { .letter($0.lowercased()) } : nil
     }
     guard let key else { return nil }
     self.init(key: key, command: event.modifierFlags.contains(.command), shift: event.modifierFlags.contains(.shift), option: event.modifierFlags.contains(.option))

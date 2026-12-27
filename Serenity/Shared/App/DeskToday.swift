@@ -277,7 +277,7 @@ private struct DeskTodayHead: View {
           }
         }
       } else {
-        let figure = words(flow.figure)
+        let figure = day.figureWords
         DeskHeader(title: "Today", line: over.flatMap(place) ?? DeskClock.long(day.now), figureLine: figure.0, figure: figure.1) { EmptyView() }
       }
       DeskStrip(day: day, hot: hot).padding(.top, 24)
@@ -294,15 +294,18 @@ private struct DeskTodayHead: View {
     guard let start = stop.start, let end = stop.end else { return "\(stop.entry.title), all day" }
     return stop.entry.isRoughly ? "\(stop.entry.title), some time around here" : "\(stop.entry.title), \(DeskClock.short(start)) to \(DeskClock.short(end))"
   }
+}
 
-  private func words(_ figure: DayFlow.Figure) -> (String, String) {
-    switch figure {
+extension DeskDay {
+  /// The one figure of the day, and what it says.
+  var figureWords: (String, String) {
+    switch flow.figure {
     case .finishedBy(let hour): ("Finished by", DeskClock.short(hour))
     case .until(let title, let hour): ("\(title.count > 28 ? String(title.prefix(27)) + "…" : title) until", DeskClock.short(hour))
     case .freeUntil(let hour): ("Free until", DeskClock.short(hour))
     case .left(let minutes): ("Hours still to do", GoalReport.format((minutes / 30).rounded() / 2))
     case .waiting(let count): ("Past its time", "\(count)")
-    case .allDone: (day.done.isEmpty ? "Nothing on today" : "All done", DeskClock.short(day.flow.now))
+    case .allDone: (done.isEmpty ? "Nothing on today" : "All done", DeskClock.short(flow.now))
     }
   }
 }
@@ -387,8 +390,6 @@ private struct DeskFocusControls: View {
   let block: FocusBlockEntity
   @EnvironmentObject private var appState: AppState
   @EnvironmentObject private var desk: DeskModel
-  @State private var linksTo = false
-  @State private var edits = false
 
   var body: some View {
     let isPaused = block.status == .paused, task = block.taskId.flatMap(appState.task)
@@ -407,8 +408,6 @@ private struct DeskFocusControls: View {
       }
     }
     .fixedSize()
-    .sheet(isPresented: $linksTo) { FocusLinkSheet(blockID: block.id).environmentObject(appState) }
-    .sheet(isPresented: $edits) { FocusEditSheet(blockID: block.id).environmentObject(appState) }
   }
 
   private var menu: some View {
@@ -418,8 +417,8 @@ private struct DeskFocusControls: View {
         row("5 minutes more") { Task { await appState.extendFocusBlock(id: block.id, byMinutes: 5) } }
         row("5 minutes less") { Task { await appState.extendFocusBlock(id: block.id, byMinutes: -5) } }
       }
-      row("Link to a task or entry") { linksTo = true }
-      row("Rename or change") { edits = true }
+      row("Link to a task or entry") { desk.sheet = .linkFocus(block.id) }
+      row("Rename or change") { desk.sheet = .editFocus(block.id) }
       row("Delete this session") { Task { await appState.deleteFocusBlock(id: block.id) } }
     }
   }

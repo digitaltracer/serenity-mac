@@ -125,12 +125,13 @@ struct DeskDayMenu: View {
 struct DeskHourMenu: View {
   let hour: Double?
   let offers: [(name: String, hour: Double)]
+  var canBeAnyTime = true
   let pick: (Double?) -> Void
   @State private var typed = Date()
 
   var body: some View {
     VStack(spacing: 0) {
-      DeskMenuRow(title: "Any time", isChosen: hour == nil) { pick(nil) }
+      if canBeAnyTime { DeskMenuRow(title: "Any time", isChosen: hour == nil) { pick(nil) } }
       ForEach(Array(offers.enumerated()), id: \.offset) { _, offer in
         DeskMenuRow(title: offer.name, note: DeskClock.short(offer.hour), isChosen: hour == offer.hour) { pick(offer.hour) }
       }

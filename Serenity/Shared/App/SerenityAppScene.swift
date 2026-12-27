@@ -71,7 +71,7 @@ struct SerenityAppScene: View {
     .alert(item: $appState.activeAlert) { alert in
       Alert(title: Text(alert.title), message: Text(alert.message), dismissButton: .default(Text("OK")))
     }
-    // The Mac and iPad draw find over their own window.
+    // The Mac and iPad draw these over their own window.
     .sheet(isPresented: Binding(get: { isCompactLayout && appState.isGlobalSearchPresented }, set: { appState.isGlobalSearchPresented = $0 }), onDismiss: {
       appState.closeGlobalSearch()
     }) {
@@ -79,16 +79,16 @@ struct SerenityAppScene: View {
         .environmentObject(appState)
         .environment(\.serenityCompactLayout, isCompactLayout)
     }
-    .sheet(isPresented: $appState.isInboxTriagePresented) {
+    .sheet(isPresented: onPhone($appState.isInboxTriagePresented)) {
       InboxTriageSheet()
         .environmentObject(appState)
     }
-    .sheet(isPresented: $appState.isShutdownPresented) {
+    .sheet(isPresented: onPhone($appState.isShutdownPresented)) {
       ShutdownSheet()
         .environmentObject(appState)
         .environment(\.serenityCompactLayout, isCompactLayout)
     }
-    .sheet(isPresented: $appState.isHelpCenterPresented, onDismiss: {
+    .sheet(isPresented: onPhone($appState.isHelpCenterPresented), onDismiss: {
       appState.closeHelpCenter()
     }) {
       HelpCenterSheet()
@@ -102,6 +102,10 @@ struct SerenityAppScene: View {
       activateApplicationIfNeeded()
       AppLogger.info("Native shell loaded")
     }
+  }
+
+  private func onPhone(_ isShown: Binding<Bool>) -> Binding<Bool> {
+    Binding(get: { isCompactLayout && isShown.wrappedValue }, set: { isShown.wrappedValue = $0 })
   }
 
   @MainActor

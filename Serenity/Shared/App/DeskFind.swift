@@ -162,7 +162,7 @@ struct DeskFind: View {
   /// Things without a place of their own on a page.
   private var doing: [Hit] {
     [
-      Hit(id: "dFocus", name: "Start a focus session", note: "") { desk.startsFocus = true },
+      Hit(id: "dFocus", name: "Start a focus session", note: "") { desk.sheet = .startFocus },
       Hit(id: "dPlan", name: "Plan my day", note: "") { appState.setSection(.home); desk.turn(to: .todo); desk.showsQuiet = true; appState.planMyDay() },
       Hit(id: "dClose", name: "Close the day", note: "") { appState.isShutdownPresented = true },
       Hit(id: "dSort", name: "Give tasks a day, one at a time", note: "") { appState.isInboxTriagePresented = true },
