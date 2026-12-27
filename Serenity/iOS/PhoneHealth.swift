@@ -210,29 +210,6 @@ extension View {
 
 // MARK: - Settings
 
-struct PhoneGymWatchRow: View {
-  let routineId: String
-  @ObservedObject private var link = PhoneHealthLink.shared
-
-  var body: some View {
-    NavigationLink {
-      PhoneWatchSettingsView(routineId: routineId)
-    } label: {
-      HStack(spacing: 10) {
-        Image(systemName: "applewatch")
-          .foregroundStyle(SerenityPalette.textSecondary)
-        Text("Apple Watch")
-          .font(.system(size: 15, weight: .medium))
-        Spacer()
-        Text(link.connected ? "Connected" : "Not connected")
-          .font(.system(size: 12.5))
-          .foregroundStyle(link.connected ? SerenityPalette.routineAccent : SerenityPalette.textSecondary)
-      }
-      .frame(minHeight: 40)
-    }
-  }
-}
-
 struct PhoneWatchSettingsView: View {
   @EnvironmentObject private var appState: AppState
   @ObservedObject private var link = PhoneHealthLink.shared
