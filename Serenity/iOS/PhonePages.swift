@@ -90,7 +90,7 @@ struct PhonePagesHost: View {
     case .search: PhoneSearchPage()
     case .goals: PhoneGoalsPage()
     case .standup: PhoneStandupPage()
-    case .review: PhoneOldPage { SectionView(section: .review, showsPageHeader: false) }
+    case .review: PhoneReviewPage()
     case .settings: PhoneOldPage { SectionView(section: .settings, showsPageHeader: false) }
     }
   }
@@ -210,7 +210,7 @@ private struct PhoneMenuPage: View {
     PhonePageBody(title: "Menu") {
       PhoneLinkRow(icon: .goals, title: "Goals", note: goals.all == 0 ? "None under way" : "\(goals.onPace) of \(goals.all) on pace") { pages.open(.goals) }
       PhoneLinkRow(icon: .standup, title: "Stand-up", note: standup) { pages.open(.standup) }
-      PhoneLinkRow(icon: .review, title: "Review", note: appState.isWeeklyReviewDue ? "This week's is waiting" : "Finished for this week") { pages.open(.review) }
+      PhoneLinkRow(icon: .review, title: "Review", note: appState.reviewPage().note) { pages.open(.review) }
       PhoneLinkRow(icon: .settings, title: "Settings", note: appState.themePreference.title, isLast: true) { pages.open(.settings) }
       PhoneHeading("Now and then").padding(.horizontal, -8).padding(.top, 8)
       quiet("Start a focus", "On anything, for any length") { pages.startsFocus = true }

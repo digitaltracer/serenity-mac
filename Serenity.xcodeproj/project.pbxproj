@@ -166,6 +166,7 @@
 		A00000000000000000000127 /* StandupPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000117 /* StandupPlanner.swift */; };
 		A00000000000000000000277 /* AppState+Standup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000276 /* AppState+Standup.swift */; };
 		A00000000000000000000274 /* StandupWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000273 /* StandupWords.swift */; };
+		A0000000000000000000027C /* ReviewWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000027B /* ReviewWords.swift */; };
 		A00000000000000000000140 /* TodayBriefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000013F /* TodayBriefing.swift */; };
 		A00000000000000000000141 /* TodayBriefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000013F /* TodayBriefing.swift */; };
 		A0000000000000000000013D /* GoalPace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000013C /* GoalPace.swift */; };
@@ -189,6 +190,7 @@
 		A00000000000000000000137 /* StandupPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000117 /* StandupPlanner.swift */; };
 		A00000000000000000000278 /* AppState+Standup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000276 /* AppState+Standup.swift */; };
 		A00000000000000000000275 /* StandupWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000273 /* StandupWords.swift */; };
+		A0000000000000000000027D /* ReviewWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000027B /* ReviewWords.swift */; };
 		A00000000000000000000138 /* StandupWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000118 /* StandupWriter.swift */; };
 		A00000000000000000000170 /* WeeklyReviewWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000016E /* WeeklyReviewWriter.swift */; };
 		A00000000000000000000153 /* SerenityBridgeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000152 /* SerenityBridgeClient.swift */; };
@@ -209,6 +211,7 @@
 		A00000000000000000000253 /* PhoneRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000252 /* PhoneRows.swift */; };
 		A00000000000000000000265 /* PhonePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000264 /* PhonePages.swift */; };
 		A0000000000000000000027A /* PhoneStandup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000279 /* PhoneStandup.swift */; };
+		A0000000000000000000027F /* PhoneReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000027E /* PhoneReview.swift */; };
 		A00000000000000000000272 /* PhoneParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000271 /* PhoneParts.swift */; };
 		A00000000000000000000263 /* PhonePlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000262 /* PhonePlan.swift */; };
 		A0000000000000000000026A /* PhoneSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000269 /* PhoneSearch.swift */; };
@@ -422,6 +425,7 @@
 		A00000000000000000000117 /* StandupPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandupPlanner.swift; sourceTree = "<group>"; };
 		A00000000000000000000276 /* AppState+Standup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Standup.swift"; sourceTree = "<group>"; };
 		A00000000000000000000273 /* StandupWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandupWords.swift; sourceTree = "<group>"; };
+		A0000000000000000000027B /* ReviewWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewWords.swift; sourceTree = "<group>"; };
 		A0000000000000000000013F /* TodayBriefing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayBriefing.swift; sourceTree = "<group>"; };
 		A0000000000000000000013C /* GoalPace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalPace.swift; sourceTree = "<group>"; };
 		A00000000000000000000174 /* WeeklyReviewViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReviewViews.swift; sourceTree = "<group>"; };
@@ -449,6 +453,7 @@
 		A00000000000000000000252 /* PhoneRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneRows.swift; sourceTree = "<group>"; };
 		A00000000000000000000264 /* PhonePages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePages.swift; sourceTree = "<group>"; };
 		A00000000000000000000279 /* PhoneStandup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneStandup.swift; sourceTree = "<group>"; };
+		A0000000000000000000027E /* PhoneReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneReview.swift; sourceTree = "<group>"; };
 		A00000000000000000000271 /* PhoneParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneParts.swift; sourceTree = "<group>"; };
 		A00000000000000000000262 /* PhonePlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePlan.swift; sourceTree = "<group>"; };
 		A00000000000000000000269 /* PhoneSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSearch.swift; sourceTree = "<group>"; };
@@ -615,6 +620,7 @@
 				A00000000000000000000117 /* StandupPlanner.swift */,
 				A00000000000000000000276 /* AppState+Standup.swift */,
 				A00000000000000000000273 /* StandupWords.swift */,
+				A0000000000000000000027B /* ReviewWords.swift */,
 				A00000000000000000000023 /* CoreWorkflowModels.swift */,
 				A00000000000000000000040 /* DotEnv.swift */,
 				A000000000000000000000FC /* NotificationScheduler.swift */,
@@ -772,6 +778,7 @@
 				A00000000000000000000252 /* PhoneRows.swift */,
 				A00000000000000000000264 /* PhonePages.swift */,
 				A00000000000000000000279 /* PhoneStandup.swift */,
+				A0000000000000000000027E /* PhoneReview.swift */,
 				A00000000000000000000271 /* PhoneParts.swift */,
 				A00000000000000000000262 /* PhonePlan.swift */,
 				A00000000000000000000269 /* PhoneSearch.swift */,
@@ -1166,6 +1173,7 @@
 				A00000000000000000000127 /* StandupPlanner.swift in Sources */,
 				A00000000000000000000277 /* AppState+Standup.swift in Sources */,
 				A00000000000000000000274 /* StandupWords.swift in Sources */,
+				A0000000000000000000027C /* ReviewWords.swift in Sources */,
 				A0000000000000000000013A /* RoutineStreaks.swift in Sources */,
 				A0000000000000000000013D /* GoalPace.swift in Sources */,
 				A00000000000000000000175 /* WeeklyReviewViews.swift in Sources */,
@@ -1246,6 +1254,7 @@
 				A00000000000000000000253 /* PhoneRows.swift in Sources */,
 				A00000000000000000000265 /* PhonePages.swift in Sources */,
 				A0000000000000000000027A /* PhoneStandup.swift in Sources */,
+				A0000000000000000000027F /* PhoneReview.swift in Sources */,
 				A00000000000000000000272 /* PhoneParts.swift in Sources */,
 				A00000000000000000000263 /* PhonePlan.swift in Sources */,
 				A0000000000000000000026A /* PhoneSearch.swift in Sources */,
@@ -1310,6 +1319,7 @@
 				A00000000000000000000137 /* StandupPlanner.swift in Sources */,
 				A00000000000000000000278 /* AppState+Standup.swift in Sources */,
 				A00000000000000000000275 /* StandupWords.swift in Sources */,
+				A0000000000000000000027D /* ReviewWords.swift in Sources */,
 				A0000000000000000000013B /* RoutineStreaks.swift in Sources */,
 				A0000000000000000000013E /* GoalPace.swift in Sources */,
 				A00000000000000000000176 /* WeeklyReviewViews.swift in Sources */,
