@@ -618,7 +618,7 @@ struct SectionView: View {
           sectionScrollView(density: density) {
             VStack(alignment: .leading, spacing: density.sectionSpacing) {
               switch section {
-              case .home, .plan, .journal, .standup:
+              case .home, .plan, .journal, .standup, .review:
                 EmptyView()
               case .actionHub:
                 ActionHubSectionView(onEditTask: openTaskEditor)
@@ -626,8 +626,6 @@ struct SectionView: View {
                 GoalsSectionView()
               case .routines:
                 RoutinesSectionView(gymRoutineID: $gymRoutineID)
-              case .review:
-                WeeklyReviewSectionView()
               case .projects:
                 ProjectsSectionView()
               case .integrations:
