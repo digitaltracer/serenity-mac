@@ -164,6 +164,8 @@
 		A00000000000000000000135 /* CaptureCommandParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000115 /* CaptureCommandParser.swift */; };
 		A00000000000000000000136 /* CaptureCommandDrafter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000116 /* CaptureCommandDrafter.swift */; };
 		A00000000000000000000127 /* StandupPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000117 /* StandupPlanner.swift */; };
+		A00000000000000000000277 /* AppState+Standup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000276 /* AppState+Standup.swift */; };
+		A00000000000000000000274 /* StandupWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000273 /* StandupWords.swift */; };
 		A00000000000000000000140 /* TodayBriefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000013F /* TodayBriefing.swift */; };
 		A00000000000000000000141 /* TodayBriefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000013F /* TodayBriefing.swift */; };
 		A0000000000000000000013D /* GoalPace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000013C /* GoalPace.swift */; };
@@ -185,6 +187,8 @@
 		A00000000000000000000128 /* StandupWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000118 /* StandupWriter.swift */; };
 		A0000000000000000000016F /* WeeklyReviewWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000016E /* WeeklyReviewWriter.swift */; };
 		A00000000000000000000137 /* StandupPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000117 /* StandupPlanner.swift */; };
+		A00000000000000000000278 /* AppState+Standup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000276 /* AppState+Standup.swift */; };
+		A00000000000000000000275 /* StandupWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000273 /* StandupWords.swift */; };
 		A00000000000000000000138 /* StandupWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000118 /* StandupWriter.swift */; };
 		A00000000000000000000170 /* WeeklyReviewWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000016E /* WeeklyReviewWriter.swift */; };
 		A00000000000000000000153 /* SerenityBridgeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000152 /* SerenityBridgeClient.swift */; };
@@ -415,6 +419,8 @@
 		A00000000000000000000115 /* CaptureCommandParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureCommandParser.swift; sourceTree = "<group>"; };
 		A00000000000000000000116 /* CaptureCommandDrafter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureCommandDrafter.swift; sourceTree = "<group>"; };
 		A00000000000000000000117 /* StandupPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandupPlanner.swift; sourceTree = "<group>"; };
+		A00000000000000000000276 /* AppState+Standup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Standup.swift"; sourceTree = "<group>"; };
+		A00000000000000000000273 /* StandupWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandupWords.swift; sourceTree = "<group>"; };
 		A0000000000000000000013F /* TodayBriefing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayBriefing.swift; sourceTree = "<group>"; };
 		A0000000000000000000013C /* GoalPace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalPace.swift; sourceTree = "<group>"; };
 		A00000000000000000000174 /* WeeklyReviewViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReviewViews.swift; sourceTree = "<group>"; };
@@ -605,6 +611,8 @@
 				A00000000000000000000022 /* AppState.swift */,
 				A00000000000000000000115 /* CaptureCommandParser.swift */,
 				A00000000000000000000117 /* StandupPlanner.swift */,
+				A00000000000000000000276 /* AppState+Standup.swift */,
+				A00000000000000000000273 /* StandupWords.swift */,
 				A00000000000000000000023 /* CoreWorkflowModels.swift */,
 				A00000000000000000000040 /* DotEnv.swift */,
 				A000000000000000000000FC /* NotificationScheduler.swift */,
@@ -1153,6 +1161,8 @@
 				A00000000000000000000125 /* CaptureCommandParser.swift in Sources */,
 				A00000000000000000000126 /* CaptureCommandDrafter.swift in Sources */,
 				A00000000000000000000127 /* StandupPlanner.swift in Sources */,
+				A00000000000000000000277 /* AppState+Standup.swift in Sources */,
+				A00000000000000000000274 /* StandupWords.swift in Sources */,
 				A0000000000000000000013A /* RoutineStreaks.swift in Sources */,
 				A0000000000000000000013D /* GoalPace.swift in Sources */,
 				A00000000000000000000175 /* WeeklyReviewViews.swift in Sources */,
@@ -1294,6 +1304,8 @@
 				A00000000000000000000135 /* CaptureCommandParser.swift in Sources */,
 				A00000000000000000000136 /* CaptureCommandDrafter.swift in Sources */,
 				A00000000000000000000137 /* StandupPlanner.swift in Sources */,
+				A00000000000000000000278 /* AppState+Standup.swift in Sources */,
+				A00000000000000000000275 /* StandupWords.swift in Sources */,
 				A0000000000000000000013B /* RoutineStreaks.swift in Sources */,
 				A0000000000000000000013E /* GoalPace.swift in Sources */,
 				A00000000000000000000176 /* WeeklyReviewViews.swift in Sources */,
