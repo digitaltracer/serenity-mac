@@ -13698,7 +13698,7 @@ private struct TaskMarkdownDescriptionField: View {
   }
 }
 
-private struct GitHubFlavoredMarkdownView: View {
+struct GitHubFlavoredMarkdownView: View {
   let markdown: String
   var compact = false
 
@@ -15633,7 +15633,7 @@ private extension Calendar {
   }
 }
 
-private enum ProjectColorCodec {
+enum ProjectColorCodec {
   static let fallbackHex = "#4A90E2"
   static let fallbackColor = Color(red: 0.29, green: 0.56, blue: 0.89)
 
