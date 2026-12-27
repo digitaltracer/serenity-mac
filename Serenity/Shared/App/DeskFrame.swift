@@ -34,7 +34,7 @@ struct DeskWindow: View {
     .ignoresSafeArea(.container, edges: .top)
     .background(DeskKeys(desk: desk, appState: appState))
 #endif
-    .overlayPreferenceValue(DeskMenuKey.self) { anchor in menu(anchor) }
+    .modifier(DeskMenuLayer(desk: desk))
     .overlay { find }
     .animation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.26), reduceMotion), value: appState.isGlobalSearchPresented)
     .onChange(of: appState.openProjectID) { _, _ in if section == .projects { desk.settle() } }
@@ -78,23 +78,6 @@ struct DeskWindow: View {
   }
 
   @ViewBuilder
-  private func menu(_ anchor: Anchor<CGRect>?) -> some View {
-    if let anchor, let menu = desk.menu {
-      GeometryReader { space in
-        Color.clear.contentShape(Rectangle()).onTapGesture { desk.menu = nil }.accessibilityHidden(true)
-        DeskMenuPlace(button: space[anchor]) {
-          menu.content
-            .padding(5)
-            .frame(width: menu.width)
-            .modifier(DeskFloat())
-            .environmentObject(desk)
-            .transition(.opacity.combined(with: .offset(y: -5)))
-        }
-      }
-    }
-  }
-
-  @ViewBuilder
   private var find: some View {
     if appState.isGlobalSearchPresented {
       ZStack(alignment: .top) {
@@ -109,7 +92,7 @@ struct DeskWindow: View {
 }
 
 /// One short message at the foot of the panel, with Undo when there is something to take back.
-private struct DeskMessage: View {
+struct DeskMessage: View {
   @EnvironmentObject private var appState: AppState
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 

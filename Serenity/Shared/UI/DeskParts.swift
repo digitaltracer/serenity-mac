@@ -270,6 +270,29 @@ struct DeskMenuPlace: Layout {
   }
 }
 
+/// Draws the open menu over whatever this is put on. A click beside it closes it.
+struct DeskMenuLayer: ViewModifier {
+  @ObservedObject var desk: DeskModel
+
+  func body(content: Content) -> some View {
+    content.overlayPreferenceValue(DeskMenuKey.self) { anchor in
+      if let anchor, let menu = desk.menu {
+        GeometryReader { space in
+          Color.clear.contentShape(Rectangle()).onTapGesture { desk.menu = nil }.accessibilityHidden(true)
+          DeskMenuPlace(button: space[anchor]) {
+            menu.content
+              .padding(5)
+              .frame(width: menu.width)
+              .modifier(DeskFloat())
+              .environmentObject(desk)
+              .transition(.opacity.combined(with: .offset(y: -5)))
+          }
+        }
+      }
+    }
+  }
+}
+
 /// A floating ground for menus and find.
 struct DeskFloat: ViewModifier {
   var radius: CGFloat = 10
