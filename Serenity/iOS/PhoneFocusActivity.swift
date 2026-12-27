@@ -14,6 +14,18 @@ final class PhoneFocusActivityController {
   private var lastState: FocusActivityAttributes.ContentState?
   private var askedForNotifications = false
   private var endTimer: Task<Void, Never>?
+  private var sending: Task<Void, Never>?
+
+  /// In order, so that an older state never lands on a newer one.
+  private func send(_ work: @escaping () async -> Void) {
+    sending = Task { [sending] in
+      await sending?.value
+      await work()
+    }
+  }
+
+  /// A tap on the Lock Screen waits for this: the app may be put to sleep as soon as the tap is answered.
+  func sent() async { await sending?.value }
 
   func sync(_ appState: AppState, now: Date = Date()) {
     // Until the sessions load, "nothing running" is unknown, not true.
@@ -23,7 +35,7 @@ final class PhoneFocusActivityController {
     tracked = block
 
     if let previous, previous.id != block?.id {
-      Task { await notifications.cancel(identifiers: [FocusEndSummary.timesUpIdentifier(blockID: previous.id)]) }
+      send { [notifications] in await notifications.cancel(identifiers: [FocusEndSummary.timesUpIdentifier(blockID: previous.id)]) }
       if block == nil { announceFinish(of: previous, appState: appState) }
     }
 
@@ -63,10 +75,10 @@ final class PhoneFocusActivityController {
     let content = ActivityContent(state: state, staleDate: state.endsAt)
     let existing = Activity<FocusActivityAttributes>.activities
     for activity in existing where activity.attributes.blockID != blockID {
-      Task { await activity.end(nil, dismissalPolicy: .immediate) }
+      send { await activity.end(nil, dismissalPolicy: .immediate) }
     }
     if let current = existing.first(where: { $0.attributes.blockID == blockID }) {
-      Task { await current.update(content) }
+      send { await current.update(content) }
     } else {
       do {
         _ = try Activity.request(attributes: FocusActivityAttributes(blockID: blockID), content: content, pushType: nil)
@@ -78,14 +90,15 @@ final class PhoneFocusActivityController {
 
   private func endAll() {
     for activity in Activity<FocusActivityAttributes>.activities {
-      Task { await activity.end(nil, dismissalPolicy: .immediate) }
+      send { await activity.end(nil, dismissalPolicy: .immediate) }
     }
   }
 
   private func scheduleTimesUp(_ block: FocusBlockEntity, focus: PhoneWidgetSnapshot.Focus) {
     let id = FocusEndSummary.timesUpIdentifier(blockID: block.id)
+    send { [notifications] in await notifications.cancel(identifiers: [id]) }
     Task {
-      await notifications.cancel(identifiers: [id])
+      await sent()
       guard let end = focus.endsAt, end > Date().addingTimeInterval(30), await allowed() else { return }
       let message = FocusEndSummary.timesUp(title: block.title, plannedMinutes: focus.plannedSeconds / 60)
       await notifications.schedule(NotifiableOccurrence(id: id, fireDate: end, title: message.title, body: message.body))

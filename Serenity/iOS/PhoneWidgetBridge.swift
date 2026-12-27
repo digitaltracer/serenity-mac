@@ -89,6 +89,7 @@ final class PhoneWidgetBridge {
       if appState.activeFocusBlock?.id == id { await appState.finishFocusBlock(id: id) }
     }
     publish(force: true)
+    await PhoneFocusActivityController.shared.sent()
   }
 
   /// A Lock Screen tap can launch the app in the background before any scene has loaded the data.
