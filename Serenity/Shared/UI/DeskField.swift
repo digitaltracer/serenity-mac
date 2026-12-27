@@ -4,7 +4,7 @@ import SwiftUI
 enum DeskFieldID: Hashable {
   case add, find, project, wanted
   case projectName(String), projectAbout(String)
-  case title(String), notes(String), step(String), tags(String), comment(String)
+  case title(String), notes(String), step(String), stepName(String), tags(String), comment(String)
   case entry(String), entryTitle(String)
 }
 

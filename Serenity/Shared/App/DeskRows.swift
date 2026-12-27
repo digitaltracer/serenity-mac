@@ -290,6 +290,7 @@ struct DeskOpenTask: View {
   @State private var step = ""
   @State private var hoverStep: String?
 
+  @State private var stepName = ""
   init(task: TaskEntity) {
     self.task = task
     _title = State(initialValue: task.title)
@@ -365,23 +366,43 @@ struct DeskOpenTask: View {
     VStack(alignment: .leading, spacing: 0) {
       ForEach(task.subtasks.sorted { $0.order < $1.order }) { item in
         HStack(spacing: 11) {
-          Button { Task { await appState.toggleSubtask(taskID: task.id, subtaskID: item.id) } } label: {
-            HStack(spacing: 11) {
-              DeskTick(isOn: item.completed, size: 16)
-              Text(verbatim: item.title).look(DeskText.body).foregroundStyle(item.completed ? DeskLook.dim : DeskLook.ink).multilineTextAlignment(.leading)
-              Spacer(minLength: 0)
-            }
+          if desk.focus == .stepName(item.id) {
+            DeskTick(isOn: item.completed, size: 16)
+            DeskField(id: .stepName(item.id), text: $stepName, focus: $desk.focus, placeholder: "Name of the step", key: { key in
+              guard key == .enter else { return false }
+              desk.focus = nil
+              return true
+            })
             .frame(minHeight: 30)
-            .contentShape(Rectangle())
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel("\(item.title), \(item.completed ? "done" : "not done")")
-          DeskIconButton(icon: .close, label: "Remove \(item.title)", size: 26, iconSize: 14, hint: "Remove") { Task { await appState.deskRemoveStep(task.id, item.id) } }
+          } else {
+            Button { Task { await appState.toggleSubtask(taskID: task.id, subtaskID: item.id) } } label: {
+              HStack(spacing: 11) {
+                DeskTick(isOn: item.completed, size: 16)
+                Text(verbatim: item.title).look(DeskText.body).foregroundStyle(item.completed ? DeskLook.dim : DeskLook.ink).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+              }
+              .frame(minHeight: 30)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(item.title), \(item.completed ? "done" : "not done")")
+            HStack(spacing: 0) {
+              DeskIconButton(icon: .pen, label: "Rename \(item.title)", size: 26, iconSize: 14, hint: "Rename") { stepName = item.title; desk.focus = .stepName(item.id) }
+              DeskIconButton(icon: .close, label: "Remove \(item.title)", size: 26, iconSize: 14, hint: "Remove") { Task { await appState.deskRemoveStep(task.id, item.id) } }
+            }
+#if os(macOS)
             .opacity(hoverStep == item.id ? 1 : 0)
         }
         .onHover { hoverStep = $0 ? item.id : hoverStep == item.id ? nil : hoverStep }
       }
       HStack(spacing: 11) {
+#endif
+          }
+        }
+        .onChange(of: desk.focus) { old, now in
+          guard old == .stepName(item.id), now != old, stepName != item.title else { return }
+          let name = stepName
+          Task { await appState.deskRenameStep(task.id, item.id, name) }
         SerenityIconView(.plus, size: 16).foregroundStyle(DeskLook.dim)
         DeskField(id: .step(task.id), text: $step, focus: $desk.focus, placeholder: "Add a step", key: { key in
           guard key == .enter else { return false }

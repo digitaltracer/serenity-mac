@@ -115,6 +115,14 @@ extension AppState {
     }
   }
 
+  func deskRenameStep(_ id: String, _ stepID: String, _ title: String) async {
+    let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !name.isEmpty else { return }
+    await change(id, "Step renamed") { task in
+      for i in task.subtasks.indices where task.subtasks[i].id == stepID { task.subtasks[i].title = name }
+    }
+  }
+
   func deskRemoveStep(_ id: String, _ stepID: String) async {
     await change(id, "Step removed") { $0.subtasks.removeAll { $0.id == stepID } }
   }
