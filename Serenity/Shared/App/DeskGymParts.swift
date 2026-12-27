@@ -303,7 +303,7 @@ struct DeskOwnExercise: View {
 
 // MARK: - Over the page
 
-/// A panel over the page, with the page dimmed behind it.
+/// A large card over the window, dimmed and placed as `DeskSheetView` is.
 struct DeskOver<Content: View>: View {
   let width: CGFloat
   let height: CGFloat
@@ -312,11 +312,12 @@ struct DeskOver<Content: View>: View {
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
-    ZStack {
-      Color.black.opacity(scheme == .dark ? 0.55 : 0.2).contentShape(Rectangle()).onTapGesture(perform: close).accessibilityHidden(true)
-      content.frame(maxWidth: width, maxHeight: height).modifier(DeskFloat(radius: 14)).padding(24).accessibilityAddTraits(.isModal).accessibilityAction(.escape, close)
+    ZStack(alignment: .top) {
+      Color.black.opacity(scheme == .dark ? 0.6 : 0.2).ignoresSafeArea().contentShape(Rectangle()).onTapGesture(perform: close).accessibilityHidden(true).transition(.opacity)
+      content.frame(maxWidth: width, maxHeight: height).modifier(DeskFloat(radius: 14)).padding(EdgeInsets(top: 58, leading: 24, bottom: 24, trailing: 24)).accessibilityAddTraits(.isModal).accessibilityAction(.escape, close)
+        .transition(.opacity.combined(with: .offset(y: -8)).combined(with: .scale(scale: 0.985)))
     }
-    .transition(.opacity)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
   }
 }
 
@@ -341,8 +342,8 @@ struct GymPick: View {
     DeskOver(width: 720, height: 560, close: close) {
       HStack(alignment: .top, spacing: 22) {
         VStack(alignment: .leading, spacing: 0) {
-          Text(verbatim: title).look(DeskText.style(17, .semibold)).foregroundStyle(DeskLook.ink).lineLimit(2)
-          Text(verbatim: note).look(DeskText.detail).foregroundStyle(DeskLook.dim).padding(.bottom, 14)
+          Text(verbatim: title).look(DeskText.style(18, .semibold, tracking: -0.014)).foregroundStyle(DeskLook.ink).lineLimit(2)
+          Text(verbatim: note).look(DeskText.body).foregroundStyle(DeskLook.mid).padding(.top, 2).padding(.bottom, 14)
           DeskExerciseFilter(query: $query, scope: $scope, gear: $gear, startsTyping: true)
           ScrollView {
             LazyVStack(spacing: 0) {
@@ -359,12 +360,12 @@ struct GymPick: View {
         }
         .frame(maxWidth: .infinity)
         VStack(alignment: .trailing, spacing: 12) {
-          DeskIconButton(icon: .close, label: "Close", size: 28, iconSize: 15, action: close)
+          DeskIconButton(icon: .close, label: "Close", size: 28, iconSize: 14, hint: "Close (esc)", action: close)
           if let look { DeskStage(picked: look, kg: GymPlan.lastWeight(WorkoutExerciseKey(libraryId: look.libraryId, name: look.name), before: "9999", in: appState.workouts)) }
         }
         .frame(width: 290)
       }
-      .padding(EdgeInsets(top: 18, leading: 22, bottom: 0, trailing: 18))
+      .padding(EdgeInsets(top: 20, leading: 22, bottom: 0, trailing: 22))
     }
     .onAppear {
       if catalogue == nil { catalogue = ExerciseCatalogue(workouts: appState.workouts, plans: appState.routines.compactMap(\.plan)) }
@@ -397,11 +398,11 @@ struct DeskHowTo: View {
         VStack(alignment: .leading, spacing: 0) {
           HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 1) {
-              Text(verbatim: target.name).look(DeskText.style(19, .semibold)).foregroundStyle(DeskLook.ink).fixedSize(horizontal: false, vertical: true)
+              Text(verbatim: target.name).look(DeskText.style(18, .semibold, tracking: -0.014)).foregroundStyle(DeskLook.ink).fixedSize(horizontal: false, vertical: true)
               Text(verbatim: exercise.map { ([$0.muscles.joined(separator: " and ")] + ($0.secondary.isEmpty ? [] : ["with \($0.secondary.joined(separator: ", ").lowercased())"])).joined(separator: ", ") } ?? "Your own exercise").look(DeskText.detail).foregroundStyle(DeskLook.dim)
             }
             Spacer(minLength: 8)
-            DeskIconButton(icon: .close, label: "Close", size: 28, iconSize: 15, action: close)
+            DeskIconButton(icon: .close, label: "Close", size: 28, iconSize: 14, hint: "Close (esc)", action: close)
           }
           .padding(EdgeInsets(top: 20, leading: 24, bottom: 12, trailing: 16))
           ScrollView {

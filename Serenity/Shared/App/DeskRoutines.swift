@@ -60,9 +60,6 @@ struct DeskRoutinesPage: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    .overlay { over }
-    .animation(SerenityLook.Motion.calm(.easeOut(duration: 0.2), reduceMotion), value: gym.picking)
-    .animation(SerenityLook.Motion.calm(.easeOut(duration: 0.2), reduceMotion), value: gym.target)
     .onChange(of: appState.focusedRoutineID, initial: true) { _, id in
       guard let id else { return }
       appState.focusedRoutineID = nil
@@ -71,6 +68,19 @@ struct DeskRoutinesPage: View {
     }
     // Deleted here or on another device: its page goes.
     .onChange(of: routine == nil) { _, isGone in if isGone, gym.routineId != nil { gym.leave() } }
+  }
+}
+
+/// The exercises to choose from and one exercise explained: over the window, as every sheet is.
+struct DeskGymOver: View {
+  @EnvironmentObject private var appState: AppState
+  @ObservedObject var gym: DeskGymModel
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    over
+      .animation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.26), reduceMotion), value: gym.picking)
+      .animation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.26), reduceMotion), value: gym.target)
   }
 
   @ViewBuilder

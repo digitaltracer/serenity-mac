@@ -35,12 +35,15 @@ struct DeskWindow: View {
     .background(DeskKeys(desk: desk, appState: appState))
 #endif
     .overlay { sheet }
+    .overlay { if section == .routines { DeskGymOver(gym: desk.gym).ignoresSafeAreaOnMac() } }
     .modifier(DeskMenuLayer(desk: desk))
     .overlay { find }
+    .tint(DeskLook.accent)
     .animation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.26), reduceMotion), value: appState.isGlobalSearchPresented)
     .onChange(of: appState.openProjectID) { _, _ in if section == .projects { desk.settle() } }
     .onChange(of: section) { _, now in
       desk.closeSheet(in: appState)
+      if now != .routines { (desk.gym.picking, desk.gym.target) = (nil, nil) }
       if desk.keepsOpen { desk.keepsOpen = false } else { desk.settle() }
       if now == .actionHub || now == .projects { desk.turn(to: .todo) }
     }
@@ -88,12 +91,13 @@ struct DeskWindow: View {
     return GeometryReader { space in
       ZStack(alignment: .top) {
         if let now {
-          Color.black.opacity(isDark ? 0.6 : 0.2).contentShape(Rectangle()).onTapGesture { desk.closeSheet(in: appState) }.accessibilityHidden(true).transition(.opacity)
+          Color.black.opacity(isDark ? 0.6 : 0.2).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { desk.closeSheet(in: appState) }.accessibilityHidden(true).transition(.opacity)
           DeskSheetView(sheet: now, room: space.size.height)
             .padding(.top, 58)
             .transition(.opacity.combined(with: .offset(y: -8)).combined(with: .scale(scale: 0.985)))
-          // Said here, where it can be reached.
-          DeskMessage().padding(.bottom, 16).frame(maxHeight: .infinity, alignment: .bottom)
+          // Said here, where it can be reached; above the card when a keyboard leaves no room below.
+          let isTight = space.size.height < 560
+          DeskMessage().padding(isTight ? .top : .bottom, isTight ? 10 : 16).frame(maxHeight: .infinity, alignment: isTight ? .top : .bottom)
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
