@@ -463,7 +463,8 @@ final class AppState: ObservableObject {
     return tasks
       .filter { task in
         guard let dueDate = task.dueDate, !Snooze.isSnoozed(task.tags) else { return false }
-        return !task.completed && dueDate < startOfToday
+        // A meeting that has passed is over, not late.
+        return !task.completed && dueDate < startOfToday && !WeeklyRecap.isCalendarEvent(task)
       }
       .sorted { lhs, rhs in
         (lhs.dueDate ?? lhs.createdAt) < (rhs.dueDate ?? rhs.createdAt)
@@ -493,7 +494,17 @@ final class AppState: ObservableObject {
 
   /// What the menu bar shows at a glance: everything still owed today.
   var menuBarRemainingCount: Int {
-    overdueTasks.count + todayTasks.filter { !$0.completed }.count
+    overdueTasks.count + todayLeft.count
+  }
+
+  /// Open today, without the meetings that are over.
+  var todayLeft: [TaskEntity] {
+    let now = Date()
+    return todayTasks.filter { task in
+      guard !task.completed else { return false }
+      guard WeeklyRecap.isCalendarEvent(task), let due = task.dueDate, DeskClock.isTimed(due) else { return true }
+      return (TaskLength.interval(of: task)?.end ?? due) > now
+    }
   }
 
   /// Captured but not yet scheduled. Quick capture lands here, so Home has to

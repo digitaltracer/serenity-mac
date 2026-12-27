@@ -121,6 +121,26 @@ final class DailySurfaceTests: XCTestCase {
     XCTAssertEqual(state.overdueTasks.map(\.id), ["late"])
   }
 
+  func testMeetingsThatAreOverAreNeitherLateNorLeft() throws {
+    let state = makeState()
+    let calendar = Calendar.current, now = Date()
+    let earlier = now.addingTimeInterval(-3600), soon = now.addingTimeInterval(3600)
+    guard calendar.isDateInToday(earlier), calendar.isDateInToday(soon) else { throw XCTSkip("Too close to midnight for both to be today") }
+    func meeting(_ id: String, _ start: Date) -> TaskEntity {
+      var task = task(id: id, dueDate: start)
+      task.tags = [TodayBriefing.calendarTag] + CalendarEventInfo.tags(end: start.addingTimeInterval(1200), otherAttendees: 2)
+      return task
+    }
+    state.tasks = [
+      meeting("yesterday", now.addingTimeInterval(-86_400)), meeting("over", earlier), meeting("ahead", soon),
+      task(id: "late", dueDate: calendar.date(byAdding: .day, value: -1, to: now)), task(id: "today", dueDate: calendar.startOfDay(for: now)),
+    ]
+
+    XCTAssertEqual(state.overdueTasks.map(\.id), ["late"])
+    XCTAssertEqual(Set(state.todayLeft.map(\.id)), ["today", "ahead"])
+    XCTAssertEqual(state.menuBarRemainingCount, 3)
+  }
+
   func testLastSectionRoundTripsThroughDefaults() {
     let state = makeState()
     let key = AppState.lastSectionDefaultsKey
