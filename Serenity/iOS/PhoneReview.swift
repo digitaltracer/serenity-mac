@@ -633,7 +633,7 @@ private struct PhoneReviewNext: View {
       Task {
         // The field above gives back its text when it is left.
         try? await Task.sleep(for: .milliseconds(150))
-        if let key = page.review?.weekKey { await appState.completeWeeklyReview(weekKey: key) }
+        if let key = page.review?.weekKey { await appState.finishReview(weekKey: key) }
         isSaving = false
         PhoneHaptics.success()
       }
