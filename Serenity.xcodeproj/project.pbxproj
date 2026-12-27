@@ -25,6 +25,11 @@
 		A000000000000000000001F0 /* DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EE /* DayPlan.swift */; };
 		A00000000000000000000238 /* DayShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000237 /* DayShape.swift */; };
 		A0000000000000000000C04A /* DeskPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C049 /* DeskPlan.swift */; };
+		A0000000000000000000C068 /* HelpWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C067 /* HelpWords.swift */; };
+		A0000000000000000000C065 /* DeskVoiceStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C064 /* DeskVoiceStage.swift */; };
+		A0000000000000000000C062 /* DeskHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C061 /* DeskHelp.swift */; };
+		A0000000000000000000C05F /* DeskFocusSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C05E /* DeskFocusSheets.swift */; };
+		A0000000000000000000C05C /* DeskSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C05B /* DeskSheets.swift */; };
 		A0000000000000000000C056 /* DeskStandup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C055 /* DeskStandup.swift */; };
 		A0000000000000000000C053 /* DeskReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C052 /* DeskReview.swift */; };
 		A0000000000000000000C050 /* DeskJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C04F /* DeskJournal.swift */; };
@@ -61,6 +66,11 @@
 		A000000000000000000001EF /* DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EE /* DayPlan.swift */; };
 		A00000000000000000000239 /* DayShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000237 /* DayShape.swift */; };
 		A0000000000000000000C04B /* DeskPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C049 /* DeskPlan.swift */; };
+		A0000000000000000000C069 /* HelpWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C067 /* HelpWords.swift */; };
+		A0000000000000000000C066 /* DeskVoiceStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C064 /* DeskVoiceStage.swift */; };
+		A0000000000000000000C063 /* DeskHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C061 /* DeskHelp.swift */; };
+		A0000000000000000000C060 /* DeskFocusSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C05E /* DeskFocusSheets.swift */; };
+		A0000000000000000000C05D /* DeskSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C05B /* DeskSheets.swift */; };
 		A0000000000000000000C057 /* DeskStandup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C055 /* DeskStandup.swift */; };
 		A0000000000000000000C054 /* DeskReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C052 /* DeskReview.swift */; };
 		A0000000000000000000C051 /* DeskJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C04F /* DeskJournal.swift */; };
@@ -415,6 +425,11 @@
 		A000000000000000000001EE /* DayPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayPlan.swift; sourceTree = "<group>"; };
 		A00000000000000000000237 /* DayShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayShape.swift; sourceTree = "<group>"; };
 		A0000000000000000000C049 /* DeskPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskPlan.swift; sourceTree = "<group>"; };
+		A0000000000000000000C067 /* HelpWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelpWords.swift; sourceTree = "<group>"; };
+		A0000000000000000000C064 /* DeskVoiceStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskVoiceStage.swift; sourceTree = "<group>"; };
+		A0000000000000000000C061 /* DeskHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskHelp.swift; sourceTree = "<group>"; };
+		A0000000000000000000C05E /* DeskFocusSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskFocusSheets.swift; sourceTree = "<group>"; };
+		A0000000000000000000C05B /* DeskSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskSheets.swift; sourceTree = "<group>"; };
 		A0000000000000000000C055 /* DeskStandup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskStandup.swift; sourceTree = "<group>"; };
 		A0000000000000000000C052 /* DeskReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskReview.swift; sourceTree = "<group>"; };
 		A0000000000000000000C04F /* DeskJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskJournal.swift; sourceTree = "<group>"; };
@@ -737,6 +752,11 @@
 				A000000000000000000001EE /* DayPlan.swift */,
 				A00000000000000000000237 /* DayShape.swift */,
 				A0000000000000000000C049 /* DeskPlan.swift */,
+				A0000000000000000000C067 /* HelpWords.swift */,
+				A0000000000000000000C064 /* DeskVoiceStage.swift */,
+				A0000000000000000000C061 /* DeskHelp.swift */,
+				A0000000000000000000C05E /* DeskFocusSheets.swift */,
+				A0000000000000000000C05B /* DeskSheets.swift */,
 				A0000000000000000000C055 /* DeskStandup.swift */,
 				A0000000000000000000C052 /* DeskReview.swift */,
 				A0000000000000000000C04F /* DeskJournal.swift */,
@@ -1222,6 +1242,11 @@
 				A000000000000000000001EF /* DayPlan.swift in Sources */,
 				A00000000000000000000239 /* DayShape.swift in Sources */,
 				A0000000000000000000C04B /* DeskPlan.swift in Sources */,
+				A0000000000000000000C069 /* HelpWords.swift in Sources */,
+				A0000000000000000000C066 /* DeskVoiceStage.swift in Sources */,
+				A0000000000000000000C063 /* DeskHelp.swift in Sources */,
+				A0000000000000000000C060 /* DeskFocusSheets.swift in Sources */,
+				A0000000000000000000C05D /* DeskSheets.swift in Sources */,
 				A0000000000000000000C057 /* DeskStandup.swift in Sources */,
 				A0000000000000000000C054 /* DeskReview.swift in Sources */,
 				A0000000000000000000C051 /* DeskJournal.swift in Sources */,
@@ -1375,6 +1400,11 @@
 				A000000000000000000001F0 /* DayPlan.swift in Sources */,
 				A00000000000000000000238 /* DayShape.swift in Sources */,
 				A0000000000000000000C04A /* DeskPlan.swift in Sources */,
+				A0000000000000000000C068 /* HelpWords.swift in Sources */,
+				A0000000000000000000C065 /* DeskVoiceStage.swift in Sources */,
+				A0000000000000000000C062 /* DeskHelp.swift in Sources */,
+				A0000000000000000000C05F /* DeskFocusSheets.swift in Sources */,
+				A0000000000000000000C05C /* DeskSheets.swift in Sources */,
 				A0000000000000000000C056 /* DeskStandup.swift in Sources */,
 				A0000000000000000000C053 /* DeskReview.swift in Sources */,
 				A0000000000000000000C050 /* DeskJournal.swift in Sources */,
