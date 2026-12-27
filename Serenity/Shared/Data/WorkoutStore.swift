@@ -56,14 +56,17 @@ public struct PlannedExercise: Codable, Equatable, Identifiable, Sendable {
   public var sets: Int
   public var reps: Int
   public var weightStep: Double
+  /// The weight to lift, one for all sets; nil goes by last time.
+  public var weight: Double?
 
-  public init(id: String = UUID().uuidString, libraryId: String?, name: String, sets: Int = 3, reps: Int = 10, weightStep: Double = PlannedExercise.defaultWeightStep) {
+  public init(id: String = UUID().uuidString, libraryId: String?, name: String, sets: Int = 3, reps: Int = 10, weightStep: Double = PlannedExercise.defaultWeightStep, weight: Double? = nil) {
     self.id = id
     self.libraryId = libraryId
     self.name = name
     self.sets = sets
     self.reps = reps
     self.weightStep = weightStep
+    self.weight = weight
   }
 
   public init(from decoder: Decoder) throws {
@@ -74,6 +77,7 @@ public struct PlannedExercise: Codable, Equatable, Identifiable, Sendable {
     sets = try c.decodeIfPresent(Int.self, forKey: .sets) ?? 3
     reps = try c.decodeIfPresent(Int.self, forKey: .reps) ?? 10
     weightStep = try c.decodeIfPresent(Double.self, forKey: .weightStep) ?? Self.defaultWeightStep
+    weight = try c.decodeIfPresent(Double.self, forKey: .weight)
   }
 
   /// Library exercises match by id, your own by name.
@@ -173,6 +177,8 @@ struct LoggedExercise: Codable, Equatable, Identifiable {
   var name: String
   var targetSets: Int
   var targetReps: Int
+  /// The planned weight as it was that day.
+  var targetWeight: Double?
   var sets: [LoggedSet]
   /// The session exercise this one came from or stands in for; nil when added mid-workout.
   var plannedId: String?
@@ -185,6 +191,7 @@ struct LoggedExercise: Codable, Equatable, Identifiable {
     name: String,
     targetSets: Int,
     targetReps: Int,
+    targetWeight: Double? = nil,
     sets: [LoggedSet] = [],
     plannedId: String? = nil,
     swappedFromName: String? = nil
@@ -194,6 +201,7 @@ struct LoggedExercise: Codable, Equatable, Identifiable {
     self.name = name
     self.targetSets = targetSets
     self.targetReps = targetReps
+    self.targetWeight = targetWeight
     self.sets = sets
     self.plannedId = plannedId
     self.swappedFromName = swappedFromName
@@ -206,6 +214,7 @@ struct LoggedExercise: Codable, Equatable, Identifiable {
     name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
     targetSets = try c.decodeIfPresent(Int.self, forKey: .targetSets) ?? 3
     targetReps = try c.decodeIfPresent(Int.self, forKey: .targetReps) ?? 10
+    targetWeight = try c.decodeIfPresent(Double.self, forKey: .targetWeight)
     sets = try c.decodeIfPresent([LoggedSet].self, forKey: .sets) ?? []
     plannedId = try c.decodeIfPresent(String.self, forKey: .plannedId)
     swappedFromName = try c.decodeIfPresent(String.self, forKey: .swappedFromName)

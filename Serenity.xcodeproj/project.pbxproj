@@ -24,10 +24,14 @@
 		A00000000000000000000206 /* PhotoCaptureViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000205 /* PhotoCaptureViews.swift */; };
 		A000000000000000000001F0 /* DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EE /* DayPlan.swift */; };
 		A00000000000000000000238 /* DayShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000237 /* DayShape.swift */; };
+		A00000000000000000008005 /* GymPlanDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008004 /* GymPlanDraft.swift */; };
+		A00000000000000000008002 /* GymPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008001 /* GymPlan.swift */; };
 		A00000000000000000000250 /* TodayOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024F /* TodayOrder.swift */; };
 		A0000000000000000000024D /* TaskLength.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024C /* TaskLength.swift */; };
 		A000000000000000000001EF /* DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EE /* DayPlan.swift */; };
 		A00000000000000000000239 /* DayShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000237 /* DayShape.swift */; };
+		A00000000000000000008006 /* GymPlanDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008004 /* GymPlanDraft.swift */; };
+		A00000000000000000008003 /* GymPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008001 /* GymPlan.swift */; };
 		A00000000000000000000251 /* TodayOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024F /* TodayOrder.swift */; };
 		A0000000000000000000024E /* TaskLength.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024C /* TaskLength.swift */; };
 		A000000000000000000001ED /* AppState+Nudges.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EB /* AppState+Nudges.swift */; };
@@ -324,6 +328,8 @@
 		A00000000000000000000205 /* PhotoCaptureViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCaptureViews.swift; sourceTree = "<group>"; };
 		A000000000000000000001EE /* DayPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayPlan.swift; sourceTree = "<group>"; };
 		A00000000000000000000237 /* DayShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayShape.swift; sourceTree = "<group>"; };
+		A00000000000000000008004 /* GymPlanDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymPlanDraft.swift; sourceTree = "<group>"; };
+		A00000000000000000008001 /* GymPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymPlan.swift; sourceTree = "<group>"; };
 		A0000000000000000000024F /* TodayOrder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayOrder.swift; sourceTree = "<group>"; };
 		A0000000000000000000024C /* TaskLength.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskLength.swift; sourceTree = "<group>"; };
 		A000000000000000000001EB /* AppState+Nudges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Nudges.swift"; sourceTree = "<group>"; };
@@ -592,6 +598,8 @@
 				A00000000000000000000205 /* PhotoCaptureViews.swift */,
 				A000000000000000000001EE /* DayPlan.swift */,
 				A00000000000000000000237 /* DayShape.swift */,
+				A00000000000000000008004 /* GymPlanDraft.swift */,
+				A00000000000000000008001 /* GymPlan.swift */,
 				A0000000000000000000024F /* TodayOrder.swift */,
 				A0000000000000000000024C /* TaskLength.swift */,
 				A000000000000000000001EB /* AppState+Nudges.swift */,
@@ -1031,6 +1039,8 @@
 				A00000000000000000000206 /* PhotoCaptureViews.swift in Sources */,
 				A000000000000000000001EF /* DayPlan.swift in Sources */,
 				A00000000000000000000239 /* DayShape.swift in Sources */,
+				A00000000000000000008006 /* GymPlanDraft.swift in Sources */,
+				A00000000000000000008003 /* GymPlan.swift in Sources */,
 				A00000000000000000000251 /* TodayOrder.swift in Sources */,
 				A0000000000000000000024E /* TaskLength.swift in Sources */,
 				A000000000000000000001EC /* AppState+Nudges.swift in Sources */,
@@ -1144,6 +1154,8 @@
 				A00000000000000000000207 /* PhotoCaptureViews.swift in Sources */,
 				A000000000000000000001F0 /* DayPlan.swift in Sources */,
 				A00000000000000000000238 /* DayShape.swift in Sources */,
+				A00000000000000000008005 /* GymPlanDraft.swift in Sources */,
+				A00000000000000000008002 /* GymPlan.swift in Sources */,
 				A00000000000000000000250 /* TodayOrder.swift in Sources */,
 				A0000000000000000000024D /* TaskLength.swift in Sources */,
 				A000000000000000000001ED /* AppState+Nudges.swift in Sources */,
