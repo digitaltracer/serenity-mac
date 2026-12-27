@@ -189,12 +189,13 @@ struct DeskRepeatMenu: View {
       if picksEnd, let pattern {
         DatePicker("Until", selection: $end, in: Date()..., displayedComponents: .date)
           .datePickerStyle(.graphical).labelsHidden().tint(DeskLook.accent).padding(6)
-        DeskMenuRow(title: "Until \(DeskClock.long(end))") { pick(TaskRecurringPattern(type: pattern.type, interval: pattern.interval, endDate: end)) }
+        DeskMenuRow(title: "Until \(DeskClock.long(end))") { pick(TaskRecurringPattern(type: pattern.type, interval: pattern.interval, endDate: end, weekdaysOnly: pattern.weekdaysOnly)) }
       } else {
         DeskMenuRow(title: "Never", isChosen: pattern == nil) { pick(nil) }
-        ForEach([RecurringType.daily, .weekly, .monthly], id: \.rawValue) { type in
-          let option = TaskRecurringPattern(type: type, interval: 1, endDate: pattern?.endDate)
-          DeskMenuRow(title: DeskWords.repeats(option), isChosen: pattern?.type == type && pattern?.interval == 1) { pick(option) }
+        let options = [(RecurringType.daily, nil), (.daily, true), (.weekly, nil), (.monthly, nil)].map { TaskRecurringPattern(type: $0, interval: 1, endDate: pattern?.endDate, weekdaysOnly: $1) }
+        ForEach(options.indices, id: \.self) { i in
+          let option = options[i]
+          DeskMenuRow(title: DeskWords.repeats(option), isChosen: pattern.map(DeskWords.repeats) == DeskWords.repeats(option)) { pick(option) }
         }
         HStack(spacing: 2) {
           DeskMenuRow(title: "Every \(days) days", isChosen: pattern.map { DeskWords.repeats($0) == "Every \(days) days" } ?? false) { pick(TaskRecurringPattern(type: .custom, interval: days, endDate: pattern?.endDate)) }
@@ -205,7 +206,7 @@ struct DeskRepeatMenu: View {
           DeskMenuRow(title: pattern.endDate.map { "Until \(DeskClock.long($0))" } ?? "Until a day") { picksEnd = true }
             .padding(.top, 5)
             .overlay(alignment: .top) { Rectangle().fill(DeskLook.hairline).frame(height: 1).padding(.top, 2) }
-          if pattern.endDate != nil { DeskMenuRow(title: "Without an end") { pick(TaskRecurringPattern(type: pattern.type, interval: pattern.interval, endDate: nil)) } }
+          if pattern.endDate != nil { DeskMenuRow(title: "Without an end") { pick(TaskRecurringPattern(type: pattern.type, interval: pattern.interval, endDate: nil, weekdaysOnly: pattern.weekdaysOnly)) } }
         }
       }
     }

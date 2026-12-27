@@ -218,6 +218,7 @@ struct DeskThing: Identifiable, Equatable {
 enum DeskWords {
   static func repeats(_ pattern: TaskRecurringPattern) -> String {
     let n = max(pattern.interval, 1)
+    if pattern.type == .daily, pattern.weekdaysOnly == true { return "Weekdays" }
     switch pattern.type {
     case .daily: return n == 1 ? "Every day" : "Every \(n) days"
     case .weekly: return n == 1 ? "Every week" : "Every \(n) weeks"

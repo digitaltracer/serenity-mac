@@ -28,6 +28,7 @@ struct DeskReading: Equatable {
     if let match = first(repeating) {
       switch word(match, 2)?.lowercased() {
       case "day", "days": result.repeats = word(match, 1).flatMap(Int.init).map { TaskRecurringPattern(type: .custom, interval: $0, endDate: nil) } ?? TaskRecurringPattern(type: .daily, interval: 1, endDate: nil)
+      case "weekday": result.repeats = TaskRecurringPattern(type: .daily, interval: 1, endDate: nil, weekdaysOnly: true)
       case "week": result.repeats = TaskRecurringPattern(type: .weekly, interval: 1, endDate: nil)
       default: result.repeats = TaskRecurringPattern(type: .monthly, interval: 1, endDate: nil)
       }
@@ -149,7 +150,7 @@ struct DeskReading: Equatable {
 
   private static func pattern(_ text: String) -> NSRegularExpression { try! NSRegularExpression(pattern: text, options: .caseInsensitive) }
 
-  private static let repeating = pattern(#"\bevery\s+(?:(\d{1,2})\s+)?(days?|week|month)\b"#)
+  private static let repeating = pattern(#"\bevery\s+(?:(\d{1,2})\s+)?(days?|weekday|week|month)\b"#)
   private static let hash = pattern(#"(?<!\S)#([\p{L}_][\w-]*)"#)
   private static let openHash = pattern(#"(?:^|\s)#([\w-]*)$"#)
   private static let length = pattern(#"\b(?:for\s+)?(\d{1,3}(?:[.,]5)?)\s*(min|mins|minutes|minute|h|hr|hrs|hour|hours)\b"#)

@@ -47,6 +47,7 @@ final class DeskReadTests: XCTestCase {
 
   func testRepeats() {
     XCTAssertEqual(read("Water the plants every week").repeats, TaskRecurringPattern(type: .weekly, interval: 1, endDate: nil))
+    XCTAssertEqual(read("Water the plants every weekday").repeats, TaskRecurringPattern(type: .daily, interval: 1, endDate: nil, weekdaysOnly: true))
     XCTAssertEqual(read("Water the plants every 10 days").repeats, TaskRecurringPattern(type: .custom, interval: 10, endDate: nil))
   }
 
