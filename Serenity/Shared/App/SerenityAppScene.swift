@@ -116,7 +116,7 @@ struct SerenityAppScene: View {
     if isCompactLayout {
       SerenityPhoneTabShell()
     } else {
-      DeskFrame()
+      DeskFrame().modifier(PadLinks())
     }
 #else
     DeskFrame()

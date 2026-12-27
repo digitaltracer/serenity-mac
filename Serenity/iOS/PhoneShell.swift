@@ -40,7 +40,6 @@ struct SerenityPhoneTabShell: View {
             .tag(tab)
         }
       }
-      .accessibilityHidden(isCovered)
 
       GeometryReader { box in
         PhoneTabBar(
@@ -149,6 +148,8 @@ struct SerenityPhoneTabShell: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .environment(\.phoneTabIsShown, SerenityPhoneTab.containing(appState.selectedSection) == tab)
       .toolbar(.hidden, for: .tabBar)
+      // On each tab, because a tab view does not pass it on.
+      .accessibilityHidden(isCovered)
   }
 
   private func open(_ link: PhoneDeepLink?) {

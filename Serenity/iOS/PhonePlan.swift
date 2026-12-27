@@ -10,6 +10,8 @@ struct PhonePlanView: View {
   @EnvironmentObject private var pages: PhonePages
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.phoneTabIsShown) private var isShown
+  /// Seven names need more room than there is once the text is large.
+  @Environment(\.dynamicTypeSize) private var typeSize
   @StateObject private var list = PhoneListModel()
   @State private var day = 0
   @State private var face = Face.day
@@ -46,7 +48,7 @@ struct PhonePlanView: View {
     return PhoneLandPage(
       now: now,
       line: line(chosen),
-      labels: shape.days.map { PhoneHillLabels.Label(u: PlanShape.u(day: $0.offset), text: $0.offset == 0 ? "Today" : PhoneClock.shortDay($0.date)) },
+      labels: shape.days.map { PhoneHillLabels.Label(u: PlanShape.u(day: $0.offset), text: $0.offset == 0 ? "Today" : typeSize >= .xxLarge ? "\(Calendar.current.component(.day, from: $0.date))" : PhoneClock.shortDay($0.date)) },
       pose: .place(u, warm: (u - 0.072)...(u + 0.072)),
       hill: shape.hill,
       hillKey: shape.days.map(\.minutes),

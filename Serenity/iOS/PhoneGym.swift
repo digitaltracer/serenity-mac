@@ -87,7 +87,7 @@ struct PhoneGymView: View {
   @State var typesNumbers = false
   @State var keepsChanges = false
   @State var confirmsDelete = false
-  @State private var showsWatch = false
+  @EnvironmentObject private var sheets: PhoneSheets
   /// The exercise another takes the place of today.
   @State private var swapping: PlannedExercise?
   @State private var correcting: WorkoutCorrection?
@@ -128,14 +128,6 @@ struct PhoneGymView: View {
       .environmentObject(appState)
     }
     .sheet(item: $correcting) { GymCorrectSheet($0, day: day).environmentObject(appState) }
-    .sheet(isPresented: $showsWatch) {
-      if let routineId {
-        NavigationStack {
-          PhoneWatchSettingsView(routineId: routineId).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showsWatch = false } } }
-        }
-        .environmentObject(appState)
-      }
-    }
     .onAppear { appState.hidesPhoneBar = model.mode != .page && !isSummary }
     .onDisappear { appState.hidesPhoneBar = false }
     .onChange(of: model.mode) { _, _ in appState.hidesPhoneBar = model.mode != .page && !isSummary }
@@ -399,7 +391,7 @@ struct PhoneGymView: View {
         }
         Spacer(minLength: 8)
         if !isSummary {
-          pill("Edit plan", ink) { edit() }.padding(.trailing, 4)
+          pill("Edit plan", ink) { edit() }.dynamicTypeSize(...DynamicTypeSize.xxLarge).padding(.trailing, 4)
           if close == nil {
             icon(.find, "Search") { pages.open(.search) }
             icon(.menu, "More: goals, stand-up, review, settings") { pages.open(.menu) }
@@ -594,7 +586,7 @@ struct PhoneGymView: View {
         empty
       }
       lastTime
-      watchRow
+      if close == nil { watchRow }
     }
   }
 
@@ -701,7 +693,7 @@ struct PhoneGymView: View {
   }
 
   private var watchRow: some View {
-    PhoneFaceRow(title: "Apple Watch", note: "Ticks \(routine?.title ?? "it") by itself and brings your heart rate", isLast: true, open: { showsWatch = true }) {
+    PhoneFaceRow(title: "Apple Watch", note: "Ticks \(routine?.title ?? "it") by itself and brings your heart rate", isLast: true, open: { if let routineId { sheets.open(.watch(routineId)) } }) {
       Text(health.connected ? "Connected" : "Not connected").look(PhoneText.detail).foregroundStyle(PhoneLook.dim)
     } picture: { EmptyView() }
   }

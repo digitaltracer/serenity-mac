@@ -64,7 +64,7 @@ struct PhoneHoursPage: View {
     VStack(alignment: .leading, spacing: 4) {
       Text(title).look(PhoneText.row).foregroundStyle(PhoneLook.ink)
       Text(text).look(PhoneText.note).foregroundStyle(PhoneLook.dim)
-      HStack(spacing: 4) {
+      PhoneBeside(spacing: 4) {
         Button(yes) { Task { await run() } }.buttonStyle(PhoneGoStyle())
         Button(no, action: leave).buttonStyle(PhoneGoStyle(quiet: true))
       }
@@ -138,7 +138,8 @@ struct PhoneHoursPage: View {
       // As in the Mac's Plan: lighter for a time others count on. Orange is only what goes on now.
       .background(session?.isActive == true ? PhoneLook.sun.opacity(0.3) : PhoneLook.ink.opacity(isOver ? 0.07 : item.kind == .calendar ? 0.3 : 0.16), in: shape)
       .background(PhoneLook.background, in: shape)
-      .contentShape(shape)
+      // A short one is small to see, not to touch.
+      .contentShape(Rectangle().inset(by: min(0, (height - 40) / 2)))
     }
     .buttonStyle(.plain)
     .overlay(alignment: .topTrailing) {

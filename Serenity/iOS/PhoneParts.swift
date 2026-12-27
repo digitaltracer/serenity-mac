@@ -51,6 +51,7 @@ struct PhoneQuietStyle: ButtonStyle {
     configuration.label
       .look(isStrong ? PhoneText.button : PhoneText.note)
       .lineLimit(1)
+      .minimumScaleFactor(0.6)
       .foregroundStyle(isStrong ? PhoneLook.ink : PhoneLook.dim)
       .padding(.horizontal, 12)
       .frame(minHeight: 44)
@@ -185,11 +186,12 @@ struct PhoneGoalFigure: View {
 /// Things beside each other, or under each other once the text is very large.
 struct PhoneBeside<Content: View>: View {
   var spacing: CGFloat = 8
+  var alignment = VerticalAlignment.center
   @ViewBuilder let content: Content
   @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
-    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing)) : AnyLayout(HStackLayout(spacing: spacing))
+    let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing)) : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
     layout { content }
   }
 }
