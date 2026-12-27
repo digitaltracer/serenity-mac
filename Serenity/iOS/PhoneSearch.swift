@@ -103,6 +103,18 @@ struct PhoneSearchPage: View {
     ] + [PhonePages.Page.goals, .standup, .review, .settings].map { page in Found(id: page.title, title: page.title) { pages.open(page) } }
   }
 
+  /// What can be done from here, found by its name or by what people call it.
+  private var doings: [(found: Found, also: String)] {
+    [
+      (Found(id: "do-focus", title: "Start a focus") { sheets.open(.focus(.starting(appState))) }, "timer session"),
+      (Found(id: "do-hours", title: "Today, hour by hour") { pages.open(.hours) }, "plan my day calendar"),
+      (Found(id: "do-three", title: "Today's top three") { sheets.open(.topThree(appState.topThreeTasks().map(\.id))) }, "pick"),
+      (Found(id: "do-close", title: "Close the day") { sheets.open(.closeDay(PhoneClosing())) }, "shutdown evening end"),
+      (Found(id: "do-sort", title: "Give tasks a day, one at a time") { sheets.open(.triage) }, "sort inbox"),
+      (Found(id: "do-help", title: "Help") { pages.open(.help) }, "how question"),
+    ]
+  }
+
   private func open(_ task: TaskEntity) {
     let calendar = Calendar.current, today = calendar.startOfDay(for: Date())
     guard !task.completed else { return sheets.open(.task(TaskDraft(task: task))) }
@@ -161,7 +173,8 @@ struct PhoneSearchPage: View {
     let projects = appState.projects.filter { hits([$0.name, $0.description]) }.map { project in
       Found(id: project.id, title: project.name, note: project.archived ? "Archived" : "") { plan(PhonePlanRequest(face: .projects, project: project.id)) }
     }
-    return [Group(id: "Tasks", found: tasks), Group(id: "Routines", found: routines), Group(id: "Goals", found: goals), Group(id: "Journal", found: journal), Group(id: "Projects", found: projects)].filter { !$0.found.isEmpty }
+    let doing = doings.filter { hits([$0.found.title, $0.also]) }.map(\.found) + places.filter { hits([$0.title]) }
+    return [Group(id: "Tasks", found: tasks), Group(id: "Routines", found: routines), Group(id: "Goals", found: goals), Group(id: "Journal", found: journal), Group(id: "Projects", found: projects), Group(id: "Go to", found: doing)].filter { !$0.found.isEmpty }
   }
 }
 #endif

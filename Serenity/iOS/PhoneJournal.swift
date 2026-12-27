@@ -146,6 +146,8 @@ struct JournalDraft: Equatable {
   var mood: JournalMood?
   var tags = ""
   var linksFocus = true
+  /// The session it is about, when it was opened from there.
+  var focusID: String?
   /// Opened by the microphone, so it listens at once.
   var listens = false
 
@@ -189,6 +191,7 @@ struct PhoneWriteSheet: View {
   /// The last session finished today that no entry points at yet.
   private var focus: FocusBlockEntity? {
     guard draft.id == nil else { return nil }
+    if let id = draft.focusID { return appState.focusBlocks.first { $0.id == id } }
     return appState.focusBlocks(on: Date()).filter { $0.status == .done && $0.journalEntryId == nil }.max { ($0.finishedAt ?? $0.end) < ($1.finishedAt ?? $1.end) }
   }
 

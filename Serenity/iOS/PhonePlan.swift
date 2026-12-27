@@ -17,16 +17,12 @@ struct PhonePlanView: View {
   @State private var openProject: String?
   @State private var showsSomeday = false
   @State private var showsDone = false
-  @State private var session: PhoneSession?
-
-  private struct PhoneSession: Identifiable { let id: String }
 
   private func moving(_ animation: Animation) -> Animation? { SerenityLook.Motion.calm(animation, reduceMotion) }
 
   var body: some View {
     TimelineView(.everyMinute) { _ in page(Date()) }
       .phoneWorkoutLauncher($list.workout)
-      .sheet(item: $session) { FocusEditSheet(blockID: $0.id).environmentObject(appState) }
       .onChange(of: isShown) { _, shown in
         guard !shown else { return }
         list.openID = nil
@@ -150,7 +146,7 @@ struct PhonePlanView: View {
 
   private func reopen(_ entry: DayShape.Entry) {
     switch entry.kind {
-    case .focus: session = PhoneSession(id: entry.id)
+    case .focus: if let block = appState.focusBlocks.first(where: { $0.id == entry.id }) { sheets.open(.focus(PhoneFocusForm(block))) }
     case .workout: Task { await appState.undoable("\(entry.title) is back", [.routine(entry.id)]) { await appState.toggleRoutineDone(id: entry.id) } }
     case .task, .meeting: Task { await appState.undoable("\(entry.title) is back", [.task(entry.id)]) { await appState.toggleTaskCompletion(id: entry.id) } }
     }

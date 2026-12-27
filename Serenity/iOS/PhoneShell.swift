@@ -89,7 +89,7 @@ struct SerenityPhoneTabShell: View {
       pages.closeAll()
       sheets.open(.write(JournalDraft()))
     }
-    .onChange(of: appState.isPhoneMorePresented) { _, on in
+    .onChange(of: appState.isPhoneMorePresented, initial: true) { _, on in
       guard on else { return }
       appState.isPhoneMorePresented = false
       pages.open(.menu)
@@ -97,30 +97,37 @@ struct SerenityPhoneTabShell: View {
     .onChange(of: appState.activeFocusBlock?.id) { _, id in
       if id == nil { appState.isPhoneFocusPresented = false }
     }
-    .onChange(of: appState.phoneDeepLink) { _, url in
+    .onChange(of: appState.phoneDeepLink, initial: true) { _, url in
       guard let url else { return }
       appState.phoneDeepLink = nil
       open(PhoneDeepLink(url))
     }
-    .sheet(isPresented: $pages.startsFocus) {
-      NavigationStack {
-        ScrollView { FocusStartPopover().padding(16) }
-          .navigationTitle("Start focus")
-          .navigationBarTitleDisplayMode(.inline)
-      }
-      .environmentObject(appState)
-      .presentationDetents([.medium, .large])
-      .presentationDragIndicator(.visible)
+    // Set by a notification, a key, or an iPad that was wide a moment ago. The shell answers, whatever else is open.
+    .onChange(of: appState.isShutdownPresented, initial: true) { _, asked in
+      guard asked else { return }
+      appState.isShutdownPresented = false
+      sheets.ask(for: .closeDay(PhoneClosing()), appState)
     }
-    .sheet(isPresented: $pages.showsDayPlan) {
-      NavigationStack {
-        ScrollView { TodayPlanPanel().padding(16) }
-          .navigationTitle("Today's plan")
-          .navigationBarTitleDisplayMode(.inline)
-          .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { pages.showsDayPlan = false } } }
-      }
-      .environmentObject(appState)
-      .presentationDragIndicator(.visible)
+    .onChange(of: appState.isInboxTriagePresented, initial: true) { _, asked in
+      guard asked else { return }
+      appState.isInboxTriagePresented = false
+      sheets.ask(for: .triage, appState)
+    }
+    .onChange(of: appState.isHelpCenterPresented, initial: true) { _, asked in
+      guard asked else { return }
+      appState.closeHelpCenter()
+      sheets.leave(appState)
+      pages.open(.help)
+    }
+    .onChange(of: appState.isGlobalSearchPresented, initial: true) { _, asked in
+      guard asked else { return }
+      appState.closeGlobalSearch()
+      sheets.leave(appState)
+      pages.open(.search)
+    }
+    .onChange(of: appState.isPhoneFocusPresented) { _, on in
+      // The clock is on Today, under every page.
+      if on { pages.closeAll() }
     }
   }
 

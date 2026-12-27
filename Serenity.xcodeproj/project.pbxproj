@@ -24,6 +24,7 @@
 		A00000000000000000000206 /* PhotoCaptureViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000205 /* PhotoCaptureViews.swift */; };
 		A000000000000000000001F0 /* DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EE /* DayPlan.swift */; };
 		A00000000000000000000238 /* DayShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000237 /* DayShape.swift */; };
+		A0000000000000000000F810 /* HourLanes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F80F /* HourLanes.swift */; };
 		A0000000000000000000C04A /* DeskPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C049 /* DeskPlan.swift */; };
 		A0000000000000000000C056 /* DeskStandup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C055 /* DeskStandup.swift */; };
 		A0000000000000000000C053 /* DeskReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C052 /* DeskReview.swift */; };
@@ -71,6 +72,7 @@
 		A0000000000000000000024D /* TaskLength.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024C /* TaskLength.swift */; };
 		A000000000000000000001EF /* DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EE /* DayPlan.swift */; };
 		A00000000000000000000239 /* DayShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000237 /* DayShape.swift */; };
+		A0000000000000000000F811 /* HourLanes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F80F /* HourLanes.swift */; };
 		A0000000000000000000C04B /* DeskPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C049 /* DeskPlan.swift */; };
 		A0000000000000000000C057 /* DeskStandup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C055 /* DeskStandup.swift */; };
 		A0000000000000000000C054 /* DeskReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C052 /* DeskReview.swift */; };
@@ -303,6 +305,10 @@
 		A00000000000000000000263 /* PhonePlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000262 /* PhonePlan.swift */; };
 		A0000000000000000000026A /* PhoneSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000269 /* PhoneSearch.swift */; };
 		A00000000000000000000261 /* PhoneSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000260 /* PhoneSheets.swift */; };
+		A0000000000000000000F808 /* PhoneHelp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F807 /* PhoneHelp.swift */; };
+		A0000000000000000000F806 /* PhoneHours.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F805 /* PhoneHours.swift */; };
+		A0000000000000000000F804 /* PhoneFocusSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F803 /* PhoneFocusSheet.swift */; };
+		A0000000000000000000F802 /* PhoneDaySheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F801 /* PhoneDaySheets.swift */; };
 		A0000000000000000000025F /* PhoneEntryRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000025E /* PhoneEntryRow.swift */; };
 		A0000000000000000000025D /* PhonePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000025C /* PhonePage.swift */; };
 		A00000000000000000000184 /* PhoneLists.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000183 /* PhoneLists.swift */; };
@@ -439,6 +445,7 @@
 		A00000000000000000000205 /* PhotoCaptureViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCaptureViews.swift; sourceTree = "<group>"; };
 		A000000000000000000001EE /* DayPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayPlan.swift; sourceTree = "<group>"; };
 		A00000000000000000000237 /* DayShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayShape.swift; sourceTree = "<group>"; };
+		A0000000000000000000F80F /* HourLanes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HourLanes.swift; sourceTree = "<group>"; };
 		A0000000000000000000C049 /* DeskPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskPlan.swift; sourceTree = "<group>"; };
 		A0000000000000000000C055 /* DeskStandup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskStandup.swift; sourceTree = "<group>"; };
 		A0000000000000000000C052 /* DeskReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskReview.swift; sourceTree = "<group>"; };
@@ -594,6 +601,10 @@
 		A00000000000000000000262 /* PhonePlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePlan.swift; sourceTree = "<group>"; };
 		A00000000000000000000269 /* PhoneSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSearch.swift; sourceTree = "<group>"; };
 		A00000000000000000000260 /* PhoneSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSheets.swift; sourceTree = "<group>"; };
+		A0000000000000000000F807 /* PhoneHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneHelp.swift; sourceTree = "<group>"; };
+		A0000000000000000000F805 /* PhoneHours.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneHours.swift; sourceTree = "<group>"; };
+		A0000000000000000000F803 /* PhoneFocusSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneFocusSheet.swift; sourceTree = "<group>"; };
+		A0000000000000000000F801 /* PhoneDaySheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneDaySheets.swift; sourceTree = "<group>"; };
 		A0000000000000000000025E /* PhoneEntryRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneEntryRow.swift; sourceTree = "<group>"; };
 		A0000000000000000000025C /* PhonePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePage.swift; sourceTree = "<group>"; };
 		A00000000000000000000183 /* PhoneLists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLists.swift; sourceTree = "<group>"; };
@@ -774,6 +785,7 @@
 				A00000000000000000000205 /* PhotoCaptureViews.swift */,
 				A000000000000000000001EE /* DayPlan.swift */,
 				A00000000000000000000237 /* DayShape.swift */,
+				A0000000000000000000F80F /* HourLanes.swift */,
 				A0000000000000000000C049 /* DeskPlan.swift */,
 				A0000000000000000000C055 /* DeskStandup.swift */,
 				A0000000000000000000C052 /* DeskReview.swift */,
@@ -970,6 +982,10 @@
 				A00000000000000000000262 /* PhonePlan.swift */,
 				A00000000000000000000269 /* PhoneSearch.swift */,
 				A00000000000000000000260 /* PhoneSheets.swift */,
+				A0000000000000000000F807 /* PhoneHelp.swift */,
+				A0000000000000000000F805 /* PhoneHours.swift */,
+				A0000000000000000000F803 /* PhoneFocusSheet.swift */,
+				A0000000000000000000F801 /* PhoneDaySheets.swift */,
 				A0000000000000000000025E /* PhoneEntryRow.swift */,
 				A0000000000000000000025C /* PhonePage.swift */,
 				A0000000000000000000017C /* PhoneCapture.swift */,
@@ -1272,6 +1288,7 @@
 				A00000000000000000000206 /* PhotoCaptureViews.swift in Sources */,
 				A000000000000000000001EF /* DayPlan.swift in Sources */,
 				A00000000000000000000239 /* DayShape.swift in Sources */,
+				A0000000000000000000F811 /* HourLanes.swift in Sources */,
 				A0000000000000000000C04B /* DeskPlan.swift in Sources */,
 				A0000000000000000000C057 /* DeskStandup.swift in Sources */,
 				A0000000000000000000C054 /* DeskReview.swift in Sources */,
@@ -1437,6 +1454,7 @@
 				A00000000000000000000207 /* PhotoCaptureViews.swift in Sources */,
 				A000000000000000000001F0 /* DayPlan.swift in Sources */,
 				A00000000000000000000238 /* DayShape.swift in Sources */,
+				A0000000000000000000F810 /* HourLanes.swift in Sources */,
 				A0000000000000000000C04A /* DeskPlan.swift in Sources */,
 				A0000000000000000000C056 /* DeskStandup.swift in Sources */,
 				A0000000000000000000C053 /* DeskReview.swift in Sources */,
@@ -1535,6 +1553,10 @@
 				A00000000000000000000263 /* PhonePlan.swift in Sources */,
 				A0000000000000000000026A /* PhoneSearch.swift in Sources */,
 				A00000000000000000000261 /* PhoneSheets.swift in Sources */,
+				A0000000000000000000F808 /* PhoneHelp.swift in Sources */,
+				A0000000000000000000F806 /* PhoneHours.swift in Sources */,
+				A0000000000000000000F804 /* PhoneFocusSheet.swift in Sources */,
+				A0000000000000000000F802 /* PhoneDaySheets.swift in Sources */,
 				A0000000000000000000025F /* PhoneEntryRow.swift in Sources */,
 				A0000000000000000000025D /* PhonePage.swift in Sources */,
 				A00000000000000000000180 /* PhoneTodayLayout.swift in Sources */,

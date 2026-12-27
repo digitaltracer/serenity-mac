@@ -307,7 +307,7 @@ private struct PhoneGoalDetail: View {
       }
       .padding(.top, 14)
     } else if report.source == .focusTime {
-      Button("Start a focus") { pages.startsFocus = true }.buttonStyle(PhoneLightStyle()).padding(.top, 10)
+      Button("Start a focus") { sheets.open(.focus(.starting(appState))) }.buttonStyle(PhoneLightStyle()).padding(.top, 10)
     } else if report.source == .projectTasks, let project = goal.config.projectId {
       Button("Open the project") {
         pages.closeAll()

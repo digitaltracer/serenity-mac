@@ -14,6 +14,18 @@ final class PhoneSheets: ObservableObject {
     case write(JournalDraft)
     case goal(GoalForm)
     case standupFormat(String)
+    case topThree([String])
+    case closeDay(PhoneClosing)
+    case slack
+    case focus(PhoneFocusForm)
+
+    /// Closing the day is one sheet, whatever is chosen in it so far.
+    func isSame(as other: Sheet) -> Bool {
+      switch (self, other) {
+      case (.closeDay, .closeDay), (.triage, .triage): true
+      default: self == other
+      }
+    }
   }
 
   @Published private(set) var sheet: Sheet?
@@ -32,6 +44,13 @@ final class PhoneSheets: ObservableObject {
   func open(_ sheet: Sheet) {
     unsaved = nil
     self.sheet = sheet
+  }
+
+  /// Asked for by a notification, a link or a key: what is open already stays, and changes in another sheet can be had back.
+  func ask(for next: Sheet, _ appState: AppState) {
+    if let sheet, sheet.isSame(as: next) { return }
+    if sheet != nil { leave(appState) }
+    open(next)
   }
 
   func close() {
@@ -72,6 +91,10 @@ struct PhoneSheetHost: View {
           case .write(let draft): PhoneWriteSheet(draft: draft)
           case .goal(let form): PhoneGoalSheet(form: form)
           case .standupFormat(let text): PhoneStandupFormatSheet(text: text)
+          case .topThree(let picks): PhoneTopThreeSheet(picks: picks)
+          case .closeDay(let closing): PhoneCloseDaySheet(closing)
+          case .slack: PhoneSlackSheet()
+          case .focus(let form): PhoneFocusSheet(form: form)
           }
         }
         .environmentObject(sheets)
