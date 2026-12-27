@@ -427,6 +427,7 @@ private struct DeskStrip: View {
         .padding(.trailing, isSmall ? 1 : 1.5)
         .frame(width: width, height: 36)
         .contentShape(Rectangle())
+            name.fixedSize().padding(.horizontal, 5)
     }
     .buttonStyle(.plain)
     .onHover { hot.over(stop.id, $0) }
