@@ -45,7 +45,7 @@ struct SerenityPhoneTabShell: View {
       GeometryReader { box in
         PhoneTabBar(
           selected: SerenityPhoneTab.containing(appState.selectedSection),
-          onSelect: { appState.setSection($0.rootSection) },
+          onSelect: { tabSelection.wrappedValue = $0 },
           capture: capture,
           foot: box.safeAreaInsets.bottom
         )
@@ -130,7 +130,10 @@ struct SerenityPhoneTabShell: View {
     Binding(
       get: { SerenityPhoneTab.containing(appState.selectedSection) },
       // Choosing the tab you are on clears its push, like the system tab bar.
-      set: { appState.setSection($0.rootSection) }
+      set: { tab in
+        if tab == SerenityPhoneTab.containing(appState.selectedSection) { appState.phoneTabAgain += 1 }
+        appState.setSection(tab.rootSection)
+      }
     )
   }
 

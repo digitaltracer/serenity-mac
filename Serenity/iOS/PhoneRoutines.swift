@@ -30,6 +30,7 @@ struct PhoneRoutinesView: View {
     .onChange(of: isShown) { _, shown in
       if shown { openFocused() } else { touched = nil }
     }
+    .onChange(of: appState.phoneTabAgain) { _, _ in if isShown { gym = nil } }
     .onChange(of: sheets.madeWorkout) { _, id in
       guard let id else { return }
       sheets.madeWorkout = nil
