@@ -5,20 +5,10 @@ import XCTest
 
 @MainActor
 final class SectionViewSmokeTests: XCTestCase {
-  func testIntegrationsSectionViewCanBeConstructed() {
-    let state = AppState(
-      serenityCloudAdapter: nil,
-      externalPostgresAdapter: nil
-    )
-
-    let view = IntegrationsSectionView().environmentObject(state)
-    XCTAssertNotNil(view)
-  }
-
   func testTaskInspectorIsHostedOutsideActionHubScrollContent() throws {
     let source = try appSceneSource()
     let sectionView = try XCTUnwrap(source.slice(from: "\nstruct SectionView: View", to: "private struct GreetingBlock"))
-    let actionHub = try XCTUnwrap(source.slice(from: "private struct ActionHubSectionView", to: "private struct VoiceVocabularyField"))
+    let actionHub = try XCTUnwrap(source.slice(from: "private struct ActionHubSectionView", to: "private struct GoalEditorTarget"))
 
     XCTAssertTrue(sectionView.contains(".inspector(isPresented: editorIsPresented)"))
     XCTAssertFalse(actionHub.contains(".inspector(isPresented:"))
@@ -26,7 +16,7 @@ final class SectionViewSmokeTests: XCTestCase {
 
   func testActionHubUsesSingleTaskListContainer() throws {
     let source = try appSceneSource()
-    let actionHub = try XCTUnwrap(source.slice(from: "private struct ActionHubSectionView", to: "private struct VoiceVocabularyField"))
+    let actionHub = try XCTUnwrap(source.slice(from: "private struct ActionHubSectionView", to: "private struct GoalEditorTarget"))
     let taskRow = try XCTUnwrap(String(actionHub).slice(from: "private func taskRow", to: "private func taskEditorButton"))
 
     XCTAssertTrue(actionHub.contains("LazyVStack(spacing: 0)"))

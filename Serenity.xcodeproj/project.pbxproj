@@ -84,8 +84,8 @@
 		A0000000000000000000024E /* TaskLength.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024C /* TaskLength.swift */; };
 		A000000000000000000001ED /* AppState+Nudges.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EB /* AppState+Nudges.swift */; };
 		A000000000000000000001EC /* AppState+Nudges.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EB /* AppState+Nudges.swift */; };
-		A000000000000000000001EA /* NudgeSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E8 /* NudgeSettingsView.swift */; };
-		A000000000000000000001E9 /* NudgeSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E8 /* NudgeSettingsView.swift */; };
+		A000000000000000000001EA /* ClockTimePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E8 /* ClockTimePicker.swift */; };
+		A000000000000000000001E9 /* ClockTimePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E8 /* ClockTimePicker.swift */; };
 		A000000000000000000001E7 /* NudgeResponder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E5 /* NudgeResponder.swift */; };
 		A000000000000000000001E6 /* NudgeResponder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E5 /* NudgeResponder.swift */; };
 		A000000000000000000001E4 /* Nudges.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001E2 /* Nudges.swift */; };
@@ -429,7 +429,7 @@
 		A0000000000000000000024F /* TodayOrder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayOrder.swift; sourceTree = "<group>"; };
 		A0000000000000000000024C /* TaskLength.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskLength.swift; sourceTree = "<group>"; };
 		A000000000000000000001EB /* AppState+Nudges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Nudges.swift"; sourceTree = "<group>"; };
-		A000000000000000000001E8 /* NudgeSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NudgeSettingsView.swift; sourceTree = "<group>"; };
+		A000000000000000000001E8 /* ClockTimePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockTimePicker.swift; sourceTree = "<group>"; };
 		A000000000000000000001E5 /* NudgeResponder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NudgeResponder.swift; sourceTree = "<group>"; };
 		A000000000000000000001E2 /* Nudges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Nudges.swift; sourceTree = "<group>"; };
 		A00000000000000000000020 /* AppLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLogger.swift; sourceTree = "<group>"; };
@@ -744,7 +744,7 @@
 				A0000000000000000000024F /* TodayOrder.swift */,
 				A0000000000000000000024C /* TaskLength.swift */,
 				A000000000000000000001EB /* AppState+Nudges.swift */,
-				A000000000000000000001E8 /* NudgeSettingsView.swift */,
+				A000000000000000000001E8 /* ClockTimePicker.swift */,
 				A000000000000000000001E5 /* NudgeResponder.swift */,
 				A000000000000000000001E2 /* Nudges.swift */,
 				A000000000000000000000F9 /* QuickCaptureDateParser.swift */,
@@ -1222,7 +1222,7 @@
 				A00000000000000000000251 /* TodayOrder.swift in Sources */,
 				A0000000000000000000024E /* TaskLength.swift in Sources */,
 				A000000000000000000001EC /* AppState+Nudges.swift in Sources */,
-				A000000000000000000001E9 /* NudgeSettingsView.swift in Sources */,
+				A000000000000000000001E9 /* ClockTimePicker.swift in Sources */,
 				A000000000000000000001E6 /* NudgeResponder.swift in Sources */,
 				A000000000000000000001E3 /* Nudges.swift in Sources */,
 				A000000000000000000001DC /* GymPageViews.swift in Sources */,
@@ -1368,7 +1368,7 @@
 				A00000000000000000000250 /* TodayOrder.swift in Sources */,
 				A0000000000000000000024D /* TaskLength.swift in Sources */,
 				A000000000000000000001ED /* AppState+Nudges.swift in Sources */,
-				A000000000000000000001EA /* NudgeSettingsView.swift in Sources */,
+				A000000000000000000001EA /* ClockTimePicker.swift in Sources */,
 				A000000000000000000001E7 /* NudgeResponder.swift in Sources */,
 				A000000000000000000001E4 /* Nudges.swift in Sources */,
 				A000000000000000000001E1 /* PhoneHealth.swift in Sources */,
