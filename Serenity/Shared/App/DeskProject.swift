@@ -93,11 +93,11 @@ struct DeskProjectPage: View {
           .padding(.leading, -9)
         } else {
           Text(verbatim: project.name).accessibilityAddTraits(.isHeader)
-          DeskDots(id: "project", label: "More about \(project.name)", rows: [
-            ("Rename", { desk.renames = project.id }),
-            (project.archived ? "Bring back" : "Archive", { Task { await appState.deskArchive(project) } }),
-            ("Delete project", { Task { await appState.deskDelete(project) } }),
-          ])
+          DeskDots(id: "project", label: "More about \(project.name)") {
+            DeskAct("Rename") { desk.renames = project.id }
+            DeskAct(project.archived ? "Bring back" : "Archive") { Task { await appState.deskArchive(project) } }
+            DeskAct("Delete project") { Task { await appState.deskDelete(project) } }
+          }
         }
       }
     } line: {

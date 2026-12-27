@@ -114,11 +114,11 @@ struct DeskPlanPage: View {
     return DeskHead(figureLine: desk.week < 0 ? "Done" : "Planned", figure: DeskClock.hours(week.minutes), unit: "h") {
       HStack(spacing: 6) {
         Text("Plan").accessibilityAddTraits(.isHeader)
-        DeskDots(id: "plan", label: "More about planning", rows: [
-          ("Plan my day", { appState.setSection(.home); desk.turn(to: .todo); desk.showsQuiet = true; appState.planMyDay() }),
-          ("Book focus time", { desk.sheet = .bookFocus }),
-          ("Start a focus session", { desk.sheet = .startFocus }),
-        ])
+        DeskDots(id: "plan", label: "More about planning") {
+          DeskAct("Plan my day") { appState.setSection(.home); desk.turn(to: .todo); desk.showsQuiet = true; appState.planMyDay() }
+          DeskAct("Book focus time") { desk.sheet = .bookFocus }
+          DeskAct("Start a focus session") { desk.sheet = .startFocus }
+        }
       }
     } line: {
       HStack(spacing: 1) {

@@ -451,7 +451,7 @@ private struct DeskGoalDetail: View {
       } else if !report.needsSetup {
         Button("Finished") { set(.completed) }.buttonStyle(DeskQuietStyle())
       }
-      DeskDots(id: "\(goal.id)-more", label: "More about \(goal.title)", rows: more)
+      DeskDots(id: "\(goal.id)-more", label: "More about \(goal.title)") { more }
       DeskIconButton(icon: .bin, label: "Delete \(goal.title)", size: 30, hint: "Delete") {
         desk.close()
         Task { await appState.deskDeleteGoal(goal.id) }
@@ -459,11 +459,11 @@ private struct DeskGoalDetail: View {
     }
   }
 
-  private var more: [(title: String, run: () -> Void)] {
-    var rows: [(title: String, run: () -> Void)] = [("Change what counts", { change(to: GoalForm(goal: goal)) })]
-    if isActive { rows.append(("Put on hold", { set(.paused) })) }
-    if goal.status == .paused, report.kind != .target { rows.append(("Finished", { set(.completed) })) }
-    return rows
+  @ViewBuilder
+  private var more: some View {
+    DeskAct("Change what counts") { change(to: GoalForm(goal: goal)) }
+    if isActive { DeskAct("Put on hold") { set(.paused) } }
+    if goal.status == .paused, report.kind != .target { DeskAct("Finished") { set(.completed) } }
   }
 
   private var aim: some View {

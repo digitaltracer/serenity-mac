@@ -93,29 +93,6 @@ struct DeskStep: View {
 #endif
 }
 
-/// The three dots beside a name, with their menu.
-struct GymDots<Menu: View>: View {
-  let id: String
-  let label: String
-  @ViewBuilder let menu: () -> Menu
-  @EnvironmentObject private var desk: DeskModel
-  @State private var isOver = false
-
-  var body: some View {
-    let isOpen = desk.menu?.id == id
-    Button { desk.menu = isOpen ? nil : DeskMenu(id: id, width: 200, content: AnyView(menu())) } label: {
-      SerenityIconView(.more, size: 17, line: 2.6).foregroundStyle(isOver || isOpen ? DeskLook.ink : DeskLook.dim)
-        .frame(width: 28, height: 28)
-        .background(isOver || isOpen ? DeskLook.selected : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .deskHover($isOver)
-    .anchorPreference(key: DeskMenuKey.self, value: .bounds) { isOpen ? $0 : nil }
-    .accessibilityLabel(label)
-  }
-}
-
 /// A line of a menu that closes it.
 struct DeskAct: View {
   let title: String

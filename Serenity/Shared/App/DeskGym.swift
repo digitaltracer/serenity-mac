@@ -54,14 +54,12 @@ struct DeskGymPage: View {
             DeskNaming(was: routine.title, prompt: "Name of the workout", style: DeskText.style(24, .semibold, tracking: -0.018), done: rename, leave: { gym.renames = nil }).frame(width: 320).padding(.leading, -9)
           } else {
             Text(verbatim: routine.title).look(DeskText.title).foregroundStyle(DeskLook.ink).lineLimit(1).accessibilityAddTraits(.isHeader)
-            GymDots(id: "gym-more", label: "More for \(routine.title)") {
-              VStack(spacing: 0) {
-                DeskAct("Rename") { gym.renames = .workout }
-                DeskAct(isSkipped ? "Do it today after all" : "Not today") { Task { await appState.undoable(isSkipped ? "Back on today" : "\(routine.title), not today. It does not break the run", [.routine(routine.id)]) { await appState.toggleRoutineSkip(id: routine.id) } } }
-                DeskAct("Make it a check-off") { gym.leave(); Task { await appState.undoable("\(routine.title) is a check-off now. Its workouts stay", [.routine(routine.id)]) { await appState.setRoutineKind(id: routine.id, kind: .standard) } } }
-                DeskAct("Archive") { gym.leave(); Task { await appState.undoable("Archived \(routine.title)", [.routine(routine.id)]) { await appState.setRoutineArchived(id: routine.id, archived: true) } } }
-                DeskAct("Delete workout") { gym.leave(); Task { await appState.undoable("Deleted \(routine.title)", [.routine(routine.id)]) { await appState.deleteRoutine(id: routine.id) } } }
-              }
+            DeskDots(id: "gym-more", label: "More for \(routine.title)") {
+              DeskAct("Rename") { gym.renames = .workout }
+              DeskAct(isSkipped ? "Back on today" : "Not today") { Task { await appState.deskSkip(routine.id) } }
+              DeskAct("Make it a check-off") { gym.leave(); Task { await appState.undoable("\(routine.title) is a check-off now. Its workouts stay", [.routine(routine.id)]) { await appState.setRoutineKind(id: routine.id, kind: .standard) } } }
+              DeskAct("Archive") { gym.leave(); Task { await appState.undoable("Archived \(routine.title)", [.routine(routine.id)]) { await appState.setRoutineArchived(id: routine.id, archived: true) } } }
+              DeskAct("Delete workout") { gym.leave(); Task { await appState.undoable("Deleted \(routine.title)", [.routine(routine.id)]) { await appState.deleteRoutine(id: routine.id) } } }
             }
           }
         }

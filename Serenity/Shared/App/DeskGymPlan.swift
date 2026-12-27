@@ -64,7 +64,7 @@ struct DeskSessions: View {
       HStack(alignment: .top, spacing: 8) {
         SerenityFlowLayout(spacing: 2) {
           ForEach(draft.sessions) { session in tab(session) }
-          GymDots(id: "session-more", label: "More for \(draft.session.name)") { more }.frame(height: 30)
+          DeskDots(id: "session-more", label: "More for \(draft.session.name)") { more }.frame(height: 30)
           DeskIconButton(icon: .plus, label: "Add a session", size: 28, iconSize: 16) {
             gym.look = nil
             gym.edit(appState, "Added a session") { $0.addSession() }

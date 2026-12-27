@@ -114,18 +114,16 @@ struct DeskGroupHead<Side: View>: View {
 }
 
 /// The three dots beside a title.
-struct DeskDots: View {
+struct DeskDots<Menu: View>: View {
   let id: String
   let label: String
-  let rows: [(title: String, run: () -> Void)]
+  @ViewBuilder let menu: () -> Menu
   @EnvironmentObject private var desk: DeskModel
 
   var body: some View {
     let isOpen = desk.menu?.id == id
     DeskIconButton(icon: .more, label: label, size: 28, iconSize: 17, hint: "More") {
-      desk.menu = isOpen ? nil : DeskMenu(id: id, width: 186, content: AnyView(VStack(spacing: 0) {
-        ForEach(rows, id: \.title) { row in DeskMenuRow(title: row.title) { desk.menu = nil; row.run() } }
-      }))
+      desk.menu = isOpen ? nil : DeskMenu(id: id, width: 200, content: AnyView(VStack(spacing: 0) { menu() }))
     }
     .background(isOpen ? DeskLook.selected : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
     .anchorPreference(key: DeskMenuKey.self, value: .bounds) { isOpen ? $0 : nil }
