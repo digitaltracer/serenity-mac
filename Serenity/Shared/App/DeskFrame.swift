@@ -26,10 +26,9 @@ struct DeskWindow: View {
 
   var body: some View {
     let section = appState.selectedSection ?? .home
-    HStack(spacing: 0) {
-      DeskSidebar().frame(width: 212)
-      panel(section)
-    }
+    panel(section)
+      .padding(.leading, 212)
+      .overlay(alignment: .topLeading) { DeskSidebar().frame(width: 212).ignoresSafeArea(.keyboard) }
     .background(DeskLook.window)
 #if os(macOS)
     .ignoresSafeArea(.container, edges: .top)

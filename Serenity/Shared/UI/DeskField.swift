@@ -53,6 +53,7 @@ struct DeskField: View {
       .look(style)
       .foregroundStyle(color)
       .frame(minHeight: lineHeight * CGFloat(minLines), maxHeight: maxHeight, alignment: .topLeading)
+      .fixedSize(horizontal: false, vertical: true)
       .focused($isFocused)
       .onChange(of: isFocused) { _, now in
         if now { focus = id } else if focus == id { focus = nil }

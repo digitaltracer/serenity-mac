@@ -78,11 +78,16 @@ final class DeskModel: ObservableObject {
     menu = nil
     open = row
     selected = row
+#if os(macOS)
     switch row {
     case .task(let id): focus = .title(id)
     case .entry(let id): focus = .entry(id)
     default: focus = nil
     }
+#else
+    // On the iPad the keyboard would cover half of what was opened.
+    focus = nil
+#endif
     reveal = row
   }
 
