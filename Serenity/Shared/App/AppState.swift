@@ -224,6 +224,8 @@ final class AppState: ObservableObject {
   @Published var isPhoneMorePresented = false
   /// A workout and the plan editor have the iPhone's screen to themselves.
   @Published var hidesPhoneBar = false
+  /// Counts taps on the iPhone tab that is already open, which take its page back to the start.
+  @Published var phoneTabAgain = 0
   /// The phone's full-screen focus view.
   @Published var isPhoneFocusPresented = false
   /// A serenity:// link from a widget or the Lock Screen, waiting for the phone shell.

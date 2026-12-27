@@ -64,6 +64,7 @@ struct DeskWindow: View {
   private func page(_ section: AppSection) -> some View {
     switch section {
     case .home: DeskTodayPage()
+    case .routines: DeskRoutinesPage(gym: desk.gym)
     case .actionHub: DeskTasksPage()
     case .projects:
       if let project = appState.projects.first(where: { $0.id == appState.openProjectID }) { DeskProjectPage(project: project).id(project.id) } else { DeskTasksPage() }
@@ -210,7 +211,10 @@ struct DeskSidebar: View {
 
   private func row(_ place: Place) -> some View {
     let isOn = appState.selectedSection == place.section || (place.section == .settings && appState.selectedSection == .integrations)
-    return DeskSideRow(icon: place.icon, name: place.name, isOn: isOn) { appState.setSection(place.section) }
+    return DeskSideRow(icon: place.icon, name: place.name, isOn: isOn) {
+      if place.section == .routines { desk.gym.toRoutines(appState) }
+      appState.setSection(place.section)
+    }
   }
 
   private func nameProject(_ key: DeskFieldKey) -> Bool {

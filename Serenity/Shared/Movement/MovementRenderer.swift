@@ -253,7 +253,8 @@ final class MovementRenderer {
       camera: view, light: Self.light, eye: SIMD4(scene.eye, 1), key: SIMD4(simd_normalize(Self.key), 0),
       rimA: SIMD4(simd_normalize(SIMD3(sin(y + 2.5) * 4, 2.6, cos(y + 2.5) * 4)), 0), rimB: SIMD4(simd_normalize(SIMD3(sin(y - 2.3) * 4, 1.6, cos(y - 2.3) * 4)), 0),
       middle: SIMD4(scene.look.middle, 1), edge: SIMD4(scene.look.edge, 1),
-      ghost: light > 0 ? SIMD4(0.06, 0.24, 2, 0) : SIMD4(0.03, 0.2, 2.2, 0), ghostTint: light > 0 ? SIMD4(0.16, 0.2, 0.28, 1) : SIMD4(0.93, 0.9, 0.88, 1),
+      // Without a ground of its own it may stand on dark or light: a middle grey shows on both.
+      ghost: dusk ? SIMD4(0.12, 0.5, 1.8, 0) : light > 0 ? SIMD4(0.06, 0.24, 2, 0) : SIMD4(0.03, 0.2, 2.2, 0), ghostTint: dusk ? SIMD4(0.36, 0.35, 0.34, 1) : light > 0 ? SIMD4(0.16, 0.2, 0.28, 1) : SIMD4(0.93, 0.9, 0.88, 1),
       look: SIMD4(light, 0.92, dusk ? 1 : 0, 0)
     )
     guard let points = write("points", scene.body.points), let normals = write("normals", scene.body.normals), let heat = write("heat", scene.heat),

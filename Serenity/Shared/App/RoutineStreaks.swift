@@ -92,6 +92,12 @@ enum RoutineStreaks {
   /// Stops a streak walk on very old routines; a decade of daily ticks is far past anything shown.
   private static let maximumLookback = 3_660
 
+  /// The day a routine was made, or the first day kept when that came earlier, so that every kept day shown is counted.
+  static func firstDay(of routine: RoutineEntity, days: some Sequence<String>, calendar: Calendar = .current) -> Date {
+    let made = calendar.startOfDay(for: routine.createdAt)
+    return days.min().flatMap { GoalReports.date(fromDayKey: $0, calendar: calendar) }.map { min(made, calendar.startOfDay(for: $0)) } ?? made
+  }
+
   static func summary(
     for routine: RoutineEntity,
     checks: [String: RoutineCheckStatus],
@@ -99,7 +105,7 @@ enum RoutineStreaks {
     calendar: Calendar = .current
   ) -> RoutineSummary {
     let today = RoutineDay.current(now: now, calendar: calendar)
-    let firstDay = calendar.startOfDay(for: routine.createdAt) > today ? today : calendar.startOfDay(for: routine.createdAt)
+    let firstDay = min(firstDay(of: routine, days: checks.keys, calendar: calendar), today)
     let status: (Date) -> RoutineCheckStatus? = { checks[RoutineDay.key(for: $0, calendar: calendar)] }
 
     let lastSevenDays: [RoutineDayMark] = (0..<7).reversed().map { offset in

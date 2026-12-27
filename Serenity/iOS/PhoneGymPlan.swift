@@ -59,29 +59,20 @@ extension PhoneGymView {
 
   private func savePlan() {
     guard var plan = model.plan, let start = model.planStart else { return }
-    let name = plan.title.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard routineId == nil || !name.isEmpty else { return appState.showToast("It needs a name") }
-    plan.title = name.isEmpty ? (plan.starter == .empty ? "New workout" : plan.starter?.rawValue ?? "New workout") : name
-    guard let routineId, var updated = routine else {
+    guard routineId == nil || !plan.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return appState.showToast("It needs a name") }
+    guard routineId != nil else {
       Task {
-        guard let id = await appState.saveRoutine(nil, title: plan.title, schedule: plan.schedule, timeOfDay: plan.timeOfDay, kind: .workout, starter: .empty) else { return }
-        await appState.updatePlan(routineId: id) { $0.sessions = plan.sessions }
+        guard await appState.make(plan) != nil else { return }
         leavePlan()
-        appState.offerUndo("Added \(plan.title)") { [weak appState] in await appState?.deleteRoutine(id: id) }
       }
       return
     }
     let changed = !plan.isSame(as: start)
     leavePlan()
     guard changed else { return }
-    updated.title = plan.title
-    updated.schedule = plan.schedule
-    updated.timeOfDay = plan.timeOfDay
-    var stored = updated.plan ?? WorkoutPlan()
-    stored.sessions = plan.sessions
-    updated.plan = stored
+    plan.title = plan.finalTitle
     model.weights = [:]
-    Task { await appState.undoable("\(plan.title) changed", [.routine(routineId)]) { await appState.updateRoutine(updated) } }
+    Task { [plan] in await appState.keep(plan, message: "\(plan.title) changed") }
   }
 
   // MARK: The screen
@@ -91,10 +82,10 @@ extension PhoneGymView {
     return ZStack(alignment: .bottom) {
       if model.plan != nil {
         if model.isListing {
-          GymExerciseList(model: model, day: day, foot: bottom, picked: pick)
+          GymExerciseList(there: { model.plan?.planned($0) != nil }, shown: $model.previewed, types: $model.isSearching, swaps: model.swapping != nil, foot: bottom, picked: pick)
             .transition(.opacity)
         } else {
-          GymPlanForm(model: model, day: day, takesWeight: takesWeight, foot: max(bottom, 20) + 88, addExercise: { openList() }, swap: { openList(swapping: $0) }, detail: { detail = $0 }, delete: routineId == nil ? nil : { confirmsDelete = true })
+          GymPlanForm(model: model, day: day, foot: max(bottom, 20) + 88, addExercise: { openList() }, swap: { openList(swapping: $0) }, detail: { detail = $0 }, delete: routineId == nil ? nil : { confirmsDelete = true })
             .transition(.opacity)
           if !model.isTyping { planButtons(bottom: bottom).transition(.opacity) }
         }
@@ -166,7 +157,6 @@ private struct GymPlanForm: View {
   @EnvironmentObject private var appState: AppState
   @ObservedObject var model: PhoneGymModel
   let day: String
-  let takesWeight: (String?) -> Bool
   let foot: CGFloat
   let addExercise: () -> Void
   let swap: (String) -> Void
@@ -318,7 +308,7 @@ private struct GymPlanForm: View {
 
   private func row(_ exercise: PlannedExercise) -> some View {
     let isOpen = plan.exerciseId == exercise.id, kg = exercise.weight ?? GymPlan.lastWeight(exercise.key, before: day, in: appState.workouts)
-    let hasWeight = takesWeight(exercise.libraryId), group = GymPlan.group(exercise.libraryId)?.rawValue ?? "Yours"
+    let hasWeight = GymPlan.takesWeight(exercise.libraryId), group = GymPlan.group(exercise.libraryId)?.rawValue ?? "Yours"
     return VStack(alignment: .leading, spacing: 8) {
       HStack(spacing: 0) {
         Button {
@@ -464,21 +454,28 @@ private struct GymPlanForm: View {
 
 // MARK: - The list to add from
 
-private struct GymExerciseList: View {
+struct GymExerciseList: View {
   @EnvironmentObject private var appState: AppState
-  @ObservedObject var model: PhoneGymModel
-  let day: String
+  /// Already in the place this adds to.
+  let there: (WorkoutExerciseKey) -> Bool
+  @Binding var shown: PickedExercise?
+  /// The search field is being typed in.
+  @Binding var types: Bool
+  let swaps: Bool
+  /// The one another is chosen for.
+  var hidden: WorkoutExerciseKey?
+  @State var scope = ExerciseCatalogue.Scope.all
+  var field = PhoneLook.card
   let foot: CGFloat
   let picked: (PickedExercise) -> Void
 
   @State private var query = ""
-  @State private var scope = ExerciseCatalogue.Scope.all
   @State private var gear: ExerciseGear?
   @State private var catalogue: ExerciseCatalogue?
-  @FocusState private var types: Bool
+  @FocusState private var isTyping: Bool
 
   var body: some View {
-    let results = catalogue?.results(query, scope: scope, gear: gear) ?? []
+    let results = (catalogue?.results(query, scope: scope, gear: gear) ?? []).filter { $0.key != hidden }
     VStack(spacing: 0) {
       search.padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 8)
       PhoneChoices(choices: [("All", .all), ("Yours", .yours)] + MuscleGroup.allCases.map { ($0.rawValue, .group($0)) }, selected: scope, edge: 16) { scope = $0 }.padding(.horizontal, 16).padding(.bottom, 4)
@@ -511,7 +508,7 @@ private struct GymExerciseList: View {
       .scrollIndicators(.hidden)
       .scrollDismissesKeyboard(.immediately)
     }
-    .onChange(of: types) { _, typing in model.isSearching = typing }
+    .onChange(of: isTyping) { _, typing in types = typing }
     .onAppear { if catalogue == nil { catalogue = ExerciseCatalogue(workouts: appState.workouts, plans: appState.routines.compactMap(\.plan)) } }
   }
 
@@ -521,7 +518,7 @@ private struct GymExerciseList: View {
       TextField("Find an exercise", text: $query)
         .look(SerenityLook.TextStyle(size: 18, growth: 1.5))
         .foregroundStyle(PhoneLook.ink)
-        .focused($types)
+        .focused($isTyping)
         .submitLabel(.search)
         .autocorrectionDisabled()
       if !query.isEmpty {
@@ -539,18 +536,18 @@ private struct GymExerciseList: View {
     .foregroundStyle(PhoneLook.dim)
     .padding(.horizontal, 18)
     .frame(minHeight: 54)
-    .background(PhoneLook.card, in: Capsule())
+    .background(field, in: Capsule())
   }
 
   private func row(_ entry: ExerciseCatalogue.Entry) -> some View {
-    let there = model.plan?.planned(entry.key) != nil, isOn = model.previewed.map { WorkoutExerciseKey(libraryId: $0.libraryId, name: $0.name) } == entry.key
+    let isThere = there(entry.key), isOn = shown.map { WorkoutExerciseKey(libraryId: $0.libraryId, name: $0.name) } == entry.key
     let exercise = ExerciseLibrary.shared.exercise(id: entry.libraryId)
     let facts = [GymPlan.group(entry.libraryId)?.rawValue ?? "Yours", exercise.map { $0.equipment.first?.lowercased() ?? "no equipment" }, entry.isYours ? entry.history : nil].compactMap { $0 }.joined(separator: ", ")
     return HStack(spacing: 12) {
       Button {
-        types = false
+        isTyping = false
         PhoneHaptics.selection()
-        model.previewed = entry.picked
+        shown = entry.picked
       } label: {
         VStack(alignment: .leading, spacing: 1) {
           Text(entry.name).look(PhoneText.row).foregroundStyle(PhoneLook.ink)
@@ -562,12 +559,12 @@ private struct GymExerciseList: View {
       }
       .buttonStyle(.plain)
       .accessibilityHint("Shows the movement")
-      Button { picked(entry.picked) } label: { SerenityIconView(there ? .tick : .plus).foregroundStyle(PhoneLook.ink).frame(width: 44, height: 44).contentShape(Rectangle()) }
+      Button { picked(entry.picked) } label: { SerenityIconView(isThere ? .tick : .plus).foregroundStyle(PhoneLook.ink).frame(width: 44, height: 44).contentShape(Rectangle()) }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(model.swapping != nil ? "Use" : there ? "Take out" : "Add") \(entry.name)")
+        .accessibilityLabel("\(swaps ? "Use" : isThere ? "Take out" : "Add") \(entry.name)")
     }
     .padding(.horizontal, isOn ? 14 : 8)
-    .background { if isOn { RoundedRectangle(cornerRadius: 22, style: .circular).fill(PhoneLook.card) } }
+    .background { if isOn { RoundedRectangle(cornerRadius: 22, style: .circular).fill(field) } }
     .overlay(alignment: .bottom) { if !isOn { PhoneLook.hairline.frame(height: 1) } }
   }
 }

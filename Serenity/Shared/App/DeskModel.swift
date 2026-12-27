@@ -66,6 +66,7 @@ final class DeskModel: ObservableObject {
 
   let hot = DeskHot()
   let add = DeskAddModel()
+  let gym = DeskGymModel()
 
   /// The page that is about to show was asked for with something open on it.
   var keepsOpen = false
