@@ -46,6 +46,8 @@ struct DeskTodayPage: View {
         DeskTiles(tiles: tiles(day), selected: desk.tab.rawValue) { id in turn(to: DeskModel.Tab(rawValue: id) ?? .todo) }.padding(.top, 20)
         if !quiet.isEmpty { DeskQuietLine(items: quiet, isOpen: $desk.showsQuiet).padding(.horizontal, DeskPage.rowEdge - DeskPage.edge).padding(.top, 12) }
       }
+    } list: {
+      list(day).id(desk.tab).transition(.opacity.combined(with: .offset(x: 22))).padding(.horizontal, DeskPage.rowEdge)
     }
     .overlay(alignment: .topLeading) { dragged }
     .onAppear { take(day) }
@@ -61,6 +63,7 @@ struct DeskTodayPage: View {
   private func take(_ day: DeskDay) {
     desk.add.appState = appState
     desk.add.isJournal = desk.tab == .journal
+    desk.add.about = .init()
     desk.loose = day.flow.stops.compactMap { !$0.isFixed && $0.entry.kind == .task ? $0.id : nil }
     switch desk.tab {
     case .todo:
@@ -121,7 +124,7 @@ struct DeskTodayPage: View {
             }
           case .workout(let id): DeskWorkoutRow(stop: stop, routineID: id)
           case .block(let id): DeskBlockRow(stop: stop, blockID: id)
-          case .entry: EmptyView()
+          case .entry, .decision: EmptyView()
           }
         }
         .id(day.row(stop))
@@ -236,6 +239,9 @@ struct DeskDay {
     let running = appState.activeFocusBlock?.id, stops = flow.stops
     nextID = stops.contains { $0.id == running } ? running : flow.next?.id
   }
+
+  /// The order the things of today stand in, for the pages that list them elsewhere.
+  static func order(_ appState: AppState, now: Date) -> [String] { DeskDay(appState, now: now).flow.stops.map { $0.entry.taskID ?? $0.id } }
 
   static func isBehind(_ report: GoalReport) -> Bool {
     if case .behind = report.pace { return true }

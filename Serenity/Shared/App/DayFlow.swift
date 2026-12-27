@@ -116,6 +116,12 @@ enum DeskClock {
     return hours == 0 ? "\(rest) min" : rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
   }
 
+  /// "31", or "4.5" while there is little.
+  static func hours(_ minutes: Double, exact: Bool = false) -> String {
+    let hours = minutes / 60
+    return GoalReport.format(exact || hours < 10 ? (hours * 10).rounded() / 10 : hours.rounded())
+  }
+
   /// False for something that has a day but no hour.
   static func isTimed(_ date: Date) -> Bool { NudgePlan.isTimed(date, calendar: .current) }
 
@@ -139,6 +145,12 @@ enum DeskClock {
     case -6 ... -2, 2...6: return date.formatted(.dateTime.weekday(.wide))
     default: return long(date)
     }
+  }
+
+  /// The day in the middle of a sentence.
+  static func dayInLine(_ date: Date) -> String {
+    let name = day(date)
+    return ["Today", "Tomorrow", "Yesterday"].contains(name) ? name.lowercased() : name
   }
 
   static func long(_ date: Date) -> String {

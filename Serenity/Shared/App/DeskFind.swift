@@ -150,10 +150,10 @@ struct DeskFind: View {
     add("Do", doing.filter { !typed.isEmpty && has($0.name) })
     if groups.isEmpty {
       add("Nothing found", [Hit(id: "add", name: "Add “\(typed)” as a task", note: "") {
-        appState.setSection(.home)
-        desk.turn(to: .todo)
-        desk.add.text = typed
-        desk.focus = .add
+        desk.go(to: .home, in: appState) {
+          desk.add.text = typed
+          desk.focus = .add
+        }
       }])
     }
     return groups
@@ -176,33 +176,37 @@ struct DeskFind: View {
   }
 
   private func show(_ row: DeskModel.Row) {
-    appState.setSection(.home)
-    desk.turn(to: .todo)
     if case .workout(let id) = row { return appState.openRoutine(id) }
-    desk.show(row)
+    desk.go(to: .home, in: appState) { desk.show(row) }
   }
 
   private func openTask(_ task: TaskEntity) {
     let calendar = Calendar.current, isMeeting = WeeklyRecap.isCalendarEvent(task)
-    let isToday = task.dueDate.map { calendar.isDateInToday($0) || (!isMeeting && !task.completed && $0 < Date()) } ?? false
+    let isToday = !Snooze.isSnoozed(task.tags) && task.dueDate.map { calendar.isDateInToday($0) || (!isMeeting && !task.completed && $0 < Date()) } ?? false
     if task.completed ? task.completedAt.map(calendar.isDateInToday) ?? false : isToday {
       if task.completed { desk.folds.insert(.done) }
-      show(.task(task.id))
-    } else if !task.completed, task.dueDate.map(calendar.isDateInTomorrow) ?? false {
-      desk.folds.insert(.tomorrow)
-      show(.task(task.id))
-    } else {
-      // Until Tasks is rebuilt, the old page is narrowed to it.
-      appState.taskFilter.query = task.title
-      appState.openActionHub(filter: .all)
+      return show(.task(task.id))
     }
+    if isMeeting {
+      if let due = task.dueDate, let away = calendar.dateComponents([.day], from: calendar.startOfDay(for: Date()), to: calendar.startOfDay(for: due)).day { desk.week = Int((Double(away) / 7).rounded(.down)) }
+      return desk.go(to: .plan, in: appState) { desk.show(.task(task.id)) }
+    }
+    desk.showAll()
+    if task.completed {
+      desk.shelf = .done
+      if (task.completedAt ?? task.updatedAt) < calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: Date())) ?? Date() { desk.folds.insert(.earlier) }
+    } else if task.tags.contains(AppState.somedayTag) {
+      desk.folds.insert(.someday)
+    }
+    desk.go(to: .actionHub, in: appState) { desk.show(.task(task.id)) }
   }
 
   private func openEntry(_ entry: JournalEntryEntity) {
     if appState.journalEntries.sorted(by: { ($0.date, $0.createdAt) > ($1.date, $1.createdAt) }).prefix(6).contains(where: { $0.id == entry.id }) {
-      appState.setSection(.home)
-      desk.turn(to: .journal)
-      desk.show(.entry(entry.id))
+      desk.go(to: .home, in: appState) {
+        desk.tab = .journal
+        desk.show(.entry(entry.id))
+      }
     } else {
       appState.journalSearchText = entry.title ?? String(entry.content.prefix(40))
       appState.setSection(.journal)
@@ -212,10 +216,4 @@ struct DeskFind: View {
 
 extension AppState {
   func deskSessionNames(_ routine: RoutineEntity) -> String? { routine.isWorkout ? routine.plan?.sessions.map(\.name).joined(separator: " ") : nil }
-
-  /// Until projects have their own page, the old Tasks page is narrowed to the project.
-  func openProject(_ project: ProjectEntity) {
-    taskFilter.query = project.name
-    openActionHub(filter: .all)
-  }
 }

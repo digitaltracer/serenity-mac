@@ -23,7 +23,7 @@ final class DeskModel: ObservableObject {
 
   /// A row as the arrow keys meet it.
   enum Row: Hashable {
-    case task(String), workout(String), block(String), entry(String)
+    case task(String), workout(String), block(String), entry(String), decision(String)
   }
 
   struct Drag: Equatable {
@@ -47,13 +47,25 @@ final class DeskModel: ObservableObject {
   /// The row just added, which comes from the field and not from nowhere.
   @Published var landed: Row?
   @Published var showsQuiet = false
-  @Published var showsSlack = false
   @Published var startsFocus = false
+  @Published var shelf = Shelf.open
+  /// Tasks of one project only.
+  @Published var only: String?
+  @Published var wanted = ""
+  /// The seven days Plan shows; 0 starts today.
+  @Published var week = 0
+  /// Several tasks chosen to be changed at once.
+  @Published var picked: Set<String> = []
+  /// The project whose name is being changed.
+  @Published var renames: String?
   /// Asks the page to bring a row into sight.
   @Published var reveal: Row?
 
   let hot = DeskHot()
   let add = DeskAddModel()
+
+  /// The page that is about to show was asked for with something open on it.
+  var keepsOpen = false
 
   /// The rows of the page in the order they stand, for the arrow keys.
   var rows: [Row] = []
@@ -74,6 +86,29 @@ final class DeskModel: ObservableObject {
     selected = nil
     menu = nil
     focus = nil
+    picked = []
+    renames = nil
+  }
+
+  /// Opens a row on another page, which would otherwise begin with nothing open.
+  func go(to section: AppSection, in appState: AppState, then show: () -> Void) {
+    keepsOpen = appState.selectedSection != section
+    if section == .home || section == .actionHub { tab = .todo }
+    appState.setSection(section)
+    settle()
+    show()
+  }
+
+  /// Tasks shows everything again.
+  func showAll() {
+    shelf = .open
+    only = nil
+    wanted = ""
+  }
+
+  func pick(_ id: String) {
+    if open != nil { close() }
+    if picked.contains(id) { picked.remove(id) } else { picked.insert(id) }
   }
 
   func show(_ row: Row) {

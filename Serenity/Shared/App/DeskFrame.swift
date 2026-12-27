@@ -37,12 +37,15 @@ struct DeskWindow: View {
     .overlayPreferenceValue(DeskMenuKey.self) { anchor in menu(anchor) }
     .overlay { find }
     .animation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.26), reduceMotion), value: appState.isGlobalSearchPresented)
-    .onChange(of: section) { _, _ in desk.settle() }
+    .onChange(of: appState.openProjectID) { _, _ in if section == .projects { desk.settle() } }
+    .onChange(of: section) { _, now in
+      if desk.keepsOpen { desk.keepsOpen = false } else { desk.settle() }
+      if now == .actionHub || now == .projects { desk.turn(to: .todo) }
+    }
     .onChange(of: appState.isGlobalSearchPresented) { _, isOpen in
       desk.menu = nil
       if !isOpen, desk.focus == .find { desk.focus = nil }
     }
-    .sheet(isPresented: $desk.showsSlack) { SlackProposalInboxView().environmentObject(appState) }
     .sheet(isPresented: $desk.startsFocus) { FocusStartPopover().environmentObject(appState) }
   }
 
@@ -53,7 +56,7 @@ struct DeskWindow: View {
       .background(DeskLook.panel)
       .clipShape(shape)
       .overlay(shape.stroke(DeskLook.hairline, lineWidth: 1).allowsHitTesting(false))
-      .overlay(alignment: .bottom) { DeskMessage().padding(.bottom, 16) }
+      .overlay(alignment: .bottom) { DeskMessage().padding(.bottom, desk.picked.isEmpty ? 16 : 68) }
       .padding(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 8))
   }
 
@@ -61,6 +64,9 @@ struct DeskWindow: View {
   private func page(_ section: AppSection) -> some View {
     switch section {
     case .home: DeskTodayPage()
+    case .actionHub: DeskTasksPage()
+    case .projects:
+      if let project = appState.projects.first(where: { $0.id == appState.openProjectID }) { DeskProjectPage(project: project).id(project.id) } else { DeskTasksPage() }
     case .plan:
       ScrollView { TodayPlanPanel().padding(EdgeInsets(top: 30, leading: DeskPage.edge, bottom: 40, trailing: DeskPage.edge)) }
     default:
@@ -175,8 +181,8 @@ struct DeskSidebar: View {
       ScrollView {
         VStack(spacing: 1) {
           ForEach(appState.projects.filter { !$0.archived }.sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }) { project in
-            let open = appState.tasks.filter { $0.projectId == project.id && !$0.completed }.count
-            DeskSideRow(dot: ProjectColorCodec.color(from: project.color) ?? DeskLook.dim, name: project.name, note: open > 0 ? "\(open)" : "") { appState.openProject(project) }
+            let open = appState.tasks.filter { $0.projectId == project.id && !$0.completed && !WeeklyRecap.isCalendarEvent($0) }.count
+            DeskSideRow(dot: ProjectColorCodec.color(from: project.color) ?? DeskLook.dim, name: project.name, note: open > 0 ? "\(open)" : "", isOn: appState.selectedSection == .projects && appState.openProjectID == project.id) { appState.openProject(project) }
           }
           if newProject != nil {
             DeskField(id: .project, text: Binding(get: { newProject ?? "" }, set: { newProject = $0 }), focus: $desk.focus, placeholder: "Name it", style: DeskText.nav, lineHeight: 18, maxHeight: 18, key: nameProject)
@@ -199,17 +205,17 @@ struct DeskSidebar: View {
   }
 
   private func row(_ place: Place) -> some View {
-    let isOn = appState.selectedSection == place.section || (place.section == .actionHub && appState.selectedSection == .projects)
+    let isOn = appState.selectedSection == place.section
     return DeskSideRow(icon: place.icon, name: place.name, isOn: isOn) { appState.setSection(place.section) }
   }
 
   private func nameProject(_ key: DeskFieldKey) -> Bool {
     switch key {
     case .enter:
-      let name = (newProject ?? "").trimmingCharacters(in: .whitespacesAndNewlines), colours = ["#6F8FD8", "#5FA583", "#C9A24A", "#A681BD", "#C97B63", "#5E9FB0"]
+      let name = (newProject ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
       newProject = nil
       desk.focus = nil
-      if !name.isEmpty { Task { await appState.createProject(name: name, description: "", color: colours[appState.projects.count % colours.count]) } }
+      if !name.isEmpty { Task { await appState.deskAddProject(named: name) } }
     case .escape:
       newProject = nil
       desk.focus = nil
