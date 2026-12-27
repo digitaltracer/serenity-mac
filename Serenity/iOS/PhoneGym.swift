@@ -879,16 +879,6 @@ struct PhoneGymView: View {
   }
 }
 
-struct GymDetailTarget: Identifiable {
-  var libraryId: String?
-  let name: String
-  var kg: Double?
-  var id: String { "\(libraryId ?? "")\(name)" }
-
-  init(libraryId: String?, name: String, kg: Double?) { (self.libraryId, self.name, self.kg) = (libraryId, name, kg) }
-  init(key: WorkoutExerciseKey, name: String, kg: Double?) { self.init(libraryId: key.value.hasPrefix("lib:") ? String(key.value.dropFirst(4)) : nil, name: name, kg: kg) }
-}
-
 /// Words on the sky, dark or light as the sky asks.
 private struct PhoneGymHero<Content: View>: View {
   @EnvironmentObject private var land: PhoneLand

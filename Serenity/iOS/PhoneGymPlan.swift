@@ -59,29 +59,20 @@ extension PhoneGymView {
 
   private func savePlan() {
     guard var plan = model.plan, let start = model.planStart else { return }
-    let name = plan.title.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard routineId == nil || !name.isEmpty else { return appState.showToast("It needs a name") }
-    plan.title = name.isEmpty ? (plan.starter == .empty ? "New workout" : plan.starter?.rawValue ?? "New workout") : name
-    guard let routineId, var updated = routine else {
+    guard routineId == nil || !plan.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return appState.showToast("It needs a name") }
+    guard routineId != nil else {
       Task {
-        guard let id = await appState.saveRoutine(nil, title: plan.title, schedule: plan.schedule, timeOfDay: plan.timeOfDay, kind: .workout, starter: .empty) else { return }
-        await appState.updatePlan(routineId: id) { $0.sessions = plan.sessions }
+        guard await appState.make(plan) != nil else { return }
         leavePlan()
-        appState.offerUndo("Added \(plan.title)") { [weak appState] in await appState?.deleteRoutine(id: id) }
       }
       return
     }
     let changed = !plan.isSame(as: start)
     leavePlan()
     guard changed else { return }
-    updated.title = plan.title
-    updated.schedule = plan.schedule
-    updated.timeOfDay = plan.timeOfDay
-    var stored = updated.plan ?? WorkoutPlan()
-    stored.sessions = plan.sessions
-    updated.plan = stored
+    plan.title = plan.finalTitle
     model.weights = [:]
-    Task { await appState.undoable("\(plan.title) changed", [.routine(routineId)]) { await appState.updateRoutine(updated) } }
+    Task { [plan] in await appState.keep(plan, message: "\(plan.title) changed") }
   }
 
   // MARK: The screen

@@ -97,6 +97,105 @@ extension AppState {
   }
 }
 
+// MARK: - Logging a day at once
+
+/// One set on tonight's list, ticked or still to do.
+struct GymSet: Equatable {
+  var weight: Double
+  var reps: Int
+  var isDone = false
+}
+
+/// An exercise of tonight with its sets, from what is logged and what is planned.
+struct GymTonight: Equatable, Identifiable {
+  /// The planned exercise, or the logged one when it was added on the day.
+  let id: String
+  var exercise: PlannedExercise
+  var swappedFrom: String?
+  var sets: [GymSet]
+
+  var done: Int { sets.count(where: \.isDone) }
+
+  static func list(_ session: WorkoutSession?, today: WorkoutEntity?, history: [WorkoutEntity], day: String) -> [GymTonight] {
+    let logged = today?.log.exercises ?? []
+    var list = (session?.exercises ?? []).map { planned in
+      let there = logged.first { $0.plannedId == planned.id }
+      return GymTonight(id: planned.id, exercise: planned, swappedFrom: there?.swappedFromName, sets: sets(there?.sets ?? [], of: planned, history: history, day: day))
+    }
+    for extra in logged where !list.contains(where: { $0.id == extra.plannedId }) {
+      let exercise = PlannedExercise(id: extra.id, libraryId: extra.libraryId, name: extra.name, sets: extra.targetSets, reps: extra.targetReps, weight: extra.targetWeight)
+      list.append(GymTonight(id: extra.id, exercise: exercise, sets: sets(extra.sets, of: exercise, history: history, day: day)))
+    }
+    return list
+  }
+
+  private static func sets(_ done: [LoggedSet], of planned: PlannedExercise, history: [WorkoutEntity], day: String) -> [GymSet] {
+    var logged = WorkoutLogic.loggedExercise(from: planned)
+    logged.sets = done
+    while !logged.isComplete { logged.sets.append(WorkoutLogic.draft(for: logged, day: day, history: history)) }
+    return logged.sets.enumerated().map { GymSet(weight: $1.weight, reps: $1.reps, isDone: $0 < done.count) }
+  }
+
+  /// A new number holds for this set and those still to come.
+  mutating func set(_ at: Int, weight: Double? = nil, reps: Int? = nil) {
+    for i in sets.indices where i == at || (i > at && !sets[i].isDone) {
+      if let weight { sets[i].weight = min(max(weight, 0), 999) }
+      if let reps { sets[i].reps = min(max(reps, 1), 200) }
+    }
+  }
+}
+
+extension AppState {
+  /// Logs tonight's list at once: the ticked sets, or all of it as planned when none is ticked. The routine is ticked with it.
+  func logTonight(_ list: [GymTonight], routineId: String, sessionId: String?, now: Date = Date()) async {
+    let ticked = list.contains { $0.done > 0 }, day = workoutDayKey(now: now), session = routine(id: routineId)?.plan?.session(id: sessionId)
+    let there = workout(routineId: routineId, day: day)
+    var workout = there.flatMap { $0.hasSets ? $0 : nil } ?? there.map { WorkoutLogic.begin($0, session: session, now: now) } ?? WorkoutLogic.newWorkout(routineId: routineId, session: session, day: day, now: now)
+    // Nobody timed it here, so no length is claimed.
+    if there?.startedAt == nil { workout.startedAt = nil }
+    for item in list {
+      let sets = item.sets.filter { !ticked || $0.isDone }.map { LoggedSet(weight: $0.weight, reps: $0.reps) }
+      if let at = workout.log.exercises.firstIndex(where: { $0.plannedId == item.id || $0.id == item.id }) { workout.log.exercises[at].sets = sets }
+    }
+    guard workout.hasSets else { return }
+    workout.endedAt = now
+    let done = workout
+    await undoable("Workout logged. \(routine(id: routineId)?.title ?? "It") is done for today", [.routine(routineId)]) {
+      await saveWorkout(done, now: now)
+      if let tick = tickIfNeeded(routineId: routineId, day: day, now: now) { await mutateWorkoutData(failureTitle: "Failed to log workout") { try $0.routineChecks.save(tick) } }
+    }
+  }
+
+  /// Stores a changed plan. Small steps leave no message, everything else can be taken back.
+  func keep(_ draft: GymPlanDraft, message: String? = nil) async {
+    guard let id = draft.routineId, var updated = routine(id: id) else { return }
+    updated.title = draft.title
+    updated.schedule = draft.schedule
+    updated.timeOfDay = draft.timeOfDay
+    var plan = updated.plan ?? WorkoutPlan()
+    plan.sessions = draft.sessions
+    updated.plan = plan
+    if let message { await undoable(message, [.routine(id)]) { await updateRoutine(updated) } } else { await updateRoutine(updated) }
+  }
+
+  /// Makes a new workout out of a draft. Returns its id.
+  @discardableResult
+  func make(_ draft: GymPlanDraft) async -> String? {
+    guard let id = await saveRoutine(nil, title: draft.finalTitle, schedule: draft.schedule, timeOfDay: draft.timeOfDay, kind: .workout, starter: .empty) else { return nil }
+    await updatePlan(routineId: id) { $0.sessions = draft.sessions }
+    offerUndo("Added \(draft.finalTitle)") { [weak self] in await self?.deleteRoutine(id: id) }
+    return id
+  }
+}
+
+extension GymPlanDraft {
+  /// The name typed, or what it was started from.
+  var finalTitle: String {
+    let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    return !name.isEmpty ? name : starter == .empty ? "New workout" : starter?.rawValue ?? "New workout"
+  }
+}
+
 // MARK: - Adding and correcting
 
 /// A workout that is over, while it is written down or put right. Nothing is stored until it is saved.
@@ -165,6 +264,17 @@ extension AppState {
     if correction.isNew, workout.day == workoutDayKey(now: now) { workout.endedAt = now }
     await undoable(correction.isNew ? "Workout added" : "Workout changed", [.routine(workout.routineId)]) { await saveWorkout(workout, now: now) }
   }
+}
+
+/// An exercise to look at on its own.
+struct GymDetailTarget: Identifiable, Equatable {
+  var libraryId: String?
+  let name: String
+  var kg: Double?
+  var id: String { "\(libraryId ?? "")\(name)" }
+
+  init(libraryId: String?, name: String, kg: Double?) { (self.libraryId, self.name, self.kg) = (libraryId, name, kg) }
+  init(key: WorkoutExerciseKey, name: String, kg: Double?) { self.init(libraryId: key.value.hasPrefix("lib:") ? String(key.value.dropFirst(4)) : nil, name: name, kg: kg) }
 }
 
 // MARK: - Muscles of a week
