@@ -8,7 +8,7 @@ struct Frame {
   float4 eye, key, rimA, rimB;
   float4 middle, edge;      // backdrop
   float4 ghost, ghostTint;  // fill, rim strength, power, _ ; colour
-  float4 look;              // light theme, exposure, _, _
+  float4 look;              // light theme, exposure, dusk, _
 };
 struct Model { float4x4 place, turn; float4 color, surface; };  // surface: metal, rough, alpha, glow
 struct Skin { float4 base, tint, mark, amount; };                // amount: heat, glow, mark, _
@@ -48,10 +48,10 @@ static float3 lit(constant Frame &frame, float3 p, float3 n, float3 albedo, floa
   float3 v = normalize(frame.eye.xyz - p);
   if (dot(n, v) < 0) n = -n;
   float3 c = brdf(n, v, frame.key.xyz, float3(1.0, 0.91, 0.82) * 2.6 * shade, albedo, metal, rough);
-  c += brdf(n, v, frame.rimA.xyz, float3(0.65, 0.75, 0.94) * 3.4, albedo, metal, rough);
+  c += brdf(n, v, frame.rimA.xyz, mix(float3(0.65, 0.75, 0.94), float3(0.77, 0.75, 0.72), frame.look.z) * 3.4, albedo, metal, rough);
   c += brdf(n, v, frame.rimB.xyz, float3(1.5), albedo, metal, rough);
   float up = n.y * 0.5 + 0.5, fill = mix(0.35, 1.5, frame.look.x);
-  c += albedo * (1 - metal) / M_PI_F * fill * mix(float3(0.01), float3(0.74, 0.8, 1.0), up);
+  c += albedo * (1 - metal) / M_PI_F * fill * mix(float3(0.01), mix(float3(0.74, 0.8, 1.0), float3(0.8), frame.look.z), up);
   c += albedo * (1 - metal) * 0.7 * (0.09 + 0.3 * max(0.0, n.y) + 0.12 * abs(n.x));
   float3 f0 = mix(float3(0.04), albedo, metal), f = f0 + (max(float3(1 - rough), f0) - f0) * pow(1 - saturate(dot(n, v)), 5);
   // Rough surfaces hide part of the studio behind their own grain.
@@ -142,8 +142,11 @@ vertex GearOut gearVertex(uint i [[vertex_id]], constant Frame &frame [[buffer(0
   return { frame.camera * w, w.xyz, n, frame.light * float4(w.xyz + n * 0.012, 1) };
 }
 fragment float4 gearFragment(GearOut in [[stage_in]], constant Frame &frame [[buffer(0)]], constant Model &model [[buffer(2)]], depth2d<float> shadow [[texture(0)]]) {
-  float3 c = lit(frame, in.world, normalize(in.normal), model.color.rgb, model.surface.x, model.surface.y, shadowed(shadow, in.light));
-  return finish(frame, c + model.color.rgb * model.surface.w, model.surface.z);
+  float3 paint = model.color.rgb;
+  // In the landscape only warm paint keeps its colour.
+  if (frame.look.z > 0.5) paint = mix(float3(dot(paint, float3(0.3, 0.59, 0.11))), paint, paint.r >= max(paint.g, paint.b) ? 0.86 : 0.08);
+  float3 c = lit(frame, in.world, normalize(in.normal), paint, model.surface.x, model.surface.y, shadowed(shadow, in.light));
+  return finish(frame, c + paint * model.surface.w, model.surface.z);
 }
 
 // MARK: shadow, and lines on top

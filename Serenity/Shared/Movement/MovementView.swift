@@ -36,14 +36,45 @@ struct MovementView: View {
   @Environment(\.scenePhase) private var phase
 
   var body: some View {
-    MovementCanvas(options: .init(clip: clip, kg: kg, mistake: mistake, levels: levels, mark: mark, yaw: yaw, bare: bare, playing: playing && phase != .background, still: reduceMotion, look: .panel(scheme)), onMuscle: onMuscle)
+    MovementCanvas(options: .init(clip: clip, mistake: mistake, levels: levels, mark: mark, yaw: yaw, bare: bare, playing: playing && phase != .background, still: reduceMotion, look: .panel(scheme), kg: kg), onMuscle: onMuscle)
+      .accessibilityHidden(true)
+  }
+}
+
+/// A movement standing between the back hills and the front one. Lay it over the whole landscape.
+struct LandscapeBody: View {
+  let stage: LandscapeStage
+  let clip: String?
+  var kg: Double?
+  /// Where it stands by day, and where once the hills have sunk. `foot` counts up from the horizon.
+  var spot: MovementSpot
+  var deepSpot: MovementSpot?
+  var playing = true
+  /// Waits at the start of the movement.
+  var resting = false
+  /// Lets a finger turn the body and pick a muscle.
+  var turns = false
+  var onMuscle: ((_ group: Int, _ name: String?) -> Void)?
+
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.scenePhase) private var phase
+
+  var body: some View {
+    MovementCanvas(options: .init(clip: clip ?? "", bare: false, playing: playing && phase != .background, still: reduceMotion, look: .dusk, kg: kg, land: .init(stage: stage, spot: spot, deepSpot: deepSpot ?? spot, resting: resting)), onMuscle: onMuscle)
+      .allowsHitTesting(turns)
       .accessibilityHidden(true)
   }
 }
 
 struct MovementOptions: Equatable {
+  struct Land: Equatable {
+    let stage: LandscapeStage
+    var spot, deepSpot: MovementSpot
+    var resting: Bool
+    static func == (a: Land, b: Land) -> Bool { a.stage === b.stage && a.spot == b.spot && a.deepSpot == b.deepSpot && a.resting == b.resting }
+  }
+
   var clip: String
-  var kg: Double?
   var mistake: MovementMistake?
   var levels: [String: Float]?
   var mark: String?
@@ -52,6 +83,8 @@ struct MovementOptions: Equatable {
   var playing: Bool
   var still: Bool
   var look: MovementLook
+  var kg: Double?
+  var land: Land?
 }
 
 /// The Metal view behind `MovementView`, the same on both platforms.
@@ -61,6 +94,11 @@ final class MovementMTKView: MTKView, MTKViewDelegate {
   private var options: MovementOptions?
   private var loading: Task<Void, Never>?
   private var last: CFTimeInterval = 0
+  /// Colour and depth of the see-through body, which are thrown away after each picture.
+  private var scratch: (color: MTLTexture, depth: MTLTexture)?
+  private var hillsMoved = false
+  /// On its way from one spot to the next, together with the horizon.
+  private var glide: (from: MovementSpot, start: CFTimeInterval)?
   var onMuscle: ((Int, String?) -> Void)?
 
   init() {
@@ -87,20 +125,56 @@ final class MovementMTKView: MTKView, MTKViewDelegate {
   func apply(_ new: MovementOptions) {
     let old = options
     options = new
+    if let land = new.land, old?.land?.stage !== land.stage { standIn(land.stage) }
+    if let from = old?.land?.spot, let to = new.land?.spot, from != to, !new.still, old?.clip.isEmpty == false { glide = (from, CACurrentMediaTime()) }
     if old?.clip != new.clip || old?.bare != new.bare { load(new) } else if let stage { update(stage, from: old, to: new) }
     wake()
   }
 
+  private func standIn(_ land: LandscapeStage) {
+    sampleCount = 1
+    depthStencilPixelFormat = .invalid
+    clearColor = MTLClearColor()
+    show(false, over: 0)
+    #if os(iOS)
+    isOpaque = false
+    backgroundColor = .clear
+    #else
+    layer?.isOpaque = false
+    #endif
+    land.attach(self)
+  }
+
+  /// One exercise gives way to the next by fading.
+  private func show(_ on: Bool, over seconds: Double) {
+    #if os(iOS)
+    UIView.animate(withDuration: seconds, delay: 0, options: [.beginFromCurrentState, on ? .curveEaseOut : .curveEaseInOut]) { self.alpha = on ? 1 : 0 }
+    #else
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = seconds
+      animator().alphaValue = on ? 1 : 0
+    }
+    #endif
+  }
+
+  func landscapeMoved() { hillsMoved = true; wake() }
+
   private func load(_ new: MovementOptions) {
     loading?.cancel()
+    let standing = new.land != nil, fades = standing && stage != nil && !new.still
+    if standing, fades || new.clip.isEmpty { show(false, over: new.still ? 0 : 0.2) }
+    guard !new.clip.isEmpty else { return stage = nil }
     loading = Task { [weak self] in
+      let started = CACurrentMediaTime()
       let made = await Task.detached(priority: .userInitiated) { () -> MovementStage? in
-        do { return MovementStage(try MovementLibrary.shared.load(new.clip), kg: new.kg, bare: new.bare) } catch {
+        do { return MovementStage(try MovementLibrary.shared.load(new.clip), kg: new.kg, bare: new.bare, standing: standing) } catch {
           AppLogger.error("Movement \(new.clip) unreadable: \(error)")
           return nil
         }
       }.value
+      if fades { try? await Task.sleep(for: .seconds(max(0, 0.2 - (CACurrentMediaTime() - started)))) }
       guard let self, !Task.isCancelled, let made, let now = options else { return }
+      if standing { show(true, over: new.still ? 0 : 0.42) }
       if new.bare { made.padding = 0.95; made.frame = 12; made.turning = false }
       if let yaw = now.yaw { made.setAngle(yaw: yaw, pitch: 0.05) }
       made.onPlateLanded = { MovementHaptics.landed() }
@@ -116,6 +190,7 @@ final class MovementMTKView: MTKView, MTKViewDelegate {
     stage.look = new.look
     stage.still = new.still
     stage.playing = new.playing && !new.bare
+    stage.resting = new.land?.resting ?? false
     if old?.kg != new.kg { stage.setWeight(new.kg) }
     if stage.mistake != new.mistake { stage.show(new.mistake) }
     if old?.levels != new.levels, let levels = new.levels { stage.setLevels(levels) }
@@ -139,13 +214,62 @@ final class MovementMTKView: MTKView, MTKViewDelegate {
     guard let stage, let renderer else { isPaused = stage == nil; return }
     let now = CACurrentMediaTime(), dt = last == 0 ? 0 : Float(min(now - last, 1.0 / 12))
     last = now
-    guard stage.advance(dt) else {
+    let land = options?.land
+    land?.stage.advance(to: now)
+    let hills = hillsMoved || land?.stage.isMoving == true || glide != nil
+    if let started = glide?.start, now - started > 0.75 { glide = nil }
+    hillsMoved = false
+    guard stage.advance(dt) || hills else {
       // Nothing moves: stop the clock until something changes.
       if dt > 0 { isPaused = true; last = 0 }
       return
     }
+    if let land { return drawStanding(stage, land, renderer) }
     guard drawableSize.width > 0, drawableSize.height > 0, let pass = currentRenderPassDescriptor, let drawable = currentDrawable else { stage.redraw(); return }
     renderer.draw(stage.scene(aspect: Float(drawableSize.width / drawableSize.height)), pass: pass, size: drawableSize) { $0.present(drawable) }
+  }
+
+  private func drawStanding(_ stage: MovementStage, _ land: MovementOptions.Land, _ renderer: MovementRenderer) {
+    guard drawableSize.width > 0, drawableSize.height > 0, let pass = currentRenderPassDescriptor, let drawable = currentDrawable, let scratch = scratch(for: drawable.texture) else { return stage.redraw() }
+    pass.colorAttachments[0].texture = scratch.color
+    pass.colorAttachments[0].resolveTexture = drawable.texture
+    pass.colorAttachments[0].loadAction = .clear
+    pass.colorAttachments[0].storeAction = .multisampleResolve
+    pass.depthAttachment.texture = scratch.depth
+    pass.depthAttachment.loadAction = .clear
+    pass.depthAttachment.storeAction = .dontCare
+    pass.depthAttachment.clearDepth = 1
+    renderer.draw(stage.scene(in: spot(land), size: bounds.size), pass: pass, size: drawableSize) { $0.present(drawable) }
+  }
+
+  private func scratch(for target: MTLTexture) -> (color: MTLTexture, depth: MTLTexture)? {
+    if let scratch, scratch.color.width == target.width, scratch.color.height == target.height { return scratch }
+    func texture(_ format: MTLPixelFormat) -> MTLTexture? {
+      let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: target.width, height: target.height, mipmapped: false)
+      d.textureType = .type2DMultisample
+      d.sampleCount = MovementGPU.samples
+      d.usage = .renderTarget
+      #if targetEnvironment(simulator)
+      d.storageMode = .private
+      #else
+      d.storageMode = device?.supportsFamily(.apple2) == true ? .memoryless : .private
+      #endif
+      return device?.makeTexture(descriptor: d)
+    }
+    guard let color = texture(MovementGPU.color), let depth = texture(MovementGPU.depth) else { return nil }
+    scratch = (color, depth)
+    return scratch
+  }
+
+  /// The spot now, in this view's points: between day and depth, and standing on the horizon as it moves.
+  private func spot(_ land: MovementOptions.Land) -> MovementSpot {
+    var day = land.spot
+    if let glide { day = glide.from.mixed(land.spot, SerenityLook.Motion.glide(min(max((CACurrentMediaTime() - glide.start) / 0.72, 0), 1))) }
+    var spot = day.mixed(land.deepSpot, land.stage.state.depth)
+    spot.foot = LandscapeLight.base(land.stage.state, land.stage.layout) - spot.foot
+    // What lies on the floor stands on top of the front hill, so its head and hands stay in sight.
+    if stage?.isLow == true { spot.foot = min(spot.foot, land.stage.highest(from: spot.x - spot.width / 2, to: spot.x + spot.width / 2) + 2) }
+    return spot
   }
 
   // MARK: Touch
@@ -153,7 +277,8 @@ final class MovementMTKView: MTKView, MTKViewDelegate {
   private func drag(_ x: CGFloat, _ y: CGFloat) { stage?.drag(Float(x), Float(y)); wake() }
 
   private func tap(_ point: CGPoint, flipped: Bool) {
-    guard let stage, bounds.width > 0, bounds.height > 0, let hit = stage.muscle(at: SIMD2(Float(point.x / bounds.width) * 2 - 1, (Float(point.y / bounds.height) * 2 - 1) * (flipped ? -1 : 1)), aspect: Float(bounds.width / bounds.height)) else {
+    let at = SIMD2(Float(point.x / max(bounds.width, 1)) * 2 - 1, (Float(point.y / max(bounds.height, 1)) * 2 - 1) * (flipped ? -1 : 1))
+    guard let stage, bounds.width > 0, bounds.height > 0, let hit = options?.land.map({ stage.muscle(at: at, in: spot($0), size: bounds.size) }) ?? stage.muscle(at: at, aspect: Float(bounds.width / bounds.height)) else {
       if let stage, stage.only > 0 { stage.solo(stage.only); wake() }
       onMuscle?(0, nil)
       return
