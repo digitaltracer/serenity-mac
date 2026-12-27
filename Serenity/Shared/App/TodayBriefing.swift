@@ -41,8 +41,6 @@ struct PlanItem: Identifiable, Equatable {
 }
 
 enum TodayBriefing {
-  /// Timed tasks have no length of their own; this is how tall they draw on the plan.
-  static let defaultTaskMinutes: Double = 30
   static let calendarTag = "google-calendar"
 
   static func greeting(now: Date = Date(), calendar: Calendar = .current) -> String {
@@ -252,7 +250,7 @@ enum TodayBriefing {
         id: "task-\(task.id)",
         title: task.title,
         start: due,
-        end: CalendarEventInfo.storedEnd(of: task).flatMap { $0 > due ? $0 : nil } ?? due.addingTimeInterval(defaultTaskMinutes * 60),
+        end: due.addingTimeInterval(TaskLength.minutes(of: task) * 60),
         kind: task.tags.contains(calendarTag) ? .calendar : .task,
         isDone: task.completed
       ))

@@ -428,7 +428,7 @@ final class AppState: ObservableObject {
       let haystack = [
         task.title,
         task.description ?? "",
-        task.tags.joined(separator: " "),
+        TaskLength.shownTags(task.tags).joined(separator: " "),
         task.subtasks.map(\.title).joined(separator: " "),
       ]
         .joined(separator: " ")
@@ -4158,6 +4158,11 @@ final class AppState: ObservableObject {
     }
   }
 
+  /// Nil goes back to the usual length.
+  func setTaskLength(id: String, minutes: Int?) async {
+    await adjustTask(id: id) { $0.tags = TaskLength.tags($0.tags, minutes: minutes) }
+  }
+
   func setTaskProject(id: String, projectID: String?) async {
     await adjustTask(id: id) { $0.projectId = projectID }
   }
@@ -5325,7 +5330,7 @@ final class AppState: ObservableObject {
         type: .task,
         entityID: task.id,
         title: task.title,
-        body: [task.description ?? "", task.tags.joined(separator: " "), task.subtasks.map(\.title).joined(separator: " ")]
+        body: [task.description ?? "", TaskLength.shownTags(task.tags).joined(separator: " "), task.subtasks.map(\.title).joined(separator: " ")]
           .joined(separator: " "),
         updatedAt: task.updatedAt
       )

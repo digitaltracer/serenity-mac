@@ -4887,7 +4887,7 @@ private struct ActionHubSectionView: View {
         let haystack = [
           task.title,
           task.description ?? "",
-          task.tags.joined(separator: " "),
+          TaskLength.shownTags(task.tags).joined(separator: " "),
           task.subtasks.map(\.title).joined(separator: " "),
         ]
           .joined(separator: " ")
@@ -14467,7 +14467,7 @@ struct TaskEditorDraft: Equatable, Identifiable {
     hasDueDate = task.dueDate != nil
     dueDate = task.dueDate ?? Date()
     selectedProjectID = task.projectId ?? ""
-    tags = task.tags
+    tags = TaskLength.shownTags(task.tags)
     subtasks = task.subtasks
     repeatRule = RepeatRule(task.recurring)
     repeatInterval = task.recurring?.interval ?? 2
@@ -14479,7 +14479,7 @@ struct TaskEditorDraft: Equatable, Identifiable {
       || priority != original.priority
       || (hasDueDate ? dueDate : nil) != original.dueDate
       || selectedProjectID != (original.projectId ?? "")
-      || tags != original.tags
+      || tags != TaskLength.shownTags(original.tags)
       || !tagInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
       || subtasks != original.subtasks
       || !subtaskInputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -14487,7 +14487,7 @@ struct TaskEditorDraft: Equatable, Identifiable {
   }
 
   var savedTags: [String] {
-    tagsIncludingPendingInput(tags, input: tagInputText)
+    TaskLength.tags(tagsIncludingPendingInput(tags, input: tagInputText), minutes: TaskLength.chosenMinutes(in: original.tags))
   }
 
   var savedSubtasks: [TaskSubtask] {
@@ -14592,7 +14592,7 @@ private struct TaskDetailPanel: View {
         descriptionPreview(description)
       }
 
-      let tags = task.tags.filter { !Snooze.isTag($0) }
+      let tags = TaskLength.shownTags(task.tags).filter { !Snooze.isTag($0) }
       if !tags.isEmpty {
         taskEditorButton(accessibilityLabel: "Edit task \(task.title) tags") {
           HStack(spacing: 6) {

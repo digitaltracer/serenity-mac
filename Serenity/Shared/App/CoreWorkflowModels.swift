@@ -309,14 +309,20 @@ enum TaskActivityRecorder {
     guard old.tags != new.tags else { return [] }
 
     var lines: [String] = []
-    let added = new.tags.filter { !old.tags.contains($0) }
-    let removed = old.tags.filter { !new.tags.contains($0) }
+    let before = TaskLength.shownTags(old.tags), after = TaskLength.shownTags(new.tags)
+    let added = after.filter { !before.contains($0) }
+    let removed = before.filter { !after.contains($0) }
 
     if !added.isEmpty {
       lines.append("Tagged \(added.joined(separator: ", "))")
     }
     if !removed.isEmpty {
       lines.append("Untagged \(removed.joined(separator: ", "))")
+    }
+
+    let length = TaskLength.chosenMinutes(in: new.tags)
+    if length != TaskLength.chosenMinutes(in: old.tags) {
+      lines.append(length.map { "Length set to \(TodayBriefing.durationText(minutes: Double($0)))" } ?? "Length cleared")
     }
 
     return lines

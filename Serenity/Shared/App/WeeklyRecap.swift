@@ -1248,8 +1248,7 @@ extension WeeklyRecap {
       guard !task.completed, let due = task.dueDate else { return nil }
       let parts = calendar.dateComponents([.hour, .minute], from: due)
       guard parts.hour != 0 || parts.minute != 0 else { return nil }
-      let minutes = isCalendarEvent(task) ? calendarEventMinutes : TodayBriefing.defaultTaskMinutes
-      return DateInterval(start: due, duration: minutes * 60)
+      return DateInterval(start: due, duration: TaskLength.minutes(of: task) * 60)
     } + focusBlocks.filter { $0.status != .done && $0.end > $0.start }.map { DateInterval(start: $0.start, end: $0.end) }
   }
 

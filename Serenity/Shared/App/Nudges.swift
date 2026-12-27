@@ -379,11 +379,7 @@ enum NudgePlan {
     var busy: [DateInterval] = []
     for task in context.tasks where !task.completed {
       guard let start = task.dueDate, calendar.isDate(start, inSameDayAs: day), isTimed(start, calendar: calendar) else { continue }
-      if WeeklyRecap.isCalendarEvent(task), let end = CalendarEventInfo.end(of: task) {
-        busy.append(DateInterval(start: start, end: end))
-      } else {
-        busy.append(DateInterval(start: start, duration: TodayBriefing.defaultTaskMinutes * 60))
-      }
+      busy.append(DateInterval(start: start, duration: TaskLength.minutes(of: task) * 60))
     }
     for block in context.focusBlocks where calendar.isDate(block.start, inSameDayAs: day) && block.end > block.start {
       busy.append(DateInterval(start: block.start, end: block.end))

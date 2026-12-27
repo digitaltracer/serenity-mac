@@ -155,12 +155,7 @@ enum DayPlanner {
     var busy: [Busy] = []
     for task in tasks where !task.completed {
       guard let start = task.dueDate, calendar.isDate(start, inSameDayAs: day), NudgePlan.isTimed(start, calendar: calendar) else { continue }
-      if WeeklyRecap.isCalendarEvent(task) {
-        let end = CalendarEventInfo.end(of: task) ?? start
-        busy.append(Busy(interval: DateInterval(start: start, end: max(end, start)), title: task.title, isMeeting: true))
-      } else {
-        busy.append(Busy(interval: DateInterval(start: start, duration: TodayBriefing.defaultTaskMinutes * 60), title: task.title, isMeeting: false))
-      }
+      busy.append(Busy(interval: DateInterval(start: start, duration: TaskLength.minutes(of: task) * 60), title: task.title, isMeeting: WeeklyRecap.isCalendarEvent(task)))
     }
     for block in focusBlocks where block.id != blockID && calendar.isDate(block.start, inSameDayAs: day) && block.end > block.start {
       busy.append(Busy(interval: DateInterval(start: block.start, end: block.end), title: block.title, isMeeting: false))
