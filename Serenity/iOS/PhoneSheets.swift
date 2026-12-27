@@ -18,6 +18,8 @@ final class PhoneSheets: ObservableObject {
     case closeDay(PhoneClosing)
     case slack
     case focus(PhoneFocusForm)
+    /// A workout routine's id.
+    case watch(String)
 
     /// Closing the day is one sheet, whatever is chosen in it so far.
     func isSame(as other: Sheet) -> Bool {
@@ -95,6 +97,7 @@ struct PhoneSheetHost: View {
           case .closeDay(let closing): PhoneCloseDaySheet(closing)
           case .slack: PhoneSlackSheet()
           case .focus(let form): PhoneFocusSheet(form: form)
+          case .watch(let id): PhoneWatchSheet(routineId: id)
           }
         }
         .environmentObject(sheets)

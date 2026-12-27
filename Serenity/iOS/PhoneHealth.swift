@@ -210,53 +210,31 @@ extension View {
 
 // MARK: - Settings
 
-struct PhoneWatchSettingsView: View {
+struct PhoneWatchSheet: View {
   @EnvironmentObject private var appState: AppState
+  @EnvironmentObject private var sheets: PhoneSheets
   @ObservedObject private var link = PhoneHealthLink.shared
   let routineId: String
 
   var body: some View {
-    let plan = appState.routine(id: routineId)?.plan ?? WorkoutPlan()
-    List {
-      Section {
-        HStack {
-          Text("Read from Health")
-          Spacer()
-          if link.connected {
-            Text("Connected").foregroundStyle(SerenityPalette.routineAccent).fontWeight(.semibold)
-          } else if link.isAvailable {
-            Button("Connect") { Task { await link.connect(appState: appState) } }
-              .buttonStyle(SerenityPrimaryButtonStyle())
+    let plan = appState.routine(id: routineId)?.plan ?? WorkoutPlan(), name = appState.routine(id: routineId)?.title ?? "Gym"
+    PhoneSheetFrame {
+      VStack(alignment: .leading, spacing: 0) {
+        PhoneSheetHead(title: "Apple Watch", note: "Finish a workout on the Watch, and it is in \(name) when you next open Serenity").padding(.bottom, 10)
+        PhoneSettingRow(title: "Read from Health", note: "Workouts, heart rate and active energy. Nothing is ever written", isFirst: true) {
+          if link.connected || !link.isAvailable {
+            Text(link.connected ? "On" : "Not on this device").look(PhoneText.note).foregroundStyle(PhoneLook.dim)
           } else {
-            Text("Not on this device").foregroundStyle(SerenityPalette.textSecondary)
+            Button("Join") { Task { await link.connect(appState: appState) } }.buttonStyle(PhoneChoiceStyle(isOn: false))
           }
         }
-        row("Counts as \(appState.routine(id: routineId)?.title ?? "Gym")", "Strength, functional strength, HIIT")
-        row("Tick \(appState.routine(id: routineId)?.title ?? "Gym")", "By itself, with Undo")
-        Toggle("Sync Watch numbers", isOn: Binding(
-          get: { plan.syncWatchNumbers },
-          set: { value in Task { await appState.updatePlan(routineId: routineId) { $0.syncWatchNumbers = value } } }
-        ))
-        .serenitySwitch()
-      } footer: {
-        Text("Serenity reads workouts, heart rate and active energy, and writes nothing to Health. A run or a walk never ticks it. With syncing on, time, heart rate, zones and calories travel with the workout through iCloud so the Mac shows them; off, only this phone shows them. Ticks land when you next open Serenity.")
+        PhoneSettingRow(title: "Ticks \(name)", note: "By itself, after strength, functional strength or HIIT, with Undo. A run or a walk never does") { EmptyView() }
+        PhoneSettingRow(title: "Show the numbers on the Mac", note: "Time, heart rate, zones and calories go along through iCloud. Off, only this iPhone shows them") {
+          PhoneSwitch(name: "Show the numbers on the Mac", isOn: plan.syncWatchNumbers) { on in Task { await appState.updatePlan(routineId: routineId) { $0.syncWatchNumbers = on } } }
+        }
       }
-    }
-    .listStyle(.insetGrouped)
-    .scrollContentBackground(.hidden)
-    .background(SerenityPalette.windowBackground)
-    .navigationTitle("Apple Watch")
-    .navigationBarTitleDisplayMode(.inline)
-    .phonePushedPage()
-  }
-
-  private func row(_ label: String, _ value: String) -> some View {
-    HStack(alignment: .firstTextBaseline) {
-      Text(label)
-      Spacer(minLength: 8)
-      Text(value)
-        .fontWeight(.semibold)
-        .multilineTextAlignment(.trailing)
+    } foot: {
+      Button("Done") { sheets.close() }.buttonStyle(PhoneSaveStyle())
     }
   }
 }
