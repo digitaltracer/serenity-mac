@@ -43,6 +43,22 @@ struct RoutineSummary: Identifiable, Equatable {
   let weekProgress: (done: Int, target: Int)?
   /// True when the streak is zero because a scheduled day or week was missed, not because it is new.
   let wasReset: Bool
+  /// How many of the last seven days came before the week that is counted. 0 when nothing is counted per week.
+  var daysBeforeThisWeek = 0
+
+  struct Bar: Equatable {
+    let mark: RoutineDayMark
+    let isToday: Bool
+    /// Kept, but not part of the count beside it, so it is drawn fainter.
+    let isBeforeThisWeek: Bool
+
+    static let faint = 0.4
+  }
+
+  /// The last seven days as every screen draws them, today at the right.
+  var bars: [Bar] {
+    lastSevenDays.enumerated().map { Bar(mark: $1, isToday: $0 == lastSevenDays.count - 1, isBeforeThisWeek: $0 < daysBeforeThisWeek) }
+  }
 
   var id: String { routine.id }
 
@@ -68,6 +84,7 @@ struct RoutineSummary: Identifiable, Equatable {
       && lhs.weekProgress?.done == rhs.weekProgress?.done
       && lhs.weekProgress?.target == rhs.weekProgress?.target
       && lhs.wasReset == rhs.wasReset
+      && lhs.daysBeforeThisWeek == rhs.daysBeforeThisWeek
   }
 }
 
@@ -101,7 +118,8 @@ enum RoutineStreaks {
         streak: weekly.streak,
         unit: .weeks,
         weekProgress: (weekly.doneThisWeek, max(target, 1)),
-        wasReset: weekly.wasReset
+        wasReset: weekly.wasReset,
+        daysBeforeThisWeek: 6 - (calendar.component(.weekday, from: today) - calendar.firstWeekday + 7) % 7
       )
     case .daily, .weekdays:
       let daily = dailyStreak(routine: routine, today: today, firstDay: firstDay, status: status, calendar: calendar)

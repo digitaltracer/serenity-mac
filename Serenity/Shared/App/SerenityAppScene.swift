@@ -100,7 +100,7 @@ struct SerenityAppScene: View {
         .environment(\.serenityCompactLayout, isCompactLayout)
     }
     .sheet(isPresented: $appState.isInboxTriagePresented) {
-      inboxSheet
+      InboxTriageSheet()
         .environmentObject(appState)
     }
     .sheet(isPresented: $appState.isShutdownPresented) {
@@ -129,20 +129,6 @@ struct SerenityAppScene: View {
       activateApplicationIfNeeded()
       AppLogger.info("Native shell loaded")
     }
-  }
-
-  /// The Mac sheet lays out each task on one wide row; a phone gets them one at a time.
-  @ViewBuilder
-  private var inboxSheet: some View {
-#if os(iOS)
-    if isCompactLayout {
-      PhoneInboxSheet()
-    } else {
-      InboxTriageSheet()
-    }
-#else
-    InboxTriageSheet()
-#endif
   }
 
   @MainActor
@@ -14468,7 +14454,8 @@ struct TaskEditorDraft: Equatable, Identifiable {
     return TaskRecurringPattern(
       type: type,
       interval: repeatRule == .customDays ? max(repeatInterval, 1) : 1,
-      endDate: original.recurring?.endDate
+      endDate: original.recurring?.endDate,
+      weekdaysOnly: repeatRule == .daily ? original.recurring?.weekdaysOnly : nil
     )
   }
 

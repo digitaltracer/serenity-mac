@@ -204,7 +204,7 @@ struct PhoneRow<Detail: View, Actions: View>: View {
       }
       if isOpen {
         VStack(alignment: .leading, spacing: 10) {
-          VStack(alignment: .leading, spacing: 10) { detail }.padding(.leading, inset)
+          VStack(alignment: .leading, spacing: 10) { detail }.fixedSize(horizontal: false, vertical: true).padding(.leading, inset)
           // Under the name when they fit there, from the card's edge when they don't.
           ViewThatFits(in: .horizontal) {
             HStack(spacing: 0) { actions }.fixedSize().padding(.leading, inset)
@@ -286,6 +286,8 @@ struct PhoneFaceRow<Trailing: View, Picture: View>: View {
   let title: String
   let note: String
   var noteIsLate = false
+  /// Goes to a page of its own.
+  var leads = false
   var isLast = false
   let open: () -> Void
   @ViewBuilder let trailing: Trailing
@@ -298,9 +300,12 @@ struct PhoneFaceRow<Trailing: View, Picture: View>: View {
     VStack(alignment: .leading, spacing: 8) {
       lines {
         Button(action: open) {
-          VStack(alignment: .leading, spacing: 0) {
-            Text(title).look(PhoneText.row).foregroundStyle(PhoneLook.ink)
-            Text(note).look(PhoneText.detail).foregroundStyle(noteIsLate ? PhoneLook.late : PhoneLook.dim)
+          HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 0) {
+              Text(title).look(PhoneText.row).foregroundStyle(PhoneLook.ink)
+              Text(note).look(PhoneText.detail).foregroundStyle(noteIsLate ? PhoneLook.late : PhoneLook.dim)
+            }
+            if leads { SerenityIconView(.forward, size: 18).foregroundStyle(PhoneLook.dim) }
           }
           .multilineTextAlignment(.leading)
           .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -321,7 +326,7 @@ struct PhoneFaceRow<Trailing: View, Picture: View>: View {
 
 /// The last seven days, today in the warm colour once it is kept.
 struct PhoneWeekBars: View {
-  let days: [RoutineDayMark]
+  let days: [RoutineSummary.Bar]
   @State private var shown = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -329,7 +334,7 @@ struct PhoneWeekBars: View {
     HStack(spacing: 5) {
       ForEach(Array(days.enumerated()), id: \.offset) { i, day in
         Capsule()
-          .fill(day == .done ? (i == days.count - 1 ? PhoneLook.sun : PhoneLook.ink) : PhoneLook.ink.opacity(day == .skipped ? 0.32 : 0.13))
+          .fill(day.mark == .done ? (day.isToday ? PhoneLook.sun : PhoneLook.ink.opacity(day.isBeforeThisWeek ? RoutineSummary.Bar.faint : 1)) : PhoneLook.ink.opacity(day.mark == .skipped ? 0.24 : 0.13))
           .frame(height: 5)
           .scaleEffect(x: shown ? 1 : 0.2)
           .animation(SerenityLook.Motion.calm(.easeOut(duration: 0.35).delay(Double(i) * 0.016), reduceMotion), value: shown)
@@ -337,7 +342,7 @@ struct PhoneWeekBars: View {
     }
     .onAppear { shown = true }
     .accessibilityElement()
-    .accessibilityLabel("Kept on \(days.filter { $0 == .done }.count) of the last \(days.count) days")
+    .accessibilityLabel("Kept on \(days.filter { $0.mark == .done }.count) of the last \(days.count) days")
   }
 }
 

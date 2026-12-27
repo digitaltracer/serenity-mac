@@ -26,12 +26,18 @@
 		A00000000000000000000238 /* DayShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000237 /* DayShape.swift */; };
 		A00000000000000000008005 /* GymPlanDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008004 /* GymPlanDraft.swift */; };
 		A00000000000000000008002 /* GymPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008001 /* GymPlan.swift */; };
+		A0000000000000000000025A /* TaskDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000259 /* TaskDraft.swift */; };
+		A00000000000000000000257 /* PlanShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000256 /* PlanShape.swift */; };
+		A00000000000000000000267 /* MonthShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000266 /* MonthShape.swift */; };
 		A00000000000000000000250 /* TodayOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024F /* TodayOrder.swift */; };
 		A0000000000000000000024D /* TaskLength.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024C /* TaskLength.swift */; };
 		A000000000000000000001EF /* DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EE /* DayPlan.swift */; };
 		A00000000000000000000239 /* DayShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000237 /* DayShape.swift */; };
 		A00000000000000000008006 /* GymPlanDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008004 /* GymPlanDraft.swift */; };
 		A00000000000000000008003 /* GymPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008001 /* GymPlan.swift */; };
+		A0000000000000000000025B /* TaskDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000259 /* TaskDraft.swift */; };
+		A00000000000000000000258 /* PlanShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000256 /* PlanShape.swift */; };
+		A00000000000000000000268 /* MonthShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000266 /* MonthShape.swift */; };
 		A00000000000000000000251 /* TodayOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024F /* TodayOrder.swift */; };
 		A0000000000000000000024E /* TaskLength.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024C /* TaskLength.swift */; };
 		A000000000000000000001ED /* AppState+Nudges.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EB /* AppState+Nudges.swift */; };
@@ -197,10 +203,15 @@
 		A00000000000000000000182 /* PhoneToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000181 /* PhoneToday.swift */; };
 		A00000000000000000000255 /* PhoneOldParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000254 /* PhoneOldParts.swift */; };
 		A00000000000000000000253 /* PhoneRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000252 /* PhoneRows.swift */; };
+		A00000000000000000000265 /* PhonePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000264 /* PhonePages.swift */; };
+		A00000000000000000000263 /* PhonePlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000262 /* PhonePlan.swift */; };
+		A0000000000000000000026A /* PhoneSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000269 /* PhoneSearch.swift */; };
+		A00000000000000000000261 /* PhoneSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000260 /* PhoneSheets.swift */; };
+		A0000000000000000000025F /* PhoneEntryRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000025E /* PhoneEntryRow.swift */; };
+		A0000000000000000000025D /* PhonePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000025C /* PhonePage.swift */; };
 		A00000000000000000000184 /* PhoneLists.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000183 /* PhoneLists.swift */; };
 		A00000000000000000000185 /* PhoneLists.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000183 /* PhoneLists.swift */; };
 		A00000000000000000000187 /* PhoneGoals.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000186 /* PhoneGoals.swift */; };
-		A00000000000000000000189 /* PhoneTasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000188 /* PhoneTasks.swift */; };
 		A0000000000000000000018B /* PhoneRoutines.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000018A /* PhoneRoutines.swift */; };
 		A0000000000000000000018D /* PhoneJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000018C /* PhoneJournal.swift */; };
 		A0000000000000000000018F /* AICredentialSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000018E /* AICredentialSync.swift */; };
@@ -219,7 +230,6 @@
 		A000000000000000000001B3 /* FocusEndSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001B2 /* FocusEndSummary.swift */; };
 		A000000000000000000001B5 /* PhoneFocusActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001B4 /* PhoneFocusActivity.swift */; };
 		A000000000000000000001B8 /* SerenityTourUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001B7 /* SerenityTourUITests.swift */; };
-		A000000000000000000001C5 /* PhoneInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001C4 /* PhoneInbox.swift */; };
 		A000000000000000000001C7 /* WorkoutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001C6 /* WorkoutStore.swift */; };
 		A000000000000000000001C8 /* WorkoutStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001C6 /* WorkoutStore.swift */; };
 		A000000000000000000001CA /* WorkoutLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001C9 /* WorkoutLogic.swift */; };
@@ -332,6 +342,9 @@
 		A00000000000000000000237 /* DayShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayShape.swift; sourceTree = "<group>"; };
 		A00000000000000000008004 /* GymPlanDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymPlanDraft.swift; sourceTree = "<group>"; };
 		A00000000000000000008001 /* GymPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymPlan.swift; sourceTree = "<group>"; };
+		A00000000000000000000259 /* TaskDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskDraft.swift; sourceTree = "<group>"; };
+		A00000000000000000000256 /* PlanShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanShape.swift; sourceTree = "<group>"; };
+		A00000000000000000000266 /* MonthShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthShape.swift; sourceTree = "<group>"; };
 		A0000000000000000000024F /* TodayOrder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayOrder.swift; sourceTree = "<group>"; };
 		A0000000000000000000024C /* TaskLength.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskLength.swift; sourceTree = "<group>"; };
 		A000000000000000000001EB /* AppState+Nudges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Nudges.swift"; sourceTree = "<group>"; };
@@ -428,9 +441,14 @@
 		A00000000000000000000181 /* PhoneToday.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneToday.swift; sourceTree = "<group>"; };
 		A00000000000000000000254 /* PhoneOldParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneOldParts.swift; sourceTree = "<group>"; };
 		A00000000000000000000252 /* PhoneRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneRows.swift; sourceTree = "<group>"; };
+		A00000000000000000000264 /* PhonePages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePages.swift; sourceTree = "<group>"; };
+		A00000000000000000000262 /* PhonePlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePlan.swift; sourceTree = "<group>"; };
+		A00000000000000000000269 /* PhoneSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSearch.swift; sourceTree = "<group>"; };
+		A00000000000000000000260 /* PhoneSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSheets.swift; sourceTree = "<group>"; };
+		A0000000000000000000025E /* PhoneEntryRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneEntryRow.swift; sourceTree = "<group>"; };
+		A0000000000000000000025C /* PhonePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePage.swift; sourceTree = "<group>"; };
 		A00000000000000000000183 /* PhoneLists.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneLists.swift; sourceTree = "<group>"; };
 		A00000000000000000000186 /* PhoneGoals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneGoals.swift; sourceTree = "<group>"; };
-		A00000000000000000000188 /* PhoneTasks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneTasks.swift; sourceTree = "<group>"; };
 		A0000000000000000000018A /* PhoneRoutines.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneRoutines.swift; sourceTree = "<group>"; };
 		A0000000000000000000018C /* PhoneJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneJournal.swift; sourceTree = "<group>"; };
 		A0000000000000000000018E /* AICredentialSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AICredentialSync.swift; sourceTree = "<group>"; };
@@ -448,7 +466,6 @@
 		A000000000000000000001B4 /* PhoneFocusActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneFocusActivity.swift; sourceTree = "<group>"; };
 		A000000000000000000001B7 /* SerenityTourUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerenityTourUITests.swift; sourceTree = "<group>"; };
 		A000000000000000000001B9 /* SerenityUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SerenityUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		A000000000000000000001C4 /* PhoneInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneInbox.swift; sourceTree = "<group>"; };
 		A000000000000000000001C6 /* WorkoutStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutStore.swift; sourceTree = "<group>"; };
 		A000000000000000000001C9 /* WorkoutLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutLogic.swift; sourceTree = "<group>"; };
 		A000000000000000000001CC /* AppState+Workouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Workouts.swift"; sourceTree = "<group>"; };
@@ -604,6 +621,9 @@
 				A00000000000000000000237 /* DayShape.swift */,
 				A00000000000000000008004 /* GymPlanDraft.swift */,
 				A00000000000000000008001 /* GymPlan.swift */,
+				A00000000000000000000259 /* TaskDraft.swift */,
+				A00000000000000000000256 /* PlanShape.swift */,
+				A00000000000000000000266 /* MonthShape.swift */,
 				A0000000000000000000024F /* TodayOrder.swift */,
 				A0000000000000000000024C /* TaskLength.swift */,
 				A000000000000000000001EB /* AppState+Nudges.swift */,
@@ -736,16 +756,20 @@
 				A00000000000000000008009 /* PhoneGymPlan.swift */,
 				A00000000000000000008007 /* PhoneGymParts.swift */,
 				A000000000000000000001D5 /* PhoneWorkout.swift */,
-				A000000000000000000001C4 /* PhoneInbox.swift */,
 				A000000000000000000001B4 /* PhoneFocusActivity.swift */,
 				A00000000000000000000195 /* PhoneWidgetBridge.swift */,
 				A0000000000000000000018C /* PhoneJournal.swift */,
 				A0000000000000000000018A /* PhoneRoutines.swift */,
-				A00000000000000000000188 /* PhoneTasks.swift */,
 				A00000000000000000000186 /* PhoneGoals.swift */,
 				A00000000000000000000181 /* PhoneToday.swift */,
 				A00000000000000000000254 /* PhoneOldParts.swift */,
 				A00000000000000000000252 /* PhoneRows.swift */,
+				A00000000000000000000264 /* PhonePages.swift */,
+				A00000000000000000000262 /* PhonePlan.swift */,
+				A00000000000000000000269 /* PhoneSearch.swift */,
+				A00000000000000000000260 /* PhoneSheets.swift */,
+				A0000000000000000000025E /* PhoneEntryRow.swift */,
+				A0000000000000000000025C /* PhonePage.swift */,
 				A0000000000000000000017C /* PhoneCapture.swift */,
 				A0000000000000000000017A /* PhoneShell.swift */,
 				A0000000000000000000003B /* SerenityIOSApp.swift */,
@@ -1047,6 +1071,9 @@
 				A00000000000000000000239 /* DayShape.swift in Sources */,
 				A00000000000000000008006 /* GymPlanDraft.swift in Sources */,
 				A00000000000000000008003 /* GymPlan.swift in Sources */,
+				A0000000000000000000025B /* TaskDraft.swift in Sources */,
+				A00000000000000000000258 /* PlanShape.swift in Sources */,
+				A00000000000000000000268 /* MonthShape.swift in Sources */,
 				A00000000000000000000251 /* TodayOrder.swift in Sources */,
 				A0000000000000000000024E /* TaskLength.swift in Sources */,
 				A000000000000000000001EC /* AppState+Nudges.swift in Sources */,
@@ -1162,6 +1189,9 @@
 				A00000000000000000000238 /* DayShape.swift in Sources */,
 				A00000000000000000008005 /* GymPlanDraft.swift in Sources */,
 				A00000000000000000008002 /* GymPlan.swift in Sources */,
+				A0000000000000000000025A /* TaskDraft.swift in Sources */,
+				A00000000000000000000257 /* PlanShape.swift in Sources */,
+				A00000000000000000000267 /* MonthShape.swift in Sources */,
 				A00000000000000000000250 /* TodayOrder.swift in Sources */,
 				A0000000000000000000024D /* TaskLength.swift in Sources */,
 				A000000000000000000001ED /* AppState+Nudges.swift in Sources */,
@@ -1192,7 +1222,6 @@
 				A000000000000000000001CE /* AppState+Workouts.swift in Sources */,
 				A000000000000000000001CB /* WorkoutLogic.swift in Sources */,
 				A000000000000000000001C8 /* WorkoutStore.swift in Sources */,
-				A000000000000000000001C5 /* PhoneInbox.swift in Sources */,
 				A000000000000000000001B5 /* PhoneFocusActivity.swift in Sources */,
 				A000000000000000000001B3 /* FocusEndSummary.swift in Sources */,
 				A000000000000000000001AE /* FocusActivityAttributes.swift in Sources */,
@@ -1203,12 +1232,17 @@
 				A00000000000000000000190 /* AICredentialSync.swift in Sources */,
 				A0000000000000000000018D /* PhoneJournal.swift in Sources */,
 				A0000000000000000000018B /* PhoneRoutines.swift in Sources */,
-				A00000000000000000000189 /* PhoneTasks.swift in Sources */,
 				A00000000000000000000187 /* PhoneGoals.swift in Sources */,
 				A00000000000000000000185 /* PhoneLists.swift in Sources */,
 				A00000000000000000000182 /* PhoneToday.swift in Sources */,
 				A00000000000000000000255 /* PhoneOldParts.swift in Sources */,
 				A00000000000000000000253 /* PhoneRows.swift in Sources */,
+				A00000000000000000000265 /* PhonePages.swift in Sources */,
+				A00000000000000000000263 /* PhonePlan.swift in Sources */,
+				A0000000000000000000026A /* PhoneSearch.swift in Sources */,
+				A00000000000000000000261 /* PhoneSheets.swift in Sources */,
+				A0000000000000000000025F /* PhoneEntryRow.swift in Sources */,
+				A0000000000000000000025D /* PhonePage.swift in Sources */,
 				A00000000000000000000180 /* PhoneTodayLayout.swift in Sources */,
 				A0000000000000000000017D /* PhoneCapture.swift in Sources */,
 				A0000000000000000000017B /* PhoneShell.swift in Sources */,

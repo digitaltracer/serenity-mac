@@ -1,44 +1,6 @@
 #if os(iOS)
 import SwiftUI
 
-/// A row of choices that scrolls past the screen's edges.
-struct GymChips<Value: Hashable>: View {
-  let options: [(name: String, value: Value)]
-  let selected: Value?
-  let choose: (Value) -> Void
-
-  var body: some View {
-    ScrollViewReader { scroll in
-      ScrollView(.horizontal) {
-        HStack(spacing: 6) {
-          ForEach(options, id: \.value) { option in
-            let isOn = option.value == selected
-            Button {
-              PhoneHaptics.selection()
-              choose(option.value)
-            } label: {
-              Text(option.name).look(SerenityLook.TextStyle(size: 15, scalesWith: .subheadline, growth: 1.6))
-                .foregroundStyle(isOn ? PhoneLook.background : PhoneLook.ink.opacity(0.72))
-                .padding(.horizontal, 15)
-                .frame(minHeight: 40)
-                .background(isOn ? PhoneLook.ink : PhoneLook.ink.opacity(0.07), in: Capsule())
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(isOn ? .isSelected : [])
-            .id(option.value)
-          }
-        }
-        .padding(.horizontal, 20)
-      }
-      .scrollIndicators(.hidden)
-      .padding(.horizontal, -16)
-      .onAppear { if let selected { scroll.scrollTo(selected, anchor: .center) } }
-    }
-  }
-}
-
 /// Minus, a number, plus. Holding repeats.
 struct PhoneStepper<Middle: View>: View {
   let less: String

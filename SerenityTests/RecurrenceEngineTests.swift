@@ -27,6 +27,23 @@ final class RecurrenceEngineTests: XCTestCase {
     )
   }
 
+  func testWeekdaysSkipTheWeekend() {
+    let weekdays = TaskRecurringPattern(type: .daily, interval: 1, endDate: nil, weekdaysOnly: true)
+    XCTAssertEqual(RecurrenceEngine.nextOccurrence(after: date(2026, 8, 6), pattern: weekdays, calendar: calendar), date(2026, 8, 7))
+    XCTAssertEqual(RecurrenceEngine.nextOccurrence(after: date(2026, 8, 7), pattern: weekdays, calendar: calendar), date(2026, 8, 10))
+    let ending = TaskRecurringPattern(type: .daily, interval: 1, endDate: date(2026, 8, 9), weekdaysOnly: true)
+    XCTAssertNil(RecurrenceEngine.nextOccurrence(after: date(2026, 8, 7), pattern: ending, calendar: calendar))
+  }
+
+  func testAnOlderAppAndANewOneReadEachOthersRepeats() throws {
+    struct OldPattern: Codable, Equatable { var type: RecurringType; var interval: Int; var endDate: Date? }
+    let new = try JSONEncoder().encode(TaskRecurringPattern(type: .daily, interval: 1, endDate: nil, weekdaysOnly: true))
+    XCTAssertEqual(try JSONDecoder().decode(OldPattern.self, from: new), OldPattern(type: .daily, interval: 1))
+    let old = try JSONEncoder().encode(OldPattern(type: .weekly, interval: 1))
+    XCTAssertEqual(try JSONDecoder().decode(TaskRecurringPattern.self, from: old), pattern(.weekly))
+    XCTAssertFalse(String(decoding: try JSONEncoder().encode(pattern(.daily)), as: UTF8.self).contains("weekdaysOnly"))
+  }
+
   func testWeeklyAdvancesBySevenDays() {
     XCTAssertEqual(
       RecurrenceEngine.nextOccurrence(after: date(2026, 8, 6), pattern: pattern(.weekly), calendar: calendar),

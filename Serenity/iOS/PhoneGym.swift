@@ -64,6 +64,7 @@ final class PhoneGymModel: ObservableObject {
 /// A workout routine's own page, and everything that grows out of it.
 struct PhoneGymView: View {
   @EnvironmentObject var appState: AppState
+  @EnvironmentObject private var pages: PhonePages
   @StateObject var model = PhoneGymModel()
   @ObservedObject var health = PhoneHealthLink.shared
   @Environment(\.accessibilityReduceMotion) var reduceMotion
@@ -372,8 +373,8 @@ struct PhoneGymView: View {
         if !isSummary {
           pill("Edit plan", ink) { edit() }.padding(.trailing, 4)
           if close == nil {
-            icon(.find, "Search") { appState.openGlobalSearch() }
-            icon(.menu, "More: goals, stand-up, review, settings") { appState.isPhoneMorePresented = true }
+            icon(.find, "Search") { pages.open(.search) }
+            icon(.menu, "More: goals, stand-up, review, settings") { pages.open(.menu) }
           }
         }
       case .workout:
@@ -545,7 +546,7 @@ struct PhoneGymView: View {
 
   private var weekCount: (done: Int, target: Int) {
     if let progress = summary?.weekProgress { return progress }
-    let done = week.filter { $0.isThisWeek && $0.mark == .done }.count
+    let done = week.filter { !$0.bar.isBeforeThisWeek && $0.bar.mark == .done }.count
     if case .weekdays(let days) = routine?.schedule { return (done, days.count) }
     return (done, 7)
   }
@@ -637,7 +638,7 @@ struct PhoneGymView: View {
     if today?.hasSets != true {
       VStack(alignment: .leading, spacing: 2) {
         Text("Something else today").look(PhoneText.note).foregroundStyle(PhoneLook.dim).padding(.leading, 8)
-        GymChips(options: others.map { ($0.name, Optional($0.id)) } + [("No plan, add as you go", nil)], selected: Optional("none")) { id in
+        PhoneChoices(choices: others.map { ($0.name, Optional($0.id)) } + [("No plan, add as you go", nil)], selected: Optional("none"), edge: 16) { id in
           startWorkout(others.first { $0.id == id }, at: nil)
         }
       }
@@ -700,20 +701,18 @@ struct PhoneGymView: View {
   private struct DayCircle: Identifiable {
     let id: Int
     let letter: String
-    let mark: RoutineDayMark
-    let isThisWeek: Bool
-    let isToday: Bool
+    let bar: RoutineSummary.Bar
     let session: String?
   }
 
-  /// The last seven days; those before this week are quieter.
+  /// The last seven days; those before this week are fainter.
   private var week: [DayCircle] {
-    let marks = summary?.lastSevenDays ?? [], calendar = Calendar.current
-    guard let last = GoalReports.date(fromDayKey: day), let start = WorkoutProgress.weekStart(of: day) else { return [] }
-    return marks.enumerated().compactMap { i, mark in
-      guard let date = calendar.date(byAdding: .day, value: i - marks.count + 1, to: last) else { return nil }
-      let isToday = i == marks.count - 1, key = RoutineDay.key(for: date), next = isToday && mark != .done ? session?.name : nil
-      return DayCircle(id: i, letter: date.formatted(.dateTime.weekday(.narrow)), mark: mark, isThisWeek: date >= start, isToday: isToday, session: past.first { $0.day == key }?.sessionName ?? next)
+    let bars = summary?.bars ?? []
+    guard let last = GoalReports.date(fromDayKey: day) else { return [] }
+    return bars.enumerated().compactMap { i, bar in
+      guard let date = Calendar.current.date(byAdding: .day, value: i - bars.count + 1, to: last) else { return nil }
+      let key = RoutineDay.key(for: date), next = bar.isToday && bar.mark != .done ? session?.name : nil
+      return DayCircle(id: i, letter: date.formatted(.dateTime.weekday(.narrow)), bar: bar, session: past.first { $0.day == key }?.sessionName ?? next)
     }
   }
 
@@ -728,19 +727,19 @@ struct PhoneGymView: View {
         ForEach(week) { day in
           VStack(spacing: 0) {
             Text(day.letter).look(PhoneText.tileName).foregroundStyle(PhoneLook.dim)
-            Circle().fill(day.mark == .done ? PhoneLook.ink : .clear)
-              .overlay(Circle().strokeBorder(day.mark == .done ? PhoneLook.ink : day.isToday ? PhoneLook.sun : PhoneLook.hairline, lineWidth: day.isToday && day.mark != .done ? 2 : 1.4))
+            Circle().fill(day.bar.mark == .done ? PhoneLook.ink : .clear)
+              .overlay(Circle().strokeBorder(day.bar.mark == .done ? PhoneLook.ink : day.bar.isToday ? PhoneLook.sun : PhoneLook.hairline, lineWidth: day.bar.isToday && day.bar.mark != .done ? 2 : 1.4))
               .frame(width: 34, height: 34).padding(.top, 7).padding(.bottom, 6)
             Text(day.session ?? " ").look(PhoneText.tileName).foregroundStyle(PhoneLook.ink).lineLimit(1).minimumScaleFactor(0.65)
           }
           .frame(maxWidth: .infinity)
-          .opacity(day.isThisWeek ? 1 : 0.4)
+          .opacity(day.bar.isBeforeThisWeek ? RoutineSummary.Bar.faint : 1)
         }
       }
       .padding(.top, 8)
       .padding(.bottom, 14)
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel("Done on \(week.filter { $0.isThisWeek && $0.mark == .done }.count) days this week")
+      .accessibilityLabel("Done on \(week.filter { !$0.bar.isBeforeThisWeek && $0.bar.mark == .done }.count) days this week")
       ForEach(groups) { group in
         let have = done[group] ?? 0, want = plan[group] ?? 0
         PhoneFaceRow(title: group.rawValue, note: have >= want ? "Enough for the week" : !isDone && tonight.contains(group) && have == 0 ? "Next" : want - have == 1 ? "One set to go" : "\(want - have) sets to go", isLast: group == groups.last, open: {}) {
@@ -851,17 +850,19 @@ struct GymDetailTarget: Identifiable {
 
 /// Words on the sky, dark or light as the sky asks.
 private struct PhoneGymHero<Content: View>: View {
+  @EnvironmentObject private var land: PhoneLand
   @ObservedObject var stage: LandscapeStage
   let places: GymPlaces
   @ViewBuilder let content: (Color) -> Content
 
   var body: some View {
-    let ink = stage.takesDarkText ? Color(red: 0.098, green: 0.094, blue: 0.086) : Color(red: 0.969, green: 0.957, blue: 0.933)
+    let ink = PhoneSky.ink(stage.takesDarkText)
     ZStack(alignment: .topLeading) { content(ink) }
       .foregroundStyle(ink)
       .animation(.easeInOut(duration: 0.5), value: stage.takesDarkText)
       .onChange(of: stage.takesDarkText, initial: true) { _, dark in PhoneStatusBar.set(dark ? .darkContent : .lightContent) }
-      .onDisappear { PhoneStatusBar.set(.default) }
+      .onAppear { PhoneStatusBar.set(stage.takesDarkText ? .darkContent : .lightContent) }
+      .onDisappear { land.followStatusBar() }
   }
 }
 

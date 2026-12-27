@@ -307,7 +307,7 @@ extension PhoneGymView {
         VStack(alignment: .leading, spacing: 6) {
           Text("Keep today's change in \(session.name)?").look(PhoneText.row).foregroundStyle(PhoneLook.ink)
           Text(describe(changes)).look(PhoneText.detail).foregroundStyle(PhoneLook.dim).fixedSize(horizontal: false, vertical: true)
-          GymChips(options: [("Just today", false), ("Change \(session.name)", true)], selected: keepsChanges) { keepsChanges = $0 }.padding(.horizontal, -8)
+          PhoneChoices(choices: [("Just today", false), ("Change \(session.name)", true)], selected: keepsChanges, edge: 16) { keepsChanges = $0 }.padding(.horizontal, -8)
         }
         .padding(.horizontal, 8)
         .padding(.top, 14)

@@ -14,7 +14,7 @@ final class LandscapeStage: ObservableObject {
   var reduceMotion = false
 
   enum Part: Hashable {
-    case hill, light, sun, depth, rise, glow, lift, dot
+    case hill, light, sun, depth, rise, glow, lift, dot, pose
   }
 
   private struct Move {
@@ -123,6 +123,28 @@ final class LandscapeStage: ObservableObject {
       state.warm = warm ?? -1 ... -1
       state.dotAmount = amount + ((place == nil ? 0 : 1) - amount) * k
       if let place { state.dot = amount < 0.05 ? place : (from ?? place) + (place - (from ?? place)) * k }
+    }
+  }
+
+  /// What a screen makes of the landscape: whether the sun stands in it, and where the dot and the warm stretch are.
+  struct Pose: Equatable {
+    var sun = 1.0
+    /// Nil follows the sun.
+    var dot: Double?
+    var warm: ClosedRange<Double>?
+
+    static let time = Pose()
+    static func place(_ u: Double, warm: ClosedRange<Double>) -> Pose { Pose(sun: 0, dot: u, warm: warm) }
+  }
+
+  func turn(_ pose: Pose, over seconds: Double = 0.8) {
+    let sun = state.sun, under = LandscapeLayout.u(hour: state.hour), from = state.dot ?? under, to = pose.dot ?? under
+    state.warm = pose.warm
+    state.glow = 0.75
+    if state.depth > 0 { focus(false) }
+    move(.pose, seconds, SerenityLook.Motion.glide, done: { [weak self] in self?.state.dot = pose.dot }) { state, k in
+      state.sun = sun + (pose.sun - sun) * k
+      state.dot = from + (to - from) * k
     }
   }
 

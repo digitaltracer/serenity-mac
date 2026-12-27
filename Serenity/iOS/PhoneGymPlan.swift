@@ -198,21 +198,21 @@ private struct GymPlanForm: View {
           .frame(minHeight: 46)
           .padding(.horizontal, 8)
         if plan.routineId == nil, picksStart {
-          GymChips(options: WorkoutStarter.allCases.map { ($0.rawValue, $0) }, selected: plan.starter) { starter in change { $0.start(from: starter) } }.padding(.top, 4)
+          PhoneChoices(choices: WorkoutStarter.allCases.map { ($0.rawValue, $0) }, selected: plan.starter, edge: 16) { starter in change { $0.start(from: starter) } }.padding(.top, 4)
         }
         sessions(plan).padding(.top, 2)
         if renames {
-          GymChips(options: plan.suggestedNames.map { ($0, $0) }, selected: Optional<String>.none) { name in endRename(name) }.padding(.vertical, 6)
+          PhoneChoices(choices: plan.suggestedNames.map { ($0, $0) }, selected: Optional<String>.none, edge: 16) { name in endRename(name) }.padding(.vertical, 6)
         }
         ForEach(plan.session.exercises) { exercise in row(exercise) }
         if plan.session.exercises.isEmpty {
           Text("Nothing in it yet.\nWithout a name, it is called after what you add.").look(PhoneText.note).foregroundStyle(PhoneLook.dim).multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 30)
         }
         heading("How often")
-        GymChips(options: Self.frequencies(with: plan.schedule), selected: plan.schedule) { schedule in change { $0.schedule = schedule } }
+        PhoneChoices(choices: Self.frequencies(with: plan.schedule), selected: plan.schedule, edge: 16) { schedule in change { $0.schedule = schedule } }
         if case .weekdays(let days) = plan.schedule { weekdays(days).padding(.top, 6) }
         heading("When")
-        GymChips(options: [("Morning", .morning), ("Afternoon", .afternoon), ("Evening", .evening), ("Any time", .anytime)], selected: plan.timeOfDay) { time in change { $0.timeOfDay = time } }
+        PhoneChoices(choices: [("Morning", .morning), ("Afternoon", .afternoon), ("Evening", .evening), ("Any time", .anytime)], selected: plan.timeOfDay, edge: 16) { time in change { $0.timeOfDay = time } }
         more(plan)
       }
       .padding(.horizontal, 16)
@@ -423,7 +423,7 @@ private struct GymPlanForm: View {
 
   // MARK: How often
 
-  private static func frequencies(with now: RoutineSchedule) -> [(name: String, value: RoutineSchedule)] {
+  private static func frequencies(with now: RoutineSchedule) -> [(title: String, value: RoutineSchedule)] {
     let days: RoutineSchedule = if case .weekdays = now { now } else { .weekdays([2, 4, 6]) }
     return [("Every day", .daily)] + [5, 4, 3, 2].map { ("\($0) times a week", .timesPerWeek($0)) } + [("Once a week", .timesPerWeek(1)), ("Chosen days", days)]
   }
@@ -481,7 +481,7 @@ private struct GymExerciseList: View {
     let results = catalogue?.results(query, scope: scope, gear: gear) ?? []
     VStack(spacing: 0) {
       search.padding(.horizontal, 20).padding(.top, 14).padding(.bottom, 8)
-      GymChips(options: [("All", .all), ("Yours", .yours)] + MuscleGroup.allCases.map { ($0.rawValue, .group($0)) }, selected: scope) { scope = $0 }.padding(.horizontal, 16).padding(.bottom, 4)
+      PhoneChoices(choices: [("All", .all), ("Yours", .yours)] + MuscleGroup.allCases.map { ($0.rawValue, .group($0)) }, selected: scope, edge: 16) { scope = $0 }.padding(.horizontal, 16).padding(.bottom, 4)
       ScrollView {
         LazyVStack(spacing: 0) {
           ForEach(results) { entry in row(entry) }
