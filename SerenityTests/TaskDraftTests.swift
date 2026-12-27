@@ -65,7 +65,6 @@ final class TaskDraftTests: XCTestCase {
     var weekdays = task
     weekdays.recurring = TaskRecurringPattern(type: .daily, interval: 1, endDate: nil, weekdaysOnly: true)
     XCTAssertEqual(TaskDraft(task: weekdays, calendar: calendar).repeats, .weekdays)
-    XCTAssertEqual(TaskEditorDraft(task: weekdays).savedRecurrence, weekdays.recurring, "The Mac's editor keeps it")
   }
 
   func testLengthAndSteps() {

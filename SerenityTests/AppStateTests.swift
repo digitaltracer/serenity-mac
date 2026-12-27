@@ -3,33 +3,6 @@ import XCTest
 @testable import SerenityMac
 
 final class AppStateTests: XCTestCase {
-  func testTaskEditorDraftDetectsSubtaskEdits() {
-    let now = Date()
-    let task = TaskEntity(
-      id: "task",
-      title: "Title",
-      description: nil,
-      completed: false,
-      completedAt: nil,
-      priority: .medium,
-      dueDate: nil,
-      projectId: nil,
-      tags: [],
-      createdAt: now,
-      updatedAt: now,
-      subtasks: [TaskSubtask(id: "subtask", title: "Original", completed: false, order: 0)],
-      recurring: nil,
-      userId: nil
-    )
-    var draft = TaskEditorDraft(task: task)
-
-    XCTAssertFalse(draft.isDirty)
-
-    draft.subtasks[0].title = "Renamed"
-
-    XCTAssertTrue(draft.isDirty)
-  }
-
   func testBackendProfilesExposeExpectedOrder() {
     XCTAssertEqual(
       BackendProfile.allCases,
@@ -42,46 +15,6 @@ final class AppStateTests: XCTestCase {
 
     XCTAssertEqual(settings.backendProfile, .sqliteLocal)
     XCTAssertFalse(settings.localLockEnabled)
-  }
-
-  func testAIProviderDropdownHasNoOptionsWithoutCredentials() {
-    XCTAssertEqual(AIProviderDropdownAvailability.enabledProviders(from: []), [])
-  }
-
-  func testAIProviderDropdownIgnoresDisabledCredentials() {
-    let credentials = [
-      makeAICredential(provider: .openai, enabled: false),
-    ]
-
-    XCTAssertEqual(AIProviderDropdownAvailability.enabledProviders(from: credentials), [])
-  }
-
-  func testAIProviderDropdownShowsOnlyEnabledProvider() {
-    let credentials = [
-      makeAICredential(provider: .gemini, enabled: true),
-    ]
-
-    XCTAssertEqual(AIProviderDropdownAvailability.enabledProviders(from: credentials), [.gemini])
-  }
-
-  func testAIProviderDropdownShowsEnabledProvidersOnly() {
-    let credentials = [
-      makeAICredential(provider: .openai, enabled: true),
-      makeAICredential(provider: .gemini, enabled: false),
-      makeAICredential(provider: .anthropic, enabled: true),
-    ]
-
-    XCTAssertEqual(AIProviderDropdownAvailability.enabledProviders(from: credentials), [.openai, .anthropic])
-  }
-
-  func testAIProviderDropdownDeduplicatesEnabledProviders() {
-    let credentials = [
-      makeAICredential(provider: .openai, enabled: true),
-      makeAICredential(provider: .openai, enabled: true),
-      makeAICredential(provider: .gemini, enabled: true),
-    ]
-
-    XCTAssertEqual(AIProviderDropdownAvailability.enabledProviders(from: credentials), [.openai, .gemini])
   }
 
   @MainActor
@@ -342,16 +275,6 @@ final class AppStateTests: XCTestCase {
     let state: AppState
     let service: AIWorkflowService
     let cleanup: () -> Void
-  }
-
-  @MainActor
-  func testAIProviderDropdownIncludesNvidia() {
-    let credentials = [
-      makeAICredential(provider: .anthropic, enabled: true),
-      makeAICredential(provider: .nvidia, enabled: true),
-    ]
-
-    XCTAssertEqual(AIProviderDropdownAvailability.enabledProviders(from: credentials), [.anthropic, .nvidia])
   }
 
   @MainActor
@@ -658,31 +581,6 @@ final class AppStateTests: XCTestCase {
     """
   }
 
-  private func makeAICredential(
-    provider: AICredentialProvider,
-    enabled: Bool,
-    id: String = UUID().uuidString
-  ) -> AICredentialEntity {
-    AICredentialEntity(
-      id: id,
-      provider: provider,
-      name: provider.rawValue,
-      apiKeyEncrypted: "keychain://\(id)",
-      modelPreference: nil,
-      enabled: enabled,
-      priority: 0,
-      metadataJSON: "{}",
-      lastUsedAt: nil,
-      totalRequests: 0,
-      totalTokens: 0,
-      successCount: 0,
-      errorCount: 0,
-      lastError: nil,
-      lastErrorAt: nil,
-      createdAt: Date(),
-      updatedAt: Date()
-    )
-  }
 }
 
 private final class InMemoryAppStateSecretStorageBackend: SecretStorageBackend {

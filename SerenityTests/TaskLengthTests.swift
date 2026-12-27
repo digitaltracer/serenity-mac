@@ -78,16 +78,14 @@ final class TaskLengthStorageTests: XCTestCase {
 
   private func task(in state: AppState, _ id: String) -> TaskEntity? { state.tasks.first { $0.id == id } }
 
-  func testTheOldEditorKeepsALengthItDoesNotShow() async throws {
+  func testTypedTagsKeepALengthTheyDoNotShow() async throws {
     let state = try makeState()
     await state.createTask(title: "Draft", priority: .low, dueDate: nil, tags: ["planning"], subtaskTitles: [], id: "d")
     await state.setTaskLength(id: "d", minutes: 90)
-    var draft = TaskEditorDraft(task: try XCTUnwrap(task(in: state, "d")))
-    XCTAssertEqual(draft.tags, ["planning"])
-    XCTAssertFalse(draft.isDirty)
-    draft.tags = ["work"]
-    XCTAssertEqual(draft.savedTags, ["work", "length-90"])
+    XCTAssertEqual(AppState.ownWords(try XCTUnwrap(task(in: state, "d")).tags), ["planning"])
+    await state.deskSetTags("d", "work")
+    XCTAssertEqual(task(in: state, "d")?.tags, ["work", "length-90"])
     await state.setTaskLength(id: "d", minutes: nil)
-    XCTAssertEqual(task(in: state, "d")?.tags, ["planning"])
+    XCTAssertEqual(task(in: state, "d")?.tags, ["work"])
   }
 }
