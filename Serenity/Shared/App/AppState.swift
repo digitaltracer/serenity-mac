@@ -874,7 +874,7 @@ final class AppState: ObservableObject {
       let trimmed = password?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
       guard !trimmed.isEmpty else {
         settings.localLockEnabled = false
-        showToast("Set a local lock password first")
+        showToast("Choose a password first")
         return
       }
 
@@ -886,7 +886,7 @@ final class AppState: ObservableObject {
         severity: .info,
         message: "Local lock enabled"
       )
-      showToast("Local lock enabled")
+      showToast("The lock is on")
     } else {
       localLockStatus = await localLockManager.setEnabled(false, password: nil)
       settings.localLockEnabled = false
@@ -896,13 +896,13 @@ final class AppState: ObservableObject {
         severity: .warning,
         message: "Local lock disabled"
       )
-      showToast("Local lock disabled")
+      showToast("The lock is off")
     }
   }
 
   func lockAppNow() async {
     guard settings.localLockEnabled else {
-      showToast("Enable local lock first")
+      showToast("Turn the lock on first")
       return
     }
 
@@ -919,7 +919,7 @@ final class AppState: ObservableObject {
 
     let trimmedPassword = password.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmedPassword.isEmpty else {
-      showToast("Enter your local lock password")
+      showToast("Type your password")
       return
     }
 
@@ -945,7 +945,7 @@ final class AppState: ObservableObject {
     biometricAvailability = biometricAuthService.availability()
 
     guard case .available = biometricAvailability else {
-      showToast("Biometric or device authentication is unavailable on this Mac")
+      showToast("This device has nothing to unlock with. Use your password")
       return .failed
     }
 
@@ -961,7 +961,7 @@ final class AppState: ObservableObject {
         message: "Unlocked with biometrics"
       )
     } else {
-      if outcome == .failed { showToast("Biometric authentication failed") }
+      if outcome == .failed { showToast("That did not work. Try again, or use your password") }
       await securityAuditService.record(
         eventType: .biometricUnlock,
         severity: outcome == .cancelled ? .info : .warning,
@@ -1202,7 +1202,7 @@ final class AppState: ObservableObject {
       sqliteCoreRepositories = nil
       let message = (error as NSError).localizedDescription
       databaseBootstrapState = .failed(message: message)
-      showError(title: "Database bootstrap failed", message: message)
+      showError(title: "Your data could not be opened", message: message)
       await refreshBackendDiagnostics()
       await refreshDatabaseManagement()
     }
@@ -1277,12 +1277,12 @@ final class AppState: ObservableObject {
       googleIntegrationState.userEmail = session.userEmail
       googleIntegrationState.expiresAt = session.expiresAt
       googleIntegrationState.lastError = nil
-      showToast("Google connected")
+      showToast("Google is connected")
       await refreshIntegrationDiagnostics()
     } catch {
       AppLogger.error("connectGoogleIntegration: signIn threw \(error)")
       googleIntegrationState.lastError = error.localizedDescription
-      showError(title: "Google sign-in failed", message: error.localizedDescription)
+      showError(title: "Google could not be connected", message: error.localizedDescription)
       await refreshIntegrationDiagnostics()
     }
   }
@@ -1324,10 +1324,10 @@ final class AppState: ObservableObject {
     do {
       try await googleIntegrationService.disconnect()
       googleIntegrationState = .disconnected
-      showToast("Google disconnected")
+      showToast("Google is disconnected")
     } catch {
       googleIntegrationState.lastError = error.localizedDescription
-      showError(title: "Failed to disconnect Google", message: error.localizedDescription)
+      showError(title: "Google could not be disconnected", message: error.localizedDescription)
     }
     await refreshIntegrationDiagnostics()
   }
@@ -1344,11 +1344,11 @@ final class AppState: ObservableObject {
       let tokens = try await githubIntegrationService.addToken(token, displayName: displayName)
       githubIntegrationState.tokens = tokens
       githubIntegrationState.lastError = nil
-      showToast("GitHub token added")
+      showToast("GitHub is connected")
       await refreshIntegrationDiagnostics()
     } catch {
       githubIntegrationState.lastError = error.localizedDescription
-      showError(title: "Failed to add GitHub token", message: error.localizedDescription)
+      showError(title: "GitHub could not be connected", message: error.localizedDescription)
       await refreshIntegrationDiagnostics()
     }
   }
@@ -1356,11 +1356,11 @@ final class AppState: ObservableObject {
   func removeGitHubIntegrationToken(id: String) async {
     do {
       githubIntegrationState.tokens = try await githubIntegrationService.removeToken(id: id)
-      showToast("GitHub token removed")
+      showToast("GitHub is disconnected")
       await refreshIntegrationDiagnostics()
     } catch {
       githubIntegrationState.lastError = error.localizedDescription
-      showError(title: "Failed to remove GitHub token", message: error.localizedDescription)
+      showError(title: "GitHub could not be disconnected", message: error.localizedDescription)
       await refreshIntegrationDiagnostics()
     }
   }
@@ -1371,7 +1371,7 @@ final class AppState: ObservableObject {
       await refreshIntegrationDiagnostics()
     } catch {
       githubIntegrationState.lastError = error.localizedDescription
-      showError(title: "Failed to update GitHub token", message: error.localizedDescription)
+      showError(title: "GitHub could not be connected", message: error.localizedDescription)
       await refreshIntegrationDiagnostics()
     }
   }
@@ -1452,7 +1452,7 @@ final class AppState: ObservableObject {
     }
 
     if outcomes.isEmpty {
-      showToast("No integrations were enabled for sync")
+      showToast("Nothing is connected yet")
     } else if outcomes.contains(where: \.failed) {
       showError(
         title: "Some integrations did not sync",
@@ -1487,7 +1487,7 @@ final class AppState: ObservableObject {
       await refreshIntegrationDiagnostics()
     } catch {
       slackIntegrationState.lastError = error.localizedDescription
-      showError(title: "Slack sign-in failed", message: error.localizedDescription)
+      showError(title: "Slack could not be connected", message: error.localizedDescription)
       await refreshIntegrationDiagnostics()
     }
   }
@@ -1499,10 +1499,10 @@ final class AppState: ObservableObject {
       slackMessageReader = nil
       slackProposals = []
       restartSlackPolling()
-      showToast("Disconnected from Slack")
+      showToast("Slack is disconnected")
     } catch {
       slackIntegrationState.lastError = error.localizedDescription
-      showError(title: "Failed to disconnect Slack", message: error.localizedDescription)
+      showError(title: "Slack could not be disconnected", message: error.localizedDescription)
     }
 
     await refreshIntegrationDiagnostics()
@@ -1882,7 +1882,7 @@ final class AppState: ObservableObject {
       case .update:
         guard let taskID = proposal.targetTaskID, tasks.contains(where: { $0.id == taskID }) else {
           try repositories.proposals.updateStatus(id: id, status: .superseded, decidedAt: now)
-          showToast("That task no longer exists, so the proposal was dropped")
+          showToast("That task is gone, so there was nothing to change")
           await loadSlackProposals()
           return
         }
@@ -1994,7 +1994,7 @@ final class AppState: ObservableObject {
       return true
     } catch {
       captureCommandProgress = nil
-      showError(title: "Could not read that link", message: error.localizedDescription)
+      showError(title: "The link could not be read", message: error.localizedDescription)
       return false
     }
   }
@@ -2119,7 +2119,7 @@ final class AppState: ObservableObject {
       await refreshCoreWorkflowData()
       return true
     } catch {
-      showError(title: "Could not save the drafted task", message: error.localizedDescription)
+      showError(title: "The task could not be added", message: error.localizedDescription)
       return false
     }
   }
@@ -2441,13 +2441,13 @@ final class AppState: ObservableObject {
   ) async {
     let trimmedKey = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmedKey.isEmpty else {
-      showToast("API key is required")
+      showToast("Paste the key first")
       return
     }
 
     let trimmedBaseURL = baseURL?.trimmingCharacters(in: .whitespacesAndNewlines)
     if provider == .custom, trimmedBaseURL?.isEmpty ?? true {
-      showToast("Custom provider needs a domain")
+      showToast("It needs an address first")
       return
     }
 
@@ -2471,10 +2471,10 @@ final class AppState: ObservableObject {
         availableModels: resolvedModels,
         baseURL: trimmedBaseURL
       )
-      showToast("\(provider.rawValue.capitalized) credential added")
+      showToast("The key is added")
       await refreshAIWorkflows()
     } catch {
-      showError(title: "Failed to add credential", message: error.localizedDescription)
+      showError(title: "The key could not be added", message: error.localizedDescription)
       await refreshAIWorkflows()
     }
   }
@@ -2532,7 +2532,7 @@ final class AppState: ObservableObject {
       if !enabled { forgetVoiceTranscriptionSource(ifKey: id) }
       await refreshAIWorkflows()
     } catch {
-      showError(title: "Failed to update credential", message: error.localizedDescription)
+      showError(title: "The key could not be changed", message: error.localizedDescription)
     }
   }
 
@@ -2541,7 +2541,7 @@ final class AppState: ObservableObject {
       _ = try await aiWorkflowService.updateCredential(id: id, modelPreference: modelPreference)
       await refreshAIWorkflows()
     } catch {
-      showError(title: "Failed to update credential model", message: error.localizedDescription)
+      showError(title: "The model could not be changed", message: error.localizedDescription)
     }
   }
 
@@ -2549,10 +2549,10 @@ final class AppState: ObservableObject {
     do {
       try await aiWorkflowService.deleteCredential(id: id)
       forgetVoiceTranscriptionSource(ifKey: id)
-      showToast("Credential deleted")
+      showToast("The key is removed")
       await refreshAIWorkflows()
     } catch {
-      showError(title: "Failed to delete credential", message: error.localizedDescription)
+      showError(title: "The key could not be removed", message: error.localizedDescription)
     }
   }
 
@@ -2626,7 +2626,7 @@ final class AppState: ObservableObject {
       try await aiWorkflowService.saveSettings(updated)
       await refreshAIWorkflows()
     } catch {
-      showError(title: "Failed to save AI settings", message: error.localizedDescription)
+      showError(title: "The AI settings could not be saved", message: error.localizedDescription)
     }
   }
 
@@ -2713,7 +2713,7 @@ final class AppState: ObservableObject {
       try await aiWorkflowService.saveSettings(updated)
       aiSettings = updated
     } catch {
-      showError(title: "Failed to save stand-up length", message: error.localizedDescription)
+      showError(title: "The length could not be saved", message: error.localizedDescription)
     }
   }
 
@@ -2724,9 +2724,9 @@ final class AppState: ObservableObject {
     do {
       try await aiWorkflowService.saveSettings(updated)
       aiSettings = updated
-      showToast("Stand-up format saved")
+      showToast("Your format is kept")
     } catch {
-      showError(title: "Failed to save stand-up format", message: error.localizedDescription)
+      showError(title: "The format could not be saved", message: error.localizedDescription)
     }
   }
 
@@ -2752,7 +2752,7 @@ final class AppState: ObservableObject {
       standupWrittenByModel = draft.writtenByModel
       pendingStandupDraft = draft
     } catch {
-      showError(title: "Stand-up generation failed", message: error.localizedDescription)
+      showError(title: "The stand-up could not be written", message: error.localizedDescription)
     }
   }
 
@@ -2783,7 +2783,7 @@ final class AppState: ObservableObject {
         await rememberStandupAsk(trimmed)
       }
     } catch {
-      showError(title: "Couldn't revise the stand-up", message: error.localizedDescription)
+      showError(title: "The stand-up could not be changed", message: error.localizedDescription)
     }
   }
 
@@ -2886,7 +2886,7 @@ final class AppState: ObservableObject {
       showToast(standupSaveToJournal ? "Stand-up saved to your journal" : "Stand-up saved")
       return true
     } catch {
-      showError(title: "Failed to save the stand-up", message: error.localizedDescription)
+      showError(title: "The stand-up could not be saved", message: error.localizedDescription)
       return false
     }
   }
@@ -2897,7 +2897,7 @@ final class AppState: ObservableObject {
       triggerICloudSync()
       await refreshAIWorkflows()
     } catch {
-      showError(title: "Failed to delete the stand-up", message: error.localizedDescription)
+      showError(title: "The stand-up could not be deleted", message: error.localizedDescription)
     }
   }
 
@@ -2983,7 +2983,7 @@ final class AppState: ObservableObject {
   func submitAIQuickCapture(input: String, credentialID: String) async -> Bool {
     let trimmedInput = input.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmedInput.isEmpty else {
-      showToast("Quick capture cannot be empty")
+      showToast("Write something first")
       return false
     }
 
@@ -3001,7 +3001,7 @@ final class AppState: ObservableObject {
           originalInput: trimmedInput,
           classification: classification
         )
-        showToast("Review AI capture before saving")
+        showToast("Look at it before it is added")
         await refreshAIWorkflows()
         return false
       }
@@ -3029,7 +3029,7 @@ final class AppState: ObservableObject {
       await refreshAIWorkflows()
       return saved
     } catch {
-      showError(title: "Failed to save AI capture", message: error.localizedDescription)
+      showError(title: "What was found could not be added", message: error.localizedDescription)
       await refreshAIWorkflows()
       return false
     }
@@ -3044,7 +3044,7 @@ final class AppState: ObservableObject {
     case .tasks:
       let validTasks = classification.tasks.filter { !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
       guard !validTasks.isEmpty else {
-        showToast("AI capture did not include any tasks")
+        showToast("There was no task in it")
         return false
       }
 
@@ -3080,13 +3080,13 @@ final class AppState: ObservableObject {
 
     case .journal:
       guard let draft = classification.journal else {
-        showToast("AI capture did not include a journal entry")
+        showToast("There was nothing for the journal in it")
         return false
       }
 
       let content = draft.content.trimmingCharacters(in: .whitespacesAndNewlines)
       guard !content.isEmpty else {
-        showToast("AI capture did not include journal content")
+        showToast("There was nothing for the journal in it")
         return false
       }
 
@@ -3106,7 +3106,7 @@ final class AppState: ObservableObject {
         userId: nil
       )
       try await createJournalEntry(entry)
-      showToast("Journal entry created")
+      showToast("Saved in your journal")
       await refreshCoreWorkflowData()
       return true
     }
@@ -3253,7 +3253,7 @@ final class AppState: ObservableObject {
     } catch {
       let message = error.localizedDescription
       coreWorkflowState = .failed(message: message)
-      showError(title: "Data load failed", message: message)
+      showError(title: "Your data could not be loaded", message: message)
     }
   }
 
@@ -3348,7 +3348,7 @@ final class AppState: ObservableObject {
   ) async -> Bool {
     let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmedTitle.isEmpty else {
-      showToast("Task title cannot be empty")
+      showToast("It needs a name")
       return false
     }
 
@@ -3384,11 +3384,11 @@ final class AppState: ObservableObject {
 
     do {
       try await createTask(task)
-      showToast("Task created")
+      showToast("Task added")
       await refreshCoreWorkflowData()
       return true
     } catch {
-      showError(title: "Failed to create task", message: error.localizedDescription)
+      showError(title: "The task could not be added", message: error.localizedDescription)
       return false
     }
   }
@@ -3408,7 +3408,7 @@ final class AppState: ObservableObject {
     guard let existing = tasks.first(where: { $0.id == id }) else { return false }
     let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmedTitle.isEmpty else {
-      showToast("Task title cannot be empty")
+      showToast("It needs a name")
       return false
     }
 
@@ -3438,11 +3438,11 @@ final class AppState: ObservableObject {
 
     do {
       try await saveTask(updated)
-      showToast("Task updated")
+      showToast("Task changed")
       await refreshCoreWorkflowData()
       return true
     } catch {
-      showError(title: "Failed to update task", message: error.localizedDescription)
+      showError(title: "The task could not be changed", message: error.localizedDescription)
       return false
     }
   }
@@ -3467,7 +3467,7 @@ final class AppState: ObservableObject {
 
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to update task", message: error.localizedDescription)
+      showError(title: "The task could not be changed", message: error.localizedDescription)
     }
   }
 
@@ -3478,7 +3478,7 @@ final class AppState: ObservableObject {
       showToast("Task deleted")
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to delete task", message: error.localizedDescription)
+      showError(title: "The task could not be deleted", message: error.localizedDescription)
     }
   }
 
@@ -3488,7 +3488,7 @@ final class AppState: ObservableObject {
       try await createTask(task)
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to restore task", message: error.localizedDescription)
+      showError(title: "The task could not be brought back", message: error.localizedDescription)
     }
   }
 
@@ -3525,7 +3525,7 @@ final class AppState: ObservableObject {
       selectedTaskIDs.removeAll()
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to update tasks", message: error.localizedDescription)
+      showError(title: "The tasks could not be changed", message: error.localizedDescription)
     }
   }
 
@@ -3541,7 +3541,7 @@ final class AppState: ObservableObject {
       selectedTaskIDs.removeAll()
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to delete tasks", message: error.localizedDescription)
+      showError(title: "The tasks could not be deleted", message: error.localizedDescription)
     }
   }
 
@@ -3565,7 +3565,7 @@ final class AppState: ObservableObject {
       try await saveTask(updated)
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to add subtask", message: error.localizedDescription)
+      showError(title: "The step could not be added", message: error.localizedDescription)
     }
   }
 
@@ -3582,7 +3582,7 @@ final class AppState: ObservableObject {
       try await saveTask(updated)
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to update subtask", message: error.localizedDescription)
+      showError(title: "The step could not be changed", message: error.localizedDescription)
     }
   }
 
@@ -3606,7 +3606,7 @@ final class AppState: ObservableObject {
       try await saveTask(updated)
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to add comment", message: error.localizedDescription)
+      showError(title: "The comment could not be added", message: error.localizedDescription)
     }
   }
 
@@ -3628,7 +3628,7 @@ final class AppState: ObservableObject {
       try await saveTask(updated)
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to update comment", message: error.localizedDescription)
+      showError(title: "The comment could not be changed", message: error.localizedDescription)
     }
   }
 
@@ -3646,7 +3646,7 @@ final class AppState: ObservableObject {
       try await saveTask(updated)
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to delete comment", message: error.localizedDescription)
+      showError(title: "The comment could not be deleted", message: error.localizedDescription)
     }
   }
 
@@ -3654,7 +3654,7 @@ final class AppState: ObservableObject {
   func createProject(name: String, description: String, color: String) async -> ProjectEntity? {
     let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmedName.isEmpty else {
-      showToast("Project name cannot be empty")
+      showToast("It needs a name")
       return nil
     }
 
@@ -3673,11 +3673,11 @@ final class AppState: ObservableObject {
 
     do {
       try await createProject(project)
-      showToast("Project created")
+      showToast("Project added")
       await refreshCoreWorkflowData()
       return project
     } catch {
-      showError(title: "Failed to create project", message: error.localizedDescription)
+      showError(title: "The project could not be added", message: error.localizedDescription)
       return nil
     }
   }
@@ -3694,7 +3694,7 @@ final class AppState: ObservableObject {
       showToast(updated.archived ? "Project archived" : "Project unarchived")
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to update project", message: error.localizedDescription)
+      showError(title: "The project could not be changed", message: error.localizedDescription)
     }
   }
 
@@ -3707,7 +3707,7 @@ final class AppState: ObservableObject {
     guard let existing = projects.first(where: { $0.id == id }) else { return }
     let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmedName.isEmpty else {
-      showToast("Project name cannot be empty")
+      showToast("It needs a name")
       return
     }
 
@@ -3719,10 +3719,10 @@ final class AppState: ObservableObject {
 
     do {
       try await saveProject(updated)
-      showToast("Project updated")
+      showToast("Project changed")
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to update project", message: error.localizedDescription)
+      showError(title: "The project could not be changed", message: error.localizedDescription)
     }
   }
 
@@ -3732,7 +3732,7 @@ final class AppState: ObservableObject {
       showToast("Project deleted")
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to delete project", message: error.localizedDescription)
+      showError(title: "The project could not be deleted", message: error.localizedDescription)
     }
   }
 
@@ -3746,7 +3746,7 @@ final class AppState: ObservableObject {
   ) async -> Bool {
     let trimmedContent = content.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmedContent.isEmpty else {
-      showToast("Journal content cannot be empty")
+      showToast("Nothing to save yet")
       return false
     }
 
@@ -3768,11 +3768,11 @@ final class AppState: ObservableObject {
 
     do {
       try await createJournalEntry(entry)
-      showToast("Journal entry created")
+      showToast("Saved in your journal")
       await refreshCoreWorkflowData()
       return true
     } catch {
-      showError(title: "Failed to create journal entry", message: error.localizedDescription)
+      showError(title: "The entry could not be saved", message: error.localizedDescription)
       return false
     }
   }
@@ -3788,7 +3788,7 @@ final class AppState: ObservableObject {
       try await saveJournalEntry(updated)
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to update journal entry", message: error.localizedDescription)
+      showError(title: "The entry could not be changed", message: error.localizedDescription)
     }
   }
 
@@ -3802,7 +3802,7 @@ final class AppState: ObservableObject {
     guard let existing = journalEntries.first(where: { $0.id == id }) else { return }
     let trimmedContent = content.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmedContent.isEmpty else {
-      showToast("Journal content cannot be empty")
+      showToast("Nothing to save yet")
       return
     }
 
@@ -3815,10 +3815,10 @@ final class AppState: ObservableObject {
 
     do {
       try await saveJournalEntry(updated)
-      showToast("Journal entry updated")
+      showToast("Journal entry changed")
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to update journal entry", message: error.localizedDescription)
+      showError(title: "The entry could not be changed", message: error.localizedDescription)
     }
   }
 
@@ -3828,14 +3828,14 @@ final class AppState: ObservableObject {
       showToast("Journal entry deleted")
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to delete journal entry", message: error.localizedDescription)
+      showError(title: "The entry could not be deleted", message: error.localizedDescription)
     }
   }
 
   func createGoal(title: String, target: Double, type: GoalType, priority: GoalPriority) async {
     let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmedTitle.isEmpty else {
-      showToast("Goal title cannot be empty")
+      showToast("It needs a name")
       return
     }
 
@@ -3875,10 +3875,10 @@ final class AppState: ObservableObject {
 
     do {
       try await createGoal(goal)
-      showToast("Goal created")
+      showToast("Goal added")
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to create goal", message: error.localizedDescription)
+      showError(title: "The goal could not be added", message: error.localizedDescription)
     }
   }
 
@@ -3900,7 +3900,7 @@ final class AppState: ObservableObject {
       try await saveGoal(updated)
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to update goal", message: error.localizedDescription)
+      showError(title: "The goal could not be changed", message: error.localizedDescription)
     }
   }
 
@@ -3910,7 +3910,7 @@ final class AppState: ObservableObject {
       showToast("Goal deleted")
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to delete goal", message: error.localizedDescription)
+      showError(title: "The goal could not be deleted", message: error.localizedDescription)
     }
   }
 
@@ -3938,7 +3938,7 @@ final class AppState: ObservableObject {
   func createGoal(_ draft: GoalDraft, id: String = UUID().uuidString) async {
     let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !title.isEmpty else {
-      showToast("Goal title cannot be empty")
+      showToast("It needs a name")
       return
     }
 
@@ -3971,10 +3971,10 @@ final class AppState: ObservableObject {
 
     do {
       try await createGoal(goal)
-      showToast("Goal created")
+      showToast("Goal added")
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to create goal", message: error.localizedDescription)
+      showError(title: "The goal could not be added", message: error.localizedDescription)
     }
   }
 
@@ -3982,7 +3982,7 @@ final class AppState: ObservableObject {
     guard var goal = goals.first(where: { $0.id == id }) else { return }
     let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !title.isEmpty else {
-      showToast("Goal title cannot be empty")
+      showToast("It needs a name")
       return
     }
     let now = Date()
@@ -3991,7 +3991,7 @@ final class AppState: ObservableObject {
     goal.config = draft.apply(to: goal.config, now: now)
     goal.progress.target = max(goal.config.targetCount ?? 1, 1)
     goal.updatedAt = now
-    await persistGoal(goal, failureTitle: "Failed to update goal")
+    await persistGoal(goal, failureTitle: "The goal could not be changed")
   }
 
   /// Takes the goal off the hook until next week starts: it shows as paused, not behind.
@@ -4000,14 +4000,14 @@ final class AppState: ObservableObject {
     let week = Calendar.current.dateInterval(of: .weekOfYear, for: now)
     goal.config.pausedUntil = week?.end ?? now.addingTimeInterval(7 * 86_400)
     goal.updatedAt = now
-    await persistGoal(goal, failureTitle: "Failed to pause goal")
+    await persistGoal(goal, failureTitle: "The goal could not be paused")
   }
 
   func resumeGoal(id: String) async {
     guard var goal = goals.first(where: { $0.id == id }), goal.config.pausedUntil != nil else { return }
     goal.config.pausedUntil = nil
     goal.updatedAt = Date()
-    await persistGoal(goal, failureTitle: "Failed to resume goal")
+    await persistGoal(goal, failureTitle: "The goal could not go on")
   }
 
   /// Logs progress by hand, such as kilometres run. Works on any goal; automatic sources add to it.
@@ -4016,21 +4016,21 @@ final class AppState: ObservableObject {
     let trimmedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
     goal.config.checkIns = (goal.config.checkIns ?? []) + [GoalCheckIn(date: date, amount: amount, note: trimmedNote)]
     goal.updatedAt = Date()
-    await persistGoal(goal, failureTitle: "Failed to check in")
+    await persistGoal(goal, failureTitle: "That could not be logged")
   }
 
   func removeGoalCheckIn(goalID: String, checkInID: String) async {
     guard var goal = goals.first(where: { $0.id == goalID }) else { return }
     goal.config.checkIns = goal.config.checkIns?.filter { $0.id != checkInID }
     goal.updatedAt = Date()
-    await persistGoal(goal, failureTitle: "Failed to remove check-in")
+    await persistGoal(goal, failureTitle: "It could not be taken away")
   }
 
   func setGoalStatus(id: String, status: GoalStatus) async {
     guard var goal = goals.first(where: { $0.id == id }) else { return }
     goal.status = status
     goal.updatedAt = Date()
-    await persistGoal(goal, failureTitle: "Failed to update goal")
+    await persistGoal(goal, failureTitle: "The goal could not be changed")
   }
 
   private func persistGoal(_ goal: GoalEntity, failureTitle: String) async {
@@ -4064,7 +4064,7 @@ final class AppState: ObservableObject {
   func createRoutine(title: String, schedule: RoutineSchedule, timeOfDay: RoutineTimeOfDay) async {
     let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmedTitle.isEmpty else {
-      showToast("Routine name cannot be empty")
+      showToast("It needs a name")
       return
     }
 
@@ -4078,7 +4078,7 @@ final class AppState: ObservableObject {
       createdAt: now,
       updatedAt: now
     )
-    await mutateLocalData(failureTitle: "Failed to create routine") { repositories in
+    await mutateLocalData(failureTitle: "The routine could not be added") { repositories in
       try repositories.routines.save(routine)
     }
   }
@@ -4087,11 +4087,11 @@ final class AppState: ObservableObject {
     var updated = routine
     updated.title = routine.title.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !updated.title.isEmpty else {
-      showToast("Routine name cannot be empty")
+      showToast("It needs a name")
       return
     }
     updated.updatedAt = Date()
-    await mutateLocalData(failureTitle: "Failed to update routine") { repositories in
+    await mutateLocalData(failureTitle: "The routine could not be changed") { repositories in
       try repositories.routines.save(updated)
     }
   }
@@ -4100,13 +4100,13 @@ final class AppState: ObservableObject {
     guard var routine = routines.first(where: { $0.id == id }) else { return }
     routine.archived = archived
     routine.updatedAt = Date()
-    await mutateLocalData(failureTitle: "Failed to update routine") { repositories in
+    await mutateLocalData(failureTitle: "The routine could not be changed") { repositories in
       try repositories.routines.save(routine)
     }
   }
 
   func deleteRoutine(id: String) async {
-    await mutateLocalData(failureTitle: "Failed to delete routine") { repositories in
+    await mutateLocalData(failureTitle: "The routine could not be deleted") { repositories in
       try repositories.routineChecks.deleteAll(routineId: id)
       try repositories.workouts.deleteAll(routineId: id)
       try repositories.routines.delete(id: id)
@@ -4132,7 +4132,7 @@ final class AppState: ObservableObject {
     let id = RoutineCheckEntity.id(routineId: routineID, day: day)
     let existing = routineChecks.first(where: { $0.id == id })
 
-    await mutateLocalData(failureTitle: "Failed to update routine") { repositories in
+    await mutateLocalData(failureTitle: "The routine could not be changed") { repositories in
       if existing?.status == status {
         try repositories.routineChecks.delete(id: id)
       } else {
@@ -4223,7 +4223,7 @@ final class AppState: ObservableObject {
       try await saveTask(task)
       await refreshCoreWorkflowData()
     } catch {
-      showError(title: "Failed to update task", message: error.localizedDescription)
+      showError(title: "The task could not be changed", message: error.localizedDescription)
     }
   }
 
@@ -4575,13 +4575,13 @@ final class AppState: ObservableObject {
     guard var goal = goals.first(where: { $0.id == id }) else { return }
     goal.config.pausedUntil = date
     goal.updatedAt = Date()
-    await persistGoal(goal, failureTitle: "Failed to update goal")
+    await persistGoal(goal, failureTitle: "The goal could not be changed")
   }
 
   func removeFocusBlocks(ids: [String]) async {
     let present = ids.filter { id in focusBlocks.contains { $0.id == id } }
     guard !present.isEmpty else { return }
-    await mutateLocalData(failureTitle: "Failed to remove focus blocks") { repositories in
+    await mutateLocalData(failureTitle: "The focus time could not be taken away") { repositories in
       for id in present { try repositories.focusBlocks.delete(id: id) }
     }
   }
@@ -4637,7 +4637,7 @@ final class AppState: ObservableObject {
         pendingPhotoCapture = PhotoCapturePreview(photoCount: photos.count, items: items)
       }
     } catch {
-      showError(title: "Could not read the photo", message: error.localizedDescription)
+      showError(title: "The photo could not be read", message: error.localizedDescription)
     }
     await refreshAIWorkflows()
   }
@@ -4757,7 +4757,7 @@ final class AppState: ObservableObject {
       createdAt: now,
       updatedAt: now
     )
-    await mutateLocalData(failureTitle: "Failed to plan focus block") { repositories in
+    await mutateLocalData(failureTitle: "The focus time could not be booked") { repositories in
       try repositories.focusBlocks.save(block)
     }
   }
@@ -4837,7 +4837,7 @@ final class AppState: ObservableObject {
     started.pausedSeconds = 0
     started.updatedAt = now
     let session = started
-    await mutateLocalData(failureTitle: "Failed to start focus") { repositories in
+    await mutateLocalData(failureTitle: "The focus could not be started") { repositories in
       if let previous { try repositories.focusBlocks.save(previous) }
       try repositories.focusBlocks.save(session)
     }
@@ -4852,7 +4852,7 @@ final class AppState: ObservableObject {
     block.end = block.end.addingTimeInterval(target - planned)
     block.updatedAt = Date()
     let changed = block
-    await mutateLocalData(failureTitle: "Failed to change focus length") { repositories in
+    await mutateLocalData(failureTitle: "The length could not be changed") { repositories in
       try repositories.focusBlocks.save(changed)
     }
   }
@@ -4864,7 +4864,7 @@ final class AppState: ObservableObject {
     block.title = newTitle
     block.updatedAt = Date()
     let renamed = block
-    await mutateLocalData(failureTitle: "Failed to rename focus") { repositories in
+    await mutateLocalData(failureTitle: "The focus could not be renamed") { repositories in
       try repositories.focusBlocks.save(renamed)
     }
     if renamed.status == .done { await recordFocusOnTask(renamed) }
@@ -4878,7 +4878,7 @@ final class AppState: ObservableObject {
     block.taskIds = taskId.map { [$0] } ?? []
     block.updatedAt = Date()
     let linked = block
-    await mutateLocalData(failureTitle: "Failed to link focus") { repositories in
+    await mutateLocalData(failureTitle: "The focus could not be linked") { repositories in
       try repositories.focusBlocks.save(linked)
     }
     if let previousTask { await removeFocusRecord(blockID: id, fromTask: previousTask) }
@@ -4890,7 +4890,7 @@ final class AppState: ObservableObject {
     block.journalEntryId = entryId
     block.updatedAt = Date()
     let linked = block
-    await mutateLocalData(failureTitle: "Failed to link focus") { repositories in
+    await mutateLocalData(failureTitle: "The focus could not be linked") { repositories in
       try repositories.focusBlocks.save(linked)
     }
   }
@@ -4944,7 +4944,7 @@ final class AppState: ObservableObject {
     }
     block.updatedAt = Date()
     let edited = block
-    await mutateLocalData(failureTitle: "Failed to save focus session") { repositories in
+    await mutateLocalData(failureTitle: "The focus could not be saved") { repositories in
       try repositories.focusBlocks.save(edited)
     }
     if edited.status == .done { await recordFocusOnTask(edited) }
@@ -4996,7 +4996,7 @@ final class AppState: ObservableObject {
     block.pausedAt = now
     block.updatedAt = now
     let paused = block
-    await mutateLocalData(failureTitle: "Failed to pause focus") { repositories in
+    await mutateLocalData(failureTitle: "The focus could not be paused") { repositories in
       try repositories.focusBlocks.save(paused)
     }
   }
@@ -5011,7 +5011,7 @@ final class AppState: ObservableObject {
     block.status = .running
     block.updatedAt = now
     let resumed = block
-    await mutateLocalData(failureTitle: "Failed to resume focus") { repositories in
+    await mutateLocalData(failureTitle: "The focus could not go on") { repositories in
       try repositories.focusBlocks.save(resumed)
     }
   }
@@ -5019,7 +5019,7 @@ final class AppState: ObservableObject {
   func finishFocusBlock(id: String, now: Date = Date()) async {
     guard let block = focusBlocks.first(where: { $0.id == id }), block.isActive else { return }
     let done = finished(block, now: now)
-    await mutateLocalData(failureTitle: "Failed to finish focus") { repositories in
+    await mutateLocalData(failureTitle: "The focus could not be finished") { repositories in
       try repositories.focusBlocks.save(done)
     }
     await recordFocusOnTask(done)
@@ -5028,7 +5028,7 @@ final class AppState: ObservableObject {
   /// Deletes a session and offers to bring it back for a few seconds.
   func deleteFocusBlock(id: String) async {
     guard let deleted = focusBlocks.first(where: { $0.id == id }) else { return }
-    await mutateLocalData(failureTitle: "Failed to delete focus block") { repositories in
+    await mutateLocalData(failureTitle: "The focus could not be deleted") { repositories in
       try repositories.focusBlocks.delete(id: id)
     }
     if let taskId = deleted.taskId { await removeFocusRecord(blockID: id, fromTask: taskId) }
@@ -5044,7 +5044,7 @@ final class AppState: ObservableObject {
       restored = finished(restored, now: Date())
     }
     let saved = restored
-    await mutateLocalData(failureTitle: "Failed to restore focus session") { repositories in
+    await mutateLocalData(failureTitle: "The focus could not be brought back") { repositories in
       try repositories.focusBlocks.save(saved)
     }
     await recordFocusOnTask(saved)
@@ -5138,7 +5138,7 @@ final class AppState: ObservableObject {
     var review = review
     review.updatedAt = now
     guard settings.backendProfile == .sqliteLocal else {
-      showError(title: "Couldn't save the weekly review", message: Self.routinesNeedLocalStorageMessage)
+      showError(title: "The review could not be saved", message: Self.routinesNeedLocalStorageMessage)
       return false
     }
     do {
@@ -5150,7 +5150,7 @@ final class AppState: ObservableObject {
       triggerICloudSync()
       return true
     } catch {
-      showError(title: "Couldn't save the weekly review", message: error.localizedDescription)
+      showError(title: "The review could not be saved", message: error.localizedDescription)
       return false
     }
   }
@@ -5236,10 +5236,10 @@ final class AppState: ObservableObject {
   func runDatabaseIntegrityCheck() async {
     do {
       databaseIntegrityCheckResult = try sqliteBackendAdapter.runQuickIntegrityCheck()
-      showToast("Integrity check: \(databaseIntegrityCheckResult)")
+      showToast(databaseIntegrityCheckResult.lowercased() == "ok" ? "Your data is sound" : "Something is damaged: \(databaseIntegrityCheckResult)")
     } catch {
       databaseIntegrityCheckResult = "failed"
-      showError(title: "Integrity check failed", message: error.localizedDescription)
+      showError(title: "The data could not be checked", message: error.localizedDescription)
     }
 
     await refreshDatabaseManagement()

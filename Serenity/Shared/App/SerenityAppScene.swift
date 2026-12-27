@@ -71,30 +71,6 @@ struct SerenityAppScene: View {
     .alert(item: $appState.activeAlert) { alert in
       Alert(title: Text(alert.title), message: Text(alert.message), dismissButton: .default(Text("OK")))
     }
-    // The Mac and iPad draw these over their own window.
-    .sheet(isPresented: Binding(get: { isCompactLayout && appState.isGlobalSearchPresented }, set: { appState.isGlobalSearchPresented = $0 }), onDismiss: {
-      appState.closeGlobalSearch()
-    }) {
-      GlobalSearchSheet()
-        .environmentObject(appState)
-        .environment(\.serenityCompactLayout, isCompactLayout)
-    }
-    .sheet(isPresented: onPhone($appState.isInboxTriagePresented)) {
-      InboxTriageSheet()
-        .environmentObject(appState)
-    }
-    .sheet(isPresented: onPhone($appState.isShutdownPresented)) {
-      ShutdownSheet()
-        .environmentObject(appState)
-        .environment(\.serenityCompactLayout, isCompactLayout)
-    }
-    .sheet(isPresented: onPhone($appState.isHelpCenterPresented), onDismiss: {
-      appState.closeHelpCenter()
-    }) {
-      HelpCenterSheet()
-        .environmentObject(appState)
-        .environment(\.serenityCompactLayout, isCompactLayout)
-    }
     .task {
       await bootstrap()
     }
@@ -102,10 +78,6 @@ struct SerenityAppScene: View {
       activateApplicationIfNeeded()
       AppLogger.info("Native shell loaded")
     }
-  }
-
-  private func onPhone(_ isShown: Binding<Bool>) -> Binding<Bool> {
-    Binding(get: { isCompactLayout && isShown.wrappedValue }, set: { isShown.wrappedValue = $0 })
   }
 
   @MainActor
@@ -1495,26 +1467,11 @@ private struct LocalLockOverlayView: View {
   @FocusState private var passwordFieldFocused: Bool
 
   private static let missesBeforePassword = 3
-  /// How far down the space under the greeting the ring and the password field are centred. High
-  /// enough on touch screens to clear the keyboard, so the field need not move for it.
-#if os(macOS)
-  private static let entryPosition: CGFloat = 0.5
-#else
-  private static let entryPosition: CGFloat = 0.3
-#endif
 
   var body: some View {
     Group { if compactLayout { phoneBody } else { deskBody } }
     .onChange(of: isInFront, initial: true) { promptOnce() }
-    .onChange(of: isUnlocked) { _, unlocked in
-      // Locked again while the last unlock was still fading out.
-      guard !unlocked else { return }
-      autoPrompt.reset()
-      misses = 0
-      lastTryMissed = false
-      prefersPassword = false
-      promptOnce()
-    }
+    .onChange(of: isUnlocked) { _, unlocked in startOver(unlocked) }
   }
 
   // MARK: Mac and iPad
@@ -1630,47 +1587,35 @@ private struct LocalLockOverlayView: View {
 
   private func forgot() {
     appState.setSection(.settings)
-    appState.showToast("Open Settings to reset your local lock password.")
+    appState.showToast("A new password can be set in Settings, once it is open")
+  }
+
+  private func startOver(_ unlocked: Bool) {
+    // Locked again while the last unlock was still fading out.
+    guard !unlocked else { return }
+    autoPrompt.reset()
+    misses = 0
+    lastTryMissed = false
+    prefersPassword = false
+    promptOnce()
   }
 
   // MARK: iPhone
 
+  @ViewBuilder
   private var phoneBody: some View {
-    GeometryReader { proxy in
-      VStack(alignment: .leading, spacing: 0) {
-        TimelineView(.everyMinute) { context in
-          GreetingBlock(
-            now: context.date,
-            sentence: "Your day is locked.",
-            titleFont: .system(size: 34, weight: .bold)
-          )
-        }
-        .padding(.leading, SerenityContentDensity.from(width: proxy.size.width).contentPadding)
-        .padding(.top, 16)
-
-        ZStack(alignment: Alignment(horizontal: .center, vertical: .lockEntry)) {
-          Color.clear
-            .alignmentGuide(.lockEntry) { $0.height * Self.entryPosition }
-          VStack(spacing: 14) {
-            if showsPassword {
-              passwordEntry
-            } else if checkedBiometry {
-              ringEntry
-            }
-            if let warning = lockoutMessage ?? attemptsWarning {
-              Label(warning, systemImage: "exclamationmark.triangle")
-                .font(.system(size: 13))
-                .foregroundStyle(SerenityPalette.attention)
-                .multilineTextAlignment(.center)
-            }
-          }
-        }
-        .padding(.horizontal, SerenityContentDensity.from(width: proxy.size.width).contentPadding)
-      }
-      .padding(.bottom, 16)
-    }
-    .ignoresSafeArea(.keyboard)
-    .background { SerenityPalette.windowBackground.ignoresSafeArea() }
+#if os(iOS)
+    PhoneLockFace(
+      isReading: isUnlockingWithBiometrics, isUnlocked: isUnlocked, hasMissed: lastTryMissed, shakes: shakes, usesFace: biometry == .faceID,
+      prompt: ringPrompt, ringLabel: isUnlocked ? "Unlocked" : "\(biometryName) to open", showsPassword: checkedBiometry ? showsPassword : nil,
+      warning: lockoutMessage ?? attemptsWarning, password: $password, reveals: $revealPassword, isTyping: $passwordFieldFocused,
+      isChecking: isUnlockingWithPassword, takesNoPassword: isLockedOut || isUnlockingWithPassword || isUnlocked, canOpen: !unlockDisabled,
+      sensorTitle: isBiometricAvailable ? biometricButtonTitle : nil,
+      useSensor: unlockWithBiometrics, usePassword: { prefersPassword = true }, open: unlockWithPassword,
+      backToSensor: useBiometrics,
+      forgot: forgot
+    )
+#endif
   }
 
   private var isInFront: Bool {
@@ -1692,45 +1637,6 @@ private struct LocalLockOverlayView: View {
 
   // MARK: Ring
 
-  private var ringEntry: some View {
-    VStack(spacing: 14) {
-      Button(action: unlockWithBiometrics) {
-        ring
-      }
-      .buttonStyle(LockRingButtonStyle())
-      .hoverCursor(.pointingHand)
-      .disabled(isUnlockingWithBiometrics || isUnlocked)
-      .accessibilityLabel(isUnlocked ? "Unlocked" : "\(biometryName) to open")
-      .alignmentGuide(.lockEntry) { $0[VerticalAlignment.center] }
-      .onHover { ringHovered = $0 }
-      .onDisappear { ringHovered = false }
-
-      VStack(spacing: 3) {
-        Text(ringPrompt)
-          .font(.system(size: compactLayout ? 15 : 17, weight: .medium))
-          .contentTransition(.opacity)
-          .animation(readingAnimation, value: isUnlockingWithBiometrics)
-        Button {
-          prefersPassword = true
-        } label: {
-#if os(macOS)
-          Text("or press Return for your password")
-#else
-          Text("Use password")
-            .frame(minHeight: SerenityTouchMetrics.minimumTarget)
-            .contentShape(Rectangle())
-#endif
-        }
-        .buttonStyle(.plain)
-        .font(.system(size: compactLayout ? 15 : 12))
-        .foregroundStyle(SerenityPalette.textSecondary)
-        .keyboardShortcut(.defaultAction)
-        .hoverCursor(.pointingHand)
-      }
-      .opacity(isUnlocked ? 0 : 1)
-    }
-  }
-
   /// Only the system prompt reads a finger or face; without one the ring is a button and says so.
   private var ringPrompt: String {
     if isUnlockingWithBiometrics { return "\(biometryName) to open" }
@@ -1745,31 +1651,6 @@ private struct LocalLockOverlayView: View {
     reduceMotion ? nil : .easeOut(duration: 0.2)
   }
 
-  private var ringTint: Color {
-    if isUnlocked { return SerenityPalette.routineAccent }
-    if lastTryMissed { return SerenityPalette.attention }
-    return ringHovered && !isUnlockingWithBiometrics ? SerenityPalette.textSecondary : SerenityPalette.border
-  }
-
-  private var ring: some View {
-    let side: CGFloat = compactLayout ? 72 : 120
-    return ZStack {
-      Circle().strokeBorder(ringTint, lineWidth: 1.5)
-      if isUnlockingWithBiometrics && !isUnlocked {
-        readingArc(SerenityPalette.accent)
-      }
-      Image(systemName: isUnlocked ? "checkmark" : biometry == .faceID ? "faceid" : "touchid")
-        .font(.system(size: side * (isUnlocked ? 0.36 : 0.46), weight: .light))
-        .foregroundStyle(isUnlocked ? SerenityPalette.routineAccent : SerenityPalette.textPrimary)
-    }
-    .frame(width: side, height: side)
-    .contentShape(Circle())
-    // Inside the shake, which keeps its own timing.
-    .animation(readingAnimation, value: isUnlockingWithBiometrics)
-    .modifier(LockShake(animatableData: shakes))
-    .animation(.easeOut(duration: 0.2), value: isUnlocked)
-  }
-
   private func readingArc(_ colour: Color) -> some View {
     TimelineView(.animation(minimumInterval: 1 / 30, paused: reduceMotion)) { context in
       Circle()
@@ -1778,80 +1659,6 @@ private struct LocalLockOverlayView: View {
         .stroke(colour, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
         .rotationEffect(.degrees(reduceMotion ? -90 : context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 2.6) / 2.6 * 360))
     }
-  }
-
-  // MARK: Password
-
-  private var passwordEntry: some View {
-    VStack(spacing: 14) {
-      HStack(spacing: 10) {
-        Image(systemName: "key")
-          .foregroundStyle(SerenityPalette.textSecondary)
-          .accessibilityHidden(true)
-        Group {
-          if revealPassword {
-            TextField("Password", text: $password)
-          } else {
-            SecureField("Password", text: $password)
-          }
-        }
-        .textFieldStyle(.plain)
-        .focused($passwordFieldFocused)
-        .submitLabel(.go)
-        .onSubmit(unlockWithPassword)
-
-        iconButton(revealPassword ? "eye.slash" : "eye", label: revealPassword ? "Hide password" : "Show password") {
-          revealPassword.toggle()
-        }
-        if isUnlockingWithPassword {
-          ProgressView()
-            .controlSize(.small)
-            .frame(width: 22, height: 22)
-        } else {
-          iconButton("return", label: "Unlock", action: unlockWithPassword)
-            .disabled(unlockDisabled)
-            .opacity(unlockDisabled ? 0.45 : 1)
-        }
-      }
-      .serenityInputField()
-      .frame(maxWidth: 300)
-      .disabled(isLockedOut || isUnlockingWithPassword || isUnlocked)
-      .onAppear { passwordFieldFocused = true }
-      .alignmentGuide(.lockEntry) { $0[VerticalAlignment.center] }
-
-      HStack(spacing: 18) {
-        if isBiometricAvailable {
-          textButton(biometricButtonTitle, action: useBiometrics)
-          .disabled(isLockedOut || isUnlockingWithPassword || isUnlockingWithBiometrics)
-        }
-        textButton("Forgot your password?", action: forgot)
-      }
-    }
-  }
-
-  private func iconButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Image(systemName: symbol)
-        .font(.system(size: 13, weight: .medium))
-        .foregroundStyle(SerenityPalette.textSecondary)
-        .frame(width: 22, height: 22)
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .hoverCursor(.pointingHand)
-    .accessibilityLabel(label)
-  }
-
-  private func textButton(_ title: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Text(title)
-        .font(.system(size: compactLayout ? 15 : 12))
-        .foregroundStyle(SerenityPalette.textSecondary)
-        .frame(minHeight: compactLayout ? SerenityTouchMetrics.minimumTarget : 0)
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .hoverCursor(.pointingHand)
   }
 
   // MARK: State
@@ -1963,14 +1770,6 @@ private struct LocalLockOverlayView: View {
   }
 }
 
-private extension VerticalAlignment {
-  private enum LockEntry: AlignmentID {
-    static func defaultValue(in context: ViewDimensions) -> CGFloat { context[VerticalAlignment.center] }
-  }
-  /// The middle of the lock screen's ring or password field, whatever is written under it.
-  static let lockEntry = VerticalAlignment(LockEntry.self)
-}
-
 /// The plain style fades a disabled button, and this one is disabled while it shows the tick.
 private struct LockRingButtonStyle: ButtonStyle {
   func makeBody(configuration: Configuration) -> some View {
@@ -1980,7 +1779,7 @@ private struct LockRingButtonStyle: ButtonStyle {
 }
 
 /// One small side-to-side shake per whole step of `animatableData`.
-private struct LockShake: GeometryEffect {
+struct LockShake: GeometryEffect {
   var animatableData: CGFloat
 
   func effectValue(size: CGSize) -> ProjectionTransform {

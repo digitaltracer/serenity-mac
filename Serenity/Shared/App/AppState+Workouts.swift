@@ -64,7 +64,7 @@ extension AppState {
     routine.kind = kind
     if kind == .workout, routine.plan == nil { routine.plan = WorkoutPlan() }
     routine.updatedAt = Date()
-    await mutateWorkoutData(failureTitle: "Failed to update routine") { repositories in
+    await mutateWorkoutData(failureTitle: "The routine could not be changed") { repositories in
       try repositories.routines.save(routine)
     }
   }
@@ -75,7 +75,7 @@ extension AppState {
     change(&plan)
     routine.plan = plan
     routine.updatedAt = Date()
-    await mutateWorkoutData(failureTitle: "Failed to update sessions") { repositories in
+    await mutateWorkoutData(failureTitle: "The sessions could not be changed") { repositories in
       try repositories.routines.save(routine)
     }
   }
@@ -267,14 +267,14 @@ extension AppState {
     // Only today ticks; past days are never backfilled, as with the routine circle.
     let firstSet = updated.hasSets && !wasLogged && updated.day == workoutDayKey(now: now)
     let tick = firstSet ? tickIfNeeded(routineId: updated.routineId, day: updated.day, now: now) : nil
-    await mutateWorkoutData(failureTitle: "Failed to save workout") { repositories in
+    await mutateWorkoutData(failureTitle: "The workout could not be saved") { repositories in
       try repositories.workouts.save(updated)
       if let tick { try repositories.routineChecks.save(tick) }
     }
   }
 
   func deleteWorkout(id: String) async {
-    await mutateWorkoutData(failureTitle: "Failed to delete workout") { repositories in
+    await mutateWorkoutData(failureTitle: "The workout could not be deleted") { repositories in
       try repositories.workouts.delete(id: id)
     }
   }
@@ -317,7 +317,7 @@ extension AppState {
   func saveRoutine(_ routine: RoutineEntity?, title: String, schedule: RoutineSchedule, timeOfDay: RoutineTimeOfDay, kind: RoutineKind, starter: WorkoutStarter? = nil) async -> String? {
     let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !trimmed.isEmpty else {
-      showToast("Routine name cannot be empty")
+      showToast("It needs a name")
       return nil
     }
     let now = Date()
@@ -379,7 +379,7 @@ extension AppState {
       }
     }
     if tick != nil || record != nil {
-      await mutateWorkoutData(failureTitle: "Failed to save the Watch workout") { repositories in
+      await mutateWorkoutData(failureTitle: "The workout from your Watch could not be saved") { repositories in
         if let tick { try repositories.routineChecks.save(tick) }
         if let record { try repositories.workouts.save(record) }
       }
@@ -394,7 +394,7 @@ extension AppState {
           let filled = record.log.watch?.filled(from: sample.numbers) else { return }
     record.log.watch = filled
     record.updatedAt = now
-    await mutateWorkoutData(failureTitle: "Failed to save the Watch workout") { repositories in
+    await mutateWorkoutData(failureTitle: "The workout from your Watch could not be saved") { repositories in
       try repositories.workouts.save(record)
     }
   }
@@ -404,7 +404,7 @@ extension AppState {
     let checkId = RoutineCheckEntity.id(routineId: result.routineId, day: result.day)
     var record = workout(routineId: result.routineId, day: result.day)
     let ours = record?.log.watch?.workoutUUID == result.sampleUUID
-    await mutateWorkoutData(failureTitle: "Failed to undo the Watch tick") { repositories in
+    await mutateWorkoutData(failureTitle: "The tick could not be taken back") { repositories in
       if result.createdTick { try repositories.routineChecks.delete(id: checkId) }
       guard ours, var current = record else { return }
       if result.createdWorkout, !current.hasSets {

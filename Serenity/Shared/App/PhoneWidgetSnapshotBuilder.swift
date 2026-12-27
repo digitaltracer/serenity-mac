@@ -11,6 +11,8 @@ enum PhoneWidgetSnapshotBuilder {
     routines: [RoutineSummary],
     reports: [GoalReport],
     inboxCount: Int,
+    day: PhoneWidgetSnapshot.Day? = nil,
+    theme: String? = nil,
     now: Date = Date(),
     calendar: Calendar = .current
   ) -> PhoneWidgetSnapshot {
@@ -38,12 +40,28 @@ enum PhoneWidgetSnapshotBuilder {
       nextUp: nextUp.rows.map { PhoneWidgetSnapshot.PlanRow(id: $0.id, title: $0.item.title, start: $0.item.start, isFocus: $0.item.kind == .focus) },
       laterCount: nextUp.later?.count ?? 0,
       inboxCount: inboxCount,
-      attentionLine: attention.isEmpty ? nil : attention.joined(separator: " · "),
+      attentionLine: attention.isEmpty ? nil : attention.joined(separator: ". "),
       routines: routines.filter(\.isScheduledToday).map {
         PhoneWidgetSnapshot.Routine(id: $0.routine.id, title: $0.routine.title, done: $0.today == .done)
       },
       goals: Array(goals),
-      focus: activeFocus.map { focus($0, caption: focusCaption, now: now) }
+      focus: activeFocus.map { focus($0, caption: focusCaption, now: now) },
+      day: day,
+      theme: theme
+    )
+  }
+
+  static func day(_ shape: DayShape, now: Date, calendar: Calendar = .current) -> PhoneWidgetSnapshot.Day {
+    let zero = calendar.startOfDay(for: now)
+    func at(_ hour: Double) -> Date { calendar.date(byAdding: .minute, value: Int((hour * 60).rounded()), to: zero) ?? zero }
+    let hours = stride(from: DayShape.firstHour, through: DayShape.lastHour, by: 0.5)
+    return PhoneWidgetSnapshot.Day(
+      hill: hours.map { (shape.height(at: $0) * 100).rounded() / 100 },
+      opens: at(DayShape.firstHour),
+      closes: at(DayShape.lastHour),
+      slots: shape.entries.filter { !$0.isDone && !$0.isBooked && !$0.isRoughly && !$0.isAllDay }.compactMap { entry in
+        entry.hour.map { PhoneWidgetSnapshot.Day.Slot(title: entry.title, start: at($0), end: at($0 + entry.minutes / 60)) }
+      }.sorted { ($0.start, $0.end) < ($1.start, $1.end) }
     )
   }
 

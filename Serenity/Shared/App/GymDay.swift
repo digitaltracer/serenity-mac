@@ -198,7 +198,7 @@ extension AppState {
     let done = workout
     await undoable("Workout logged. \(routine(id: routineId)?.title ?? "It") is done for today", [.routine(routineId)]) {
       await saveWorkout(done, now: now)
-      if let tick = tickIfNeeded(routineId: routineId, day: day, now: now) { await mutateWorkoutData(failureTitle: "Failed to log workout") { try $0.routineChecks.save(tick) } }
+      if let tick = tickIfNeeded(routineId: routineId, day: day, now: now) { await mutateWorkoutData(failureTitle: "The workout could not be saved") { try $0.routineChecks.save(tick) } }
     }
   }
 

@@ -14,14 +14,6 @@ struct SerenityWidgetBundle: WidgetBundle {
   }
 }
 
-enum WidgetPalette {
-  static let accent = Color(red: 0.216, green: 0.404, blue: 0.878)
-  static let routine = Color(red: 0.106, green: 0.612, blue: 0.455)
-  static let attention = Color(red: 0.941, green: 0.722, blue: 0.4)
-  static let background = Color(red: 0.055, green: 0.067, blue: 0.09)
-  static let panel = Color(red: 0.106, green: 0.125, blue: 0.169)
-}
-
 enum WidgetLinks {
   static let captureVoice = URL(string: "serenity://capture?voice=1")!
   static let captureText = URL(string: "serenity://capture")!
@@ -53,10 +45,11 @@ struct SnapshotProvider: TimelineProvider {
   func getTimeline(in context: Context, completion: @escaping (Timeline<SnapshotEntry>) -> Void) {
     let now = Date()
     let snapshot = PhoneWidgetStore().readSnapshot() ?? .empty
-    var dates = [now]
+    // The time left counts down in the figure, so there is a picture for every ten minutes until the next look.
+    var dates = (0..<7).map { now.addingTimeInterval(Double($0) * 600) }
     dates += snapshot.nextUp.map(\.start).filter { $0 > now }
     if let end = snapshot.focus?.endsAt, end > now { dates.append(end) }
-    let entries = dates.sorted().prefix(6).map { date in
+    let entries = dates.sorted().prefix(12).map { date in
       SnapshotEntry(date: date, snapshot: snapshot.droppingPast(at: date))
     }
     completion(Timeline(entries: Array(entries), policy: .after(now.addingTimeInterval(30 * 60))))
@@ -64,22 +57,27 @@ struct SnapshotProvider: TimelineProvider {
 }
 
 extension PhoneWidgetSnapshot {
-  static let preview = PhoneWidgetSnapshot(
-    generatedAt: Date(), dayKey: "",
-    nextUp: [
-      PlanRow(id: "1", title: "Team stand-up", start: Date().addingTimeInterval(600), isFocus: false),
-      PlanRow(id: "2", title: "Sync fixes", start: Date().addingTimeInterval(2400), isFocus: true),
-      PlanRow(id: "3", title: "Design sync", start: Date().addingTimeInterval(14_400), isFocus: false),
-    ],
-    laterCount: 3, inboxCount: 4, attentionLine: "4 captures to sort",
-    routines: [
-      Routine(id: "a", title: "Vitamins", done: true),
-      Routine(id: "b", title: "Morning pages", done: true),
-      Routine(id: "c", title: "Evening walk", done: false),
-    ],
-    goals: [Goal(id: "g", title: "Run 60 km in November", current: 38, target: 60, unit: "km", status: "6 km ahead", isBehind: false, expectedFraction: 0.53, quickAmount: 5, quickLabel: "+5 km")],
-    focus: nil
-  )
+  static var preview: PhoneWidgetSnapshot {
+    let now = Date(), today = Calendar.current.startOfDay(for: now)
+    let hill: [Double] = [0.16, 0.18, 0.22, 0.3, 0.42, 0.6, 0.82, 1.04, 1.21, 1.29, 1.27, 1.19, 1.11, 1.08, 1.15, 1.3, 1.47, 1.61, 1.66, 1.59, 1.4, 1.15, 0.87, 0.63, 0.44, 0.31, 0.23, 0.19, 0.17, 0.16, 0.15, 0.15]
+    return PhoneWidgetSnapshot(
+      generatedAt: now, dayKey: "",
+      nextUp: [
+        PlanRow(id: "1", title: "Design sync", start: now.addingTimeInterval(6000), isFocus: false),
+        PlanRow(id: "2", title: "Draft the Q1 plan", start: now.addingTimeInterval(9000), isFocus: true),
+        PlanRow(id: "3", title: "Call Mum", start: now.addingTimeInterval(14_400), isFocus: false),
+      ],
+      laterCount: 3, inboxCount: 4, attentionLine: "4 tasks need a day",
+      routines: [
+        Routine(id: "a", title: "Morning walk", done: true),
+        Routine(id: "b", title: "Read for 20 minutes", done: false),
+        Routine(id: "c", title: "Gym", done: false),
+      ],
+      goals: [Goal(id: "g", title: "Run 40 km this month", current: 31, target: 40, unit: "km", status: "3 km behind", isBehind: true, expectedFraction: 0.86, quickAmount: 4, quickLabel: "+4 km")],
+      focus: nil,
+      day: Day(hill: hill, opens: today.addingTimeInterval(7 * 3600), closes: today.addingTimeInterval(22.5 * 3600), slots: [Day.Slot(title: "Design sync", start: now.addingTimeInterval(6000), end: now.addingTimeInterval(7800))])
+    )
+  }
 
   /// Rows that started before `date` leave Next up as the timeline moves on.
   func droppingPast(at date: Date) -> PhoneWidgetSnapshot {
@@ -98,7 +96,7 @@ struct SerenityTodayWidget: Widget {
         .widgetURL(WidgetLinks.today)
     }
     .configurationDisplayName("Today")
-    .description("What's next, and what needs you.")
+    .description("The time you have, and what comes next.")
     .supportedFamilies([.systemMedium, .systemLarge, .accessoryRectangular])
   }
 }
@@ -110,73 +108,108 @@ private struct TodayWidgetView: View {
   var body: some View {
     let snapshot = entry.snapshot
     switch family {
-    case .accessoryRectangular:
-      VStack(alignment: .leading, spacing: 1) {
-        if let next = snapshot.nextUp.first {
-          Text("Next up · \(next.start.formatted(date: .omitted, time: .shortened))")
-            .font(.caption2.weight(.semibold))
-          Text(next.title)
-            .font(.headline)
-            .lineLimit(1)
-          if snapshot.nextUp.count + snapshot.laterCount > 1 {
-            Text("then \(snapshot.nextUp.count - 1 + snapshot.laterCount) more")
-              .font(.caption2)
-              .foregroundStyle(.secondary)
-          }
-        } else {
-          Text("Nothing else timed today")
-            .font(.headline)
-        }
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .containerBackground(for: .widget) { Color.clear }
-    default:
-      VStack(alignment: .leading, spacing: 6) {
-        HStack {
-          Text("Next up · \(entry.date.formatted(.dateTime.weekday(.abbreviated).day()))")
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.secondary)
-          Spacer()
-          Link(destination: WidgetLinks.captureVoice) {
-            Label("Capture", systemImage: "mic.fill")
-              .font(.caption.weight(.semibold))
-              .padding(.horizontal, 10)
-              .padding(.vertical, 5)
-              .background(WidgetPalette.accent, in: Capsule())
-              .foregroundStyle(.white)
-          }
-          .accessibilityLabel("Capture by voice")
-        }
-        if snapshot.nextUp.isEmpty {
-          Text("Nothing else has a time today.")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-        }
-        ForEach(snapshot.nextUp.prefix(family == .systemLarge ? 6 : 3)) { row in
-          HStack(spacing: 8) {
-            Text(row.start.formatted(.dateTime.hour().minute()))
-              .font(.caption.monospacedDigit())
-              .foregroundStyle(.secondary)
-              .frame(width: 44, alignment: .leading)
-            RoundedRectangle(cornerRadius: 2)
-              .fill(row.isFocus ? WidgetPalette.accent : Color.secondary.opacity(0.5))
-              .frame(width: 8, height: 8)
-            Text(row.isFocus ? "Focus · \(row.title)" : row.title)
-              .font(.subheadline.weight(.medium))
-              .lineLimit(1)
-          }
-        }
-        Spacer(minLength: 0)
-        if let line = snapshot.attentionLine {
-          Text(line)
-            .font(.caption)
-            .foregroundStyle(WidgetPalette.attention)
-            .lineLimit(1)
-        }
-      }
-      .containerBackground(for: .widget) { WidgetPalette.background }
-      .environment(\.colorScheme, .dark)
+    case .accessoryRectangular: lockScreen(snapshot)
+    case .systemLarge: large(snapshot).modifier(WidgetGround(theme: snapshot.theme))
+    default: medium(snapshot).modifier(WidgetGround(theme: snapshot.theme))
     }
+  }
+
+  private func medium(_ snapshot: PhoneWidgetSnapshot) -> some View {
+    HStack(alignment: .top, spacing: 16) {
+      VStack(alignment: .leading, spacing: 1) {
+        figure(snapshot)
+        Spacer(minLength: 4)
+        microphone(40)
+      }
+      .frame(maxWidth: 122, maxHeight: .infinity, alignment: .topLeading)
+      VStack(alignment: .leading, spacing: 0) {
+        rows(snapshot, count: 3)
+        Spacer(minLength: 0)
+        attention(snapshot, first: true)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .padding(.top, 4)
+    }
+  }
+
+  private func large(_ snapshot: PhoneWidgetSnapshot) -> some View {
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(alignment: .top) {
+        figure(snapshot)
+        Spacer(minLength: 8)
+        microphone(44)
+      }
+      if let day = snapshot.day {
+        // Out to the edges of the widget, as the landscape is in the app.
+        WidgetHill(day: day, now: entry.date, showsDot: true).frame(height: 84).padding(.horizontal, -16).padding(.bottom, 12)
+      }
+      rows(snapshot, count: snapshot.attentionLine == nil ? 5 : 4)
+      Spacer(minLength: 0)
+      attention(snapshot)
+    }
+  }
+
+  @ViewBuilder
+  private func figure(_ snapshot: PhoneWidgetSnapshot) -> some View {
+    VStack(alignment: .leading, spacing: 1) {
+      if let free = snapshot.day?.free(at: entry.date) {
+        if free.minutes > 0 { WidgetFigure(minutes: free.minutes) }
+        Text(free.line).look(WidgetText.note).foregroundStyle(WidgetColours.dim).lineLimit(2)
+      } else {
+        Text(entry.date.formatted(.dateTime.weekday(.wide))).look(WidgetText.name)
+        Text(entry.date.formatted(.dateTime.day().month(.wide))).look(WidgetText.note).foregroundStyle(WidgetColours.dim)
+      }
+    }
+    .accessibilityElement(children: .combine)
+  }
+
+  private func microphone(_ size: CGFloat) -> some View {
+    Link(destination: WidgetLinks.captureVoice) { WidgetMicrophone(size: size) }.accessibilityLabel("Say anything")
+  }
+
+  @ViewBuilder
+  private func rows(_ snapshot: PhoneWidgetSnapshot, count: Int) -> some View {
+    if snapshot.nextUp.isEmpty {
+      Text("Nothing else has a time today.").look(WidgetText.row).foregroundStyle(WidgetColours.dim)
+    }
+    ForEach(snapshot.nextUp.prefix(count)) { row in
+      HStack(spacing: 8) {
+        Text(WidgetClock.text(row.start)).look(WidgetText.time).foregroundStyle(WidgetColours.dim).frame(width: 36, alignment: .leading)
+        if row.isFocus { SerenityIconView(.focus, size: 15).foregroundStyle(WidgetColours.dim).padding(.trailing, -3) }
+        Text(row.title).look(WidgetText.row).lineLimit(1)
+      }
+      .frame(minHeight: 28)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("\(row.start.formatted(date: .omitted, time: .shortened)), \(row.isFocus ? "focus, " : "")\(row.title)")
+    }
+  }
+
+  @ViewBuilder
+  private func attention(_ snapshot: PhoneWidgetSnapshot, first: Bool = false) -> some View {
+    if let line = first ? snapshot.attentionLine?.components(separatedBy: ". ").first : snapshot.attentionLine { Text(line).look(WidgetText.note).foregroundStyle(WidgetColours.dim).lineLimit(1) }
+  }
+
+  private func lockScreen(_ snapshot: PhoneWidgetSnapshot) -> some View {
+    VStack(alignment: .leading, spacing: 1) {
+      if let next = snapshot.nextUp.first {
+        Text(next.start <= entry.date ? "Now" : next.start.formatted(date: .omitted, time: .shortened)).font(.caption2.weight(.medium)).foregroundStyle(.secondary)
+        Text(next.title).font(.headline).lineLimit(1).widgetAccentable()
+        let more = snapshot.nextUp.count - 1 + snapshot.laterCount
+        if more > 0 { Text("then \(more) more").font(.caption2).foregroundStyle(.secondary) }
+      } else {
+        Text("Nothing else has a time today").font(.headline)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .containerBackground(for: .widget) { Color.clear }
+  }
+}
+
+enum WidgetClock {
+  /// "3:00", as the rows in the app say it.
+  static func text(_ date: Date) -> String {
+    let text = date.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute())
+    return text.hasPrefix("0") ? String(text.dropFirst()) : text
   }
 }
 
@@ -199,54 +232,53 @@ private struct RoutinesWidgetView: View {
   let entry: SnapshotEntry
 
   var body: some View {
-    let snapshot = entry.snapshot
-    let count = "\(snapshot.routinesDone) of \(snapshot.routines.count)"
+    let snapshot = entry.snapshot, all = snapshot.routines.count
+    let count = "\(snapshot.routinesDone) of \(all)"
     switch family {
     case .accessoryInline:
       Text("Routines \(count)")
     case .accessoryCircular:
-      Gauge(value: Double(snapshot.routinesDone), in: 0...Double(max(snapshot.routines.count, 1))) {
-        Image(systemName: "repeat")
+      Gauge(value: Double(snapshot.routinesDone), in: 0...Double(max(all, 1))) {
+        SerenityIconView(.routines, size: 15)
       } currentValueLabel: {
-        Text("\(snapshot.routinesDone)/\(snapshot.routines.count)")
+        Text("\(snapshot.routinesDone)/\(all)")
       }
       .gaugeStyle(.accessoryCircularCapacity)
+      .accessibilityLabel("Routines, \(count)")
       .containerBackground(for: .widget) { Color.clear }
     default:
-      VStack(alignment: .leading, spacing: 6) {
-        HStack {
-          Text("Routines")
-            .font(.caption.weight(.semibold))
-          Spacer()
-          Text(count)
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
+      // What is still open first, so that it is never the one cut off.
+      let list = snapshot.routines.filter { !$0.done } + snapshot.routines.filter(\.done)
+      let columns = family == .systemSmall ? 1 : 2
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(alignment: .firstTextBaseline) {
+          Text("Routines").look(WidgetText.note).foregroundStyle(WidgetColours.dim)
+          Spacer(minLength: 4)
+          if all > 0 { Text(count).look(WidgetText.note).foregroundStyle(WidgetColours.dim).monospacedDigit() }
         }
-        if snapshot.routines.isEmpty {
-          Text("No routines today")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-        }
-        ForEach(snapshot.routines.prefix(family == .systemSmall ? 3 : 4)) { routine in
-          Button(intent: SetRoutineIntent(routineID: routine.id, dayKey: snapshot.dayKey, done: !routine.done)) {
-            HStack(spacing: 8) {
-              Image(systemName: routine.done ? "checkmark.circle.fill" : "circle")
-                .font(.title3)
-                .foregroundStyle(routine.done ? WidgetPalette.routine : .secondary)
-              Text(routine.title)
-                .font(.subheadline.weight(.medium))
-                .lineLimit(1)
-              Spacer(minLength: 0)
-            }
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel(routine.done ? "Mark \(routine.title) not done" : "Mark \(routine.title) done")
+        .padding(.bottom, 5)
+        if list.isEmpty { Text("None today").look(WidgetText.row) }
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: columns), alignment: .leading, spacing: 0) {
+          ForEach(list.prefix(3 * columns)) { row($0, day: snapshot.dayKey) }
         }
         Spacer(minLength: 0)
       }
-      .containerBackground(for: .widget) { WidgetPalette.background }
-      .environment(\.colorScheme, .dark)
+      .modifier(WidgetGround(theme: snapshot.theme))
     }
+  }
+
+  private func row(_ routine: PhoneWidgetSnapshot.Routine, day: String) -> some View {
+    Button(intent: SetRoutineIntent(routineID: routine.id, dayKey: day, done: !routine.done)) {
+      HStack(spacing: 9) {
+        WidgetRing(isDone: routine.done)
+        Text(routine.title).look(WidgetText.row).foregroundStyle(routine.done ? WidgetColours.dim : WidgetColours.ink).lineLimit(1)
+        Spacer(minLength: 0)
+      }
+      .frame(minHeight: 34)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(routine.done ? "Mark \(routine.title) not done" : "Mark \(routine.title) done")
   }
 }
 
@@ -269,95 +301,89 @@ private struct GoalWidgetView: View {
 
   var body: some View {
     if let goal = entry.snapshot.goals.first {
-      content(goal)
-        .widgetURL(WidgetLinks.goal(goal.id))
+      content(goal).widgetURL(WidgetLinks.goal(goal.id))
+    } else if family == .systemSmall {
+      VStack(alignment: .leading, spacing: 4) {
+        SerenityIconView(.goals, size: 24).foregroundStyle(WidgetColours.dim)
+        Spacer(minLength: 0)
+        Text("No goal yet").look(WidgetText.name)
+        Text("Set one in Serenity").look(WidgetText.note).foregroundStyle(WidgetColours.dim)
+      }
+      .modifier(WidgetGround(theme: entry.snapshot.theme))
     } else {
-      Text("Set a goal in Serenity")
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .containerBackground(for: .widget) { family == .systemSmall ? WidgetPalette.background : Color.clear }
+      Text("No goal yet").font(.caption).containerBackground(for: .widget) { Color.clear }
     }
   }
 
-  private func amount(_ goal: PhoneWidgetSnapshot.Goal) -> String {
-    let value = { (number: Double) in number.rounded() == number ? String(Int(number)) : String(format: "%.1f", number) }
-    return goal.unit.isEmpty ? "\(value(goal.current)) of \(value(goal.target))" : "\(value(goal.current)) of \(value(goal.target)) \(goal.unit)"
-  }
+  private func value(_ number: Double) -> String { number.rounded() == number ? number.formatted(.number.grouping(.never)) : String(format: "%.1f", number) }
+
+  private func rest(_ goal: PhoneWidgetSnapshot.Goal) -> String { "of \(value(goal.target))\(goal.unit.isEmpty ? "" : " \(goal.unit)")" }
 
   @ViewBuilder
   private func content(_ goal: PhoneWidgetSnapshot.Goal) -> some View {
     switch family {
     case .accessoryCircular:
       Gauge(value: goal.fraction) {
-        Image(systemName: "target")
+        SerenityIconView(.goals, size: 14)
       } currentValueLabel: {
-        Text(goal.current.rounded() == goal.current ? String(Int(goal.current)) : String(format: "%.1f", goal.current))
+        Text(value(goal.current))
       }
       .gaugeStyle(.accessoryCircular)
-      .accessibilityLabel("\(goal.title): \(amount(goal))")
+      .accessibilityLabel("\(goal.title): \(value(goal.current)) \(rest(goal))")
       .containerBackground(for: .widget) { Color.clear }
     case .accessoryRectangular:
       VStack(alignment: .leading, spacing: 2) {
-        Text(goal.title)
-          .font(.headline)
-          .lineLimit(1)
-        Text(amount(goal))
-          .font(.caption)
-        Gauge(value: goal.fraction) { EmptyView() }
-          .gaugeStyle(.accessoryLinearCapacity)
+        Text(goal.title).font(.headline).lineLimit(1).widgetAccentable()
+        Text("\(value(goal.current)) \(rest(goal))").font(.caption)
+        Gauge(value: goal.fraction) { EmptyView() }.gaugeStyle(.accessoryLinearCapacity)
       }
       .containerBackground(for: .widget) { Color.clear }
     default:
-      VStack(alignment: .leading, spacing: 6) {
-        Text(goal.title)
-          .font(.caption.weight(.semibold))
-          .lineLimit(2)
-        Text(amount(goal))
-          .font(.title3.weight(.semibold))
-          .minimumScaleFactor(0.7)
-        GeometryReader { proxy in
+      VStack(alignment: .leading, spacing: 0) {
+        Text(goal.title).look(WidgetText.note).foregroundStyle(WidgetColours.dim).lineLimit(1).minimumScaleFactor(0.85)
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+          Text(value(goal.current)).look(SerenityLook.TextStyle(size: 31, weight: .light, tracking: -0.04, scalesWith: .title, growth: 1.1)).monospacedDigit()
+          Text(rest(goal)).look(WidgetText.unit).foregroundStyle(WidgetColours.dim)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+        GeometryReader { box in
           ZStack(alignment: .leading) {
-            Capsule().fill(Color.white.opacity(0.12))
-            Capsule().fill(goal.isBehind ? WidgetPalette.attention : WidgetPalette.accent)
-              .frame(width: proxy.size.width * goal.fraction)
+            Capsule().fill(WidgetColours.ink.opacity(0.14))
+            Capsule().fill(WidgetColours.ink).frame(width: max(box.size.width * goal.fraction, 5)).widgetAccentable()
+            // Where an even pace would be today.
             if let expected = goal.expectedFraction {
-              Rectangle().fill(Color.white).frame(width: 2, height: 14)
-                .offset(x: proxy.size.width * expected - 1)
+              Capsule().fill(WidgetColours.sun).frame(width: 2.5, height: 13).offset(x: min(box.size.width * expected, box.size.width - 2.5))
             }
           }
+          .frame(maxHeight: .infinity)
         }
-        .frame(height: 8)
-        Text(goal.status)
-          .font(.caption)
-          .foregroundStyle(goal.isBehind ? WidgetPalette.attention : .secondary)
-        Spacer(minLength: 0)
+        .frame(height: 5)
+        .padding(.top, 5)
+        .padding(.bottom, 8)
+        .accessibilityHidden(true)
+        Text(goal.status).look(WidgetText.note).foregroundStyle(goal.isBehind ? WidgetColours.late : WidgetColours.dim).lineLimit(1)
+        Spacer(minLength: 4)
         if let quick = goal.quickAmount, let label = goal.quickLabel {
-          Button(intent: LogGoalIntent(goalID: goal.id, amount: quick)) {
-            Text(label)
-              .font(.subheadline.weight(.semibold))
-              .frame(maxWidth: .infinity)
-              .padding(.vertical, 6)
-              .background(Color.white.opacity(0.12), in: Capsule())
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel("Log \(label.dropFirst()) for \(goal.title)")
+          Button(intent: LogGoalIntent(goalID: goal.id, amount: quick)) { Text(label).modifier(WidgetPill(height: 30)) }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Log \(label.dropFirst()) for \(goal.title)")
         }
       }
-      .containerBackground(for: .widget) { WidgetPalette.background }
-      .environment(\.colorScheme, .dark)
+      .modifier(WidgetGround(theme: entry.snapshot.theme))
     }
   }
 }
 
-// MARK: - Capture
+// MARK: - Saying anything
 
 struct SerenityCaptureWidget: Widget {
   var body: some WidgetConfiguration {
-    StaticConfiguration(kind: "SerenityCapture", provider: SnapshotProvider()) { _ in
-      CaptureWidgetView()
+    StaticConfiguration(kind: "SerenityCapture", provider: SnapshotProvider()) { entry in
+      CaptureWidgetView(theme: entry.snapshot.theme)
         .widgetURL(WidgetLinks.captureVoice)
     }
-    .configurationDisplayName("Capture")
+    .configurationDisplayName("Say anything")
     .description("Opens Serenity listening.")
     .supportedFamilies([.systemSmall, .accessoryCircular])
   }
@@ -365,36 +391,27 @@ struct SerenityCaptureWidget: Widget {
 
 private struct CaptureWidgetView: View {
   @Environment(\.widgetFamily) private var family
+  let theme: String?
 
   var body: some View {
     switch family {
     case .accessoryCircular:
       ZStack {
         AccessoryWidgetBackground()
-        Image(systemName: "mic.fill")
-          .font(.title2)
+        SerenityIconView(.microphone, size: 28).widgetAccentable()
       }
-      .accessibilityLabel("Capture by voice")
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel("Say anything")
       .containerBackground(for: .widget) { Color.clear }
     default:
-      VStack(alignment: .leading) {
-        Image(systemName: "mic.fill")
-          .font(.title)
-          .foregroundStyle(.white)
-          .frame(width: 52, height: 52)
-          .background(WidgetPalette.accent, in: Circle())
-        Spacer()
-        Text("Capture")
-          .font(.headline)
-        Text("Opens listening")
-          .font(.caption)
-          .foregroundStyle(.secondary)
+      VStack(alignment: .leading, spacing: 1) {
+        WidgetMicrophone(size: 58)
+        Spacer(minLength: 0)
+        Text("Say anything").look(WidgetText.name)
+        Text("It is sorted for you").look(WidgetText.note).foregroundStyle(WidgetColours.dim)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
       .accessibilityElement(children: .combine)
-      .accessibilityLabel("Capture by voice")
-      .containerBackground(for: .widget) { WidgetPalette.background }
-      .environment(\.colorScheme, .dark)
+      .modifier(WidgetGround(theme: theme))
     }
   }
 }
@@ -442,57 +459,34 @@ private struct FocusWidgetView: View {
   let entry: SnapshotEntry
 
   var body: some View {
-    Group {
-      if let focus = entry.snapshot.focus {
-        VStack(alignment: .leading, spacing: 6) {
-          Text(focus.isPaused ? "Paused" : "Focus session")
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(focus.isPaused ? WidgetPalette.attention : WidgetPalette.accent)
-          FocusClockText(focus: focus)
-            .font(.title.weight(.semibold).monospacedDigit())
-            .minimumScaleFactor(0.6)
-          Text(focus.endsAt.map { "\(focus.title) · ends \($0.formatted(date: .omitted, time: .shortened))" } ?? focus.title)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .lineLimit(2)
-          Spacer(minLength: 0)
-          HStack(spacing: 8) {
-            Button(intent: FocusControlIntent(blockID: focus.id, command: focus.isPaused ? .resume : .pause)) {
-              Image(systemName: focus.isPaused ? "play.fill" : "pause.fill")
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 6)
-                .background(Color.white.opacity(0.14), in: Capsule())
-            }
+    if let focus = entry.snapshot.focus {
+      VStack(alignment: .leading, spacing: 1) {
+        FocusClockText(focus: focus).look(SerenityLook.TextStyle(size: 40, weight: .light, tracking: -0.04, scalesWith: .title, growth: 1.1)).monospacedDigit()
+          .lineLimit(1).minimumScaleFactor(0.6).opacity(focus.isPaused ? 0.55 : 1)
+        Text(focus.title).look(WidgetText.name).lineLimit(1)
+        Text(focus.isPaused ? "Paused" : focus.endsAt.map { "until \($0.formatted(date: .omitted, time: .shortened))" } ?? "no set end").look(WidgetText.note).opacity(0.62).lineLimit(1)
+        Spacer(minLength: 4)
+        HStack(spacing: 6) {
+          Button(intent: FocusControlIntent(blockID: focus.id, command: focus.isPaused ? .resume : .pause)) { Text(focus.isPaused ? "Resume" : "Pause").modifier(WidgetPill(isMain: true)) }
             .accessibilityLabel(focus.isPaused ? "Resume focus" : "Pause focus")
-            if !focus.isOpenEnded {
-              Button(intent: FocusControlIntent(blockID: focus.id, command: .extend)) {
-                Text("+5 min")
-                  .font(.caption.weight(.semibold))
-                  .frame(maxWidth: .infinity)
-                  .padding(.vertical, 6)
-                  .background(Color.white.opacity(0.14), in: Capsule())
-              }
+          if !focus.isOpenEnded {
+            Button(intent: FocusControlIntent(blockID: focus.id, command: .extend)) { Text("+5").modifier(WidgetPill(isNight: true)) }
+              .frame(maxWidth: 48)
               .accessibilityLabel("Five minutes longer")
-            }
           }
-          .buttonStyle(.plain)
         }
-      } else {
-        VStack(alignment: .leading, spacing: 6) {
-          Image(systemName: "timer")
-            .font(.title2)
-            .foregroundStyle(WidgetPalette.accent)
-          Spacer()
-          Text("No focus running")
-            .font(.headline)
-          Text("Start one from Today")
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(.plain)
       }
+      .modifier(WidgetNight())
+    } else {
+      VStack(alignment: .leading, spacing: 1) {
+        SerenityIconView(.focus, size: 26).foregroundStyle(WidgetColours.dim)
+        Spacer(minLength: 0)
+        Text("No focus now").look(WidgetText.name)
+        Text("Start one from Today").look(WidgetText.note).foregroundStyle(WidgetColours.dim)
+      }
+      .accessibilityElement(children: .combine)
+      .modifier(WidgetGround(theme: entry.snapshot.theme))
     }
-    .containerBackground(for: .widget) { WidgetPalette.background }
-    .environment(\.colorScheme, .dark)
   }
 }

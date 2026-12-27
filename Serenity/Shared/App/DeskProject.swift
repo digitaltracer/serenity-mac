@@ -241,7 +241,7 @@ extension AppState {
         try await createProject(project)
         await refreshCoreWorkflowData()
       } catch {
-        showError(title: "Failed to create project", message: error.localizedDescription)
+        showError(title: "The project could not be added", message: error.localizedDescription)
       }
     }
     if projects.contains(where: { $0.id == id }) { openProject(project) }
@@ -256,7 +256,7 @@ extension AppState {
         try await saveProject(project)
         await refreshCoreWorkflowData()
       } catch {
-        showError(title: "Failed to update project", message: error.localizedDescription)
+        showError(title: "The project could not be changed", message: error.localizedDescription)
       }
     }
   }

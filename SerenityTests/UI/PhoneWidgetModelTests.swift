@@ -107,4 +107,33 @@ final class PhoneWidgetModelTests: XCTestCase {
     XCTAssertFalse(snapshot.dayKey.isEmpty)
     XCTAssertNil(snapshot.focus)
   }
+
+  // MARK: The day behind the Today widget
+
+  private func meeting(_ title: String, _ from: Double, _ to: Double, on zero: Date) -> PhoneWidgetSnapshot.Day.Slot {
+    PhoneWidgetSnapshot.Day.Slot(title: title, start: zero.addingTimeInterval(from * 3600), end: zero.addingTimeInterval(to * 3600))
+  }
+
+  func testTheFigureSaysTheSameAsToday() {
+    let zero = Calendar.current.startOfDay(for: now)
+    func at(_ hour: Double) -> Date { zero.addingTimeInterval(hour * 3600) }
+    let day = PhoneWidgetSnapshot.Day(hill: [], opens: at(7), closes: at(22.5), slots: [meeting("Design sync", 15, 15.5, on: zero)])
+    XCTAssertEqual(day.free(at: at(13)).minutes, 120)
+    XCTAssertEqual(day.free(at: at(13)).line, "free before Design sync")
+    XCTAssertEqual(day.free(at: at(15.25)).minutes, 15)
+    XCTAssertEqual(day.free(at: at(15.25)).line, "left of Design sync")
+    XCTAssertEqual(day.free(at: at(16)).line, "free for the rest of the day")
+    XCTAssertEqual(day.free(at: at(23)).line, "The day is over")
+    XCTAssertEqual(day.along(at(6)), 0)
+    XCTAssertEqual(day.along(at(23)), 1)
+  }
+
+  func testASnapshotOfAnOlderAppStillReads() throws {
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .secondsSince1970
+    let old = #"{"generatedAt":0,"dayKey":"","nextUp":[],"laterCount":0,"inboxCount":0,"routines":[],"goals":[]}"#
+    let read = try decoder.decode(PhoneWidgetSnapshot.self, from: Data(old.utf8))
+    XCTAssertNil(read.day)
+    XCTAssertNil(read.theme)
+  }
 }

@@ -20,9 +20,6 @@ struct PhoneTodayView: View {
   @State private var quietIsOpen = false
   @State private var hasOpened = false
   @State private var standupPending = 0
-  @State private var showsSlack = false
-  @State private var showsTopThree = false
-  @State private var linksFocus = false
 
   private static var hasPlayedOpening = false
 
@@ -42,11 +39,6 @@ struct PhoneTodayView: View {
     .phoneWorkoutLauncher($list.workout)
     .onChange(of: list.openID) { _, id in
       if id != nil { withAnimation(moving(SerenityLook.Motion.row)) { quietIsOpen = false } }
-    }
-    .sheet(isPresented: $showsSlack) { SlackProposalInboxView().environmentObject(appState) }
-    .sheet(isPresented: $showsTopThree) { PhoneTopThreePicker().environmentObject(appState) }
-    .sheet(isPresented: $linksFocus) {
-      if let block = appState.activeFocusBlock { FocusLinkSheet(blockID: block.id).environmentObject(appState) }
     }
     .onChange(of: capture.added) { _, added in show(added) }
   }
@@ -77,7 +69,7 @@ struct PhoneTodayView: View {
         .animation(moving(SerenityLook.Motion.sheet), value: inFocus)
         .accessibilityHidden(inFocus)
       if inFocus, let block = appState.activeFocusBlock {
-        PhoneFocusControls(block: block, link: { linksFocus = true })
+        PhoneFocusControls(block: block, link: { sheets.open(.focus(PhoneFocusForm(block))) })
           .padding(.horizontal, 20)
           .padding(.bottom, 34)
           .frame(maxHeight: .infinity, alignment: .bottom)
@@ -388,10 +380,10 @@ struct PhoneTodayView: View {
           appState.setSection(.routines)
         }, later(item.id))
       case .inbox: add(item.id, .waiting, item.title, item.reason, Choice(title: item.actionTitle) { sheets.open(.triage) }, later(item.id))
-      case .slackProposals: add(item.id, .waiting, item.title, item.reason, Choice(title: "Review") { showsSlack = true }, later(item.id))
+      case .slackProposals: add(item.id, .waiting, item.title, item.reason, Choice(title: "Review") { sheets.open(.slack) }, later(item.id))
       case .standup: add(item.id, .ready, "Stand-up is ready", item.reason, Choice(title: "Open") { appState.setSection(.standup) }, later(item.id))
       case .weeklyReview: add(item.id, .ready, item.title, item.reason, Choice(title: "Open") { appState.setSection(.review) }, later(item.id))
-      case .shutdown: add(item.id, .behind, item.title, dayInFigures(now), Choice(title: "Close the day") { appState.isShutdownPresented = true }, later(item.id))
+      case .shutdown: add(item.id, .behind, item.title, appState.phoneDayInFigures(now) + ". Settle what is open and pick tomorrow's three.", Choice(title: "Close the day") { sheets.open(.closeDay(PhoneClosing())) }, later(item.id))
       // Late tasks lead the list itself.
       case .overdue: continue
       }
@@ -432,16 +424,9 @@ struct PhoneTodayView: View {
     }
     if phase == .morning, !appState.isAttentionSnoozed("set-up", now: now) {
       add("set-up", .ready, "Set up the day", "Pick the three that matter, or let Serenity find room for them.",
-          Choice(title: "Pick three") { showsTopThree = true }, Choice(title: "Plan my day") { appState.planMyDay(now: now) }, later("set-up"))
+          Choice(title: "Pick three") { sheets.open(.topThree(appState.topThreeTasks().map(\.id))) }, Choice(title: "Plan my day") { appState.planMyDay(now: now) }, later("set-up"))
     }
     return PhoneTodayExtras.sorted(items) { $0.urgency }
-  }
-
-  /// "6 done, 1h 50m in focus, 2 of 3 routines."
-  private func dayInFigures(_ now: Date) -> String {
-    let day = PhoneDaySnapshot.make(tasks: appState.tasks, focusBlocks: appState.focusBlocks, routines: appState.routineSummaries(now: now), now: now)
-    return ["\(day.tasksDone) done", day.focusMinutes > 0 ? "\(day.focusText) in focus" : nil, day.routinesDue > 0 ? "\(day.routinesDone) of \(day.routinesDue) routines" : nil]
-      .compactMap { $0 }.joined(separator: ", ") + ". Settle what is open and pick tomorrow's three."
   }
 
   private func attention(_ now: Date) -> [AttentionItem] {
@@ -626,7 +611,7 @@ private struct PhoneFocusControls: View {
           Button("5 minutes more") { Task { await appState.extendFocusBlock(id: block.id, byMinutes: 5) } }
           Button("5 minutes less") { Task { await appState.extendFocusBlock(id: block.id, byMinutes: -5) } }
         }
-        Button("Link to a task or entry", action: link)
+        Button("Name and links", action: link)
         Button("Delete this session", role: .destructive) {
           if block.activeSeconds(at: Date()) < AppState.quickDeleteSeconds { Task { await appState.deleteFocusBlock(id: block.id) } } else { confirmsDelete = true }
         }

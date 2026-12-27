@@ -8,7 +8,7 @@ final class PhonePages: ObservableObject {
   static let shared = PhonePages()
 
   enum Page: Hashable {
-    case menu, search, goals, standup, review, settings
+    case menu, search, goals, standup, review, settings, hours, help
     case setting(PhoneSettingsPart)
 
     var title: String {
@@ -19,6 +19,8 @@ final class PhonePages: ObservableObject {
       case .standup: "Stand-up"
       case .review: "Review"
       case .settings: "Settings"
+      case .hours: "Today"
+      case .help: "Help"
       case .setting(let part): part.title
       }
     }
@@ -36,8 +38,6 @@ final class PhonePages: ObservableObject {
   }
 
   @Published private(set) var stack: [Page] = []
-  @Published var startsFocus = false
-  @Published var showsDayPlan = false
   /// What Plan should open on, asked for from somewhere else.
   @Published var plan: PhonePlanRequest?
 
@@ -98,6 +98,8 @@ struct PhonePagesHost: View {
     case .standup: PhoneStandupPage()
     case .review: PhoneReviewPage()
     case .settings: PhoneSettingsPage()
+    case .hours: PhoneHoursPage()
+    case .help: PhoneHelpPage()
     case .setting(let part): PhoneSettingPage(part: part)
     }
   }
@@ -206,6 +208,7 @@ struct PhoneLinkRow: View {
 private struct PhoneMenuPage: View {
   @EnvironmentObject private var appState: AppState
   @EnvironmentObject private var pages: PhonePages
+  @EnvironmentObject private var sheets: PhoneSheets
   @State private var standup = " "
 
   var body: some View {
@@ -216,10 +219,10 @@ private struct PhoneMenuPage: View {
       PhoneLinkRow(icon: .review, title: "Review", note: appState.reviewPage().note) { pages.open(.review) }
       PhoneLinkRow(icon: .settings, title: "Settings", note: appState.themePreference.title, isLast: true) { pages.open(.settings) }
       PhoneHeading("Now and then").padding(.horizontal, -8).padding(.top, 8)
-      quiet("Start a focus", "On anything, for any length") { pages.startsFocus = true }
-      quiet("Today, hour by hour", "Sessions and meetings, and what still fits") { pages.showsDayPlan = true }
-      quiet("Close the day", appState.isShutdownDone ? "Closed. It can be opened again" : "Settle what is open and pick tomorrow's three") { appState.isShutdownPresented = true }
-      quiet("Help", nil, isLast: true) { appState.openHelpCenter() }
+      quiet("Start a focus", "On anything, for any length") { sheets.open(.focus(.starting(appState))) }
+      quiet("Today, hour by hour", "Sessions and meetings, and what still fits") { pages.open(.hours) }
+      quiet("Close the day", appState.isShutdownDone ? "Closed. It can be opened again" : "Settle what is open and pick tomorrow's three") { sheets.open(.closeDay(PhoneClosing())) }
+      quiet("Help", nil, isLast: true) { pages.open(.help) }
     }
     .task { standup = await appState.standupNote() }
   }
