@@ -493,6 +493,68 @@ final class WorkoutAppStateTests: XCTestCase {
     XCTAssertEqual(state.routineChecks.count, 1)
   }
 
+  func testASwapForTodayLeavesThePlan() async throws {
+    let (state, cleanup) = try makeState()
+    defer { cleanup() }
+    await state.createRoutine(title: "Gym", schedule: .daily, timeOfDay: .evening)
+    let id = try XCTUnwrap(state.routines.first?.id)
+    await state.setRoutineKind(id: id, kind: .workout)
+    let squat = PlannedExercise(id: "a", libraryId: "0122", name: "Barbell Squat", sets: 4, reps: 6, weight: 90), row = PlannedExercise(id: "b", libraryId: nil, name: "Sled", weight: 40)
+    await state.updatePlan(routineId: id) { $0.sessions = [WorkoutSession(id: "s", name: "Legs", exercises: [squat, row]), WorkoutSession(id: "t", name: "Push", exercises: [row])] }
+
+    await state.swapToday("a", for: PickedExercise(libraryId: "0127", name: "Machine Leg Press"), routineId: id, sessionId: "s")
+    XCTAssertEqual(state.routine(id: id)?.plan?.sessions[0].exercises.map(\.name), ["Barbell Squat", "Sled"], "the plan stays")
+    XCTAssertEqual(state.sessionToday(routineId: id)?.exercises.map(\.name), ["Machine Leg Press", "Sled"])
+    XCTAssertEqual(state.sessionToday(routineId: id)?.exercises[0].sets, 4)
+    let today = try XCTUnwrap(state.todayWorkout(routineId: id))
+    XCTAssertTrue(WorkoutLogic.isPrepared(today))
+    XCTAssertTrue(state.routineChecks.isEmpty, "nothing is ticked")
+    XCTAssertEqual(GymPlan.next(state.routine(id: id)?.plan, workouts: state.workouts, day: "2999-01-01")?.id, "s", "a day nobody trained does not count as done")
+
+    await state.setWeights(["a": 140, "b": 45], routineId: id, sessionId: "s")
+    XCTAssertEqual(state.sessionToday(routineId: id)?.exercises.map(\.weight), [140, 45])
+    XCTAssertEqual(state.routine(id: id)?.plan?.sessions[0].exercises.map(\.weight), [90, 45])
+
+    let started = await state.startWorkout(routineId: id, sessionId: "s")
+    XCTAssertEqual(started?.log.exercises.map(\.name), ["Machine Leg Press", "Sled"])
+    XCTAssertEqual(started?.log.exercises.map(\.targetWeight), [140, 45], "weights changed after the swap count")
+    XCTAssertNotNil(started?.startedAt)
+    await state.leaveUnlogged(workoutId: today.id)
+    XCTAssertEqual(state.sessionToday(routineId: id)?.exercises[0].name, "Machine Leg Press", "leaving keeps the swap")
+
+    await state.swapToday("a", for: PickedExercise(libraryId: "0122", name: "Barbell Squat"), routineId: id, sessionId: "s")
+    XCTAssertTrue(state.workouts.isEmpty, "back to the plan leaves nothing behind")
+    XCTAssertEqual(state.sessionToday(routineId: id)?.exercises[0].weight, 90)
+  }
+
+  func testAPastWorkoutIsWrittenDownAndCorrected() async throws {
+    let (state, cleanup) = try makeState()
+    defer { cleanup() }
+    await state.createRoutine(title: "Gym", schedule: .daily, timeOfDay: .evening)
+    let id = try XCTUnwrap(state.routines.first?.id)
+    await state.setRoutineKind(id: id, kind: .workout)
+    await state.updatePlan(routineId: id) { $0.sessions = [WorkoutSession(id: "s", name: "Legs", exercises: [PlannedExercise(id: "a", libraryId: "0122", name: "Barbell Squat", sets: 2, reps: 6, weight: 90), PlannedExercise(id: "b", libraryId: nil, name: "Sled", sets: 1)])] }
+    var made = state.correction(routineId: id, day: "2026-01-05", sessionId: "s")
+    XCTAssertTrue(made.isNew)
+    XCTAssertEqual(made.workout.log.exercises.first?.sets, [LoggedSet(weight: 90, reps: 6), LoggedSet(weight: 90, reps: 6)], "filled in from the plan")
+    XCTAssertTrue(state.workouts.isEmpty, "and not stored yet")
+    made.removeSet(0, of: made.workout.log.exercises[1].id)
+    await state.save(made)
+    XCTAssertEqual(state.workouts.first?.log.exercises.map(\.name), ["Barbell Squat"], "what was not done is left out")
+    XCTAssertTrue(state.routineChecks.isEmpty, "the day's tick stays as it was")
+
+    var again = state.correction(routineId: id, day: "2026-01-05", sessionId: nil)
+    XCTAssertFalse(again.isNew, "a day that has a workout opens it")
+    let first = again.workout.log.exercises[0].id
+    again.set(1, of: first) { $0.weight = -5; $0.reps = 0 }
+    XCTAssertEqual(again.workout.log.exercises[0].sets[1], LoggedSet(weight: 0, reps: 1), "numbers stay sensible")
+    again.add([PickedExercise(libraryId: nil, name: "Sled"), PickedExercise(libraryId: "0122", name: "Barbell Squat")], history: state.workouts)
+    XCTAssertEqual(again.workout.log.exercises.map(\.name), ["Barbell Squat", "Sled"], "one that is there is not added twice")
+    await state.save(again)
+    XCTAssertEqual(state.workouts.count, 1)
+    XCTAssertEqual(state.workouts.first?.loggedSetCount, 3)
+  }
+
   func testPastWorkoutDoesNotTickThatDay() async throws {
     let (state, cleanup) = try makeState()
     defer { cleanup() }

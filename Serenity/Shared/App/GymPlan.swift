@@ -8,7 +8,7 @@ enum GymPlan {
   static func next(_ plan: WorkoutPlan?, workouts: [WorkoutEntity], day: String) -> WorkoutSession? {
     guard let sessions = plan?.sessions, !sessions.isEmpty else { return nil }
     if let today = workouts.first(where: { $0.day == day }), let session = plan?.session(id: today.sessionId) { return session }
-    let last = workouts.filter { $0.day < day && $0.sessionId != nil }.max { $0.day < $1.day }
+    let last = workouts.filter { $0.day < day && $0.sessionId != nil && !WorkoutLogic.isPrepared($0) }.max { $0.day < $1.day }
     let start = last.flatMap { w in sessions.firstIndex { $0.id == w.sessionId } }.map { $0 + 1 } ?? 0
     let order = sessions.indices.map { sessions[(start + $0) % sessions.count] }
     return order.first { !$0.exercises.isEmpty } ?? order.first
@@ -66,6 +66,22 @@ enum GymPlan {
     guard let kg, let movement = MovementLibrary.shared.entry(libraryId: libraryId), let mount = MovementLibrary.shared.mount(clip: movement.id) else { return nil }
     if mount.kind == .bar, kg < mount.own { return "The bar alone is \(WorkoutFormat.weight(mount.own)) kg" }
     return MovementPlates.caption(mount, kg: kg)
+  }
+
+  static func takesWeight(_ libraryId: String?) -> Bool {
+    ExerciseLibrary.shared.exercise(id: libraryId).map { ExerciseGear($0) != .bodyweight } ?? true
+  }
+
+  /// The first line that says what to do; many begin with what the exercise is for.
+  static func tip(_ libraryId: String?) -> String? {
+    let lines = (ExerciseLibrary.shared.exercise(id: libraryId)?.steps ?? []).flatMap { $0.components(separatedBy: ". ") }.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ". \n")) }
+    return lines.first { !$0.isEmpty && !$0.lowercased().hasPrefix("this ") && !$0.lowercased().contains("exercise for") }.map { $0 + "." }
+  }
+
+  /// What it works, and the first thing to get right.
+  static func about(_ libraryId: String?) -> String? {
+    guard let exercise = ExerciseLibrary.shared.exercise(id: libraryId) else { return nil }
+    return [exercise.muscles.joined(separator: " and ") + ".", tip(libraryId)].compactMap { $0 }.joined(separator: " ")
   }
 
   // MARK: Muscles

@@ -176,7 +176,9 @@ extension AppState {
     let day = workoutDayKey(now: now)
     let session = routine.plan?.session(id: sessionId)
     if let existing = workout(routineId: routineId, day: day), existing.hasSets || existing.sessionId == sessionId {
-      return existing
+      guard WorkoutLogic.isPrepared(existing) else { return existing }
+      await saveWorkout(WorkoutLogic.begin(existing, session: session, now: now), now: now)
+      return workout(routineId: routineId, day: day)
     }
     var fresh = WorkoutLogic.newWorkout(routineId: routineId, session: session, day: day, now: now)
     if let existing = workout(routineId: routineId, day: day) {
@@ -231,16 +233,12 @@ extension AppState {
     await changeWorkout(id: workoutId, now: now) { workout in
       guard let index = workout.log.exercises.firstIndex(where: { $0.id == exerciseId }) else { return }
       let old = workout.log.exercises[index]
-      workout.log.exercises[index] = LoggedExercise(
-        id: old.id,
-        libraryId: libraryId,
-        name: name,
-        targetSets: old.targetSets,
-        targetReps: old.targetReps,
-        plannedId: old.plannedId,
-        swappedFromName: old.swappedFromName ?? old.name
-      )
+      workout.log.exercises[index] = WorkoutLogic.swapped(old, for: PickedExercise(libraryId: libraryId, name: name), planned: planned(old, in: workout))
     }
+  }
+
+  private func planned(_ exercise: LoggedExercise, in workout: WorkoutEntity) -> PlannedExercise? {
+    routine(id: workout.routineId)?.plan?.session(id: workout.sessionId)?.exercises.first { $0.id == exercise.plannedId }
   }
 
   func removeExercise(workoutId: String, exerciseId: String, now: Date = Date()) async {

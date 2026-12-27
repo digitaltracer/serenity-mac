@@ -70,7 +70,7 @@ enum WorkoutLogic {
   static func lastDoneDay(sessionId: String, routineId: String, before day: String? = nil, in workouts: [WorkoutEntity]) -> String? {
     workouts
       .filter { workout in
-        workout.routineId == routineId && workout.sessionId == sessionId && (day.map { workout.day < $0 } ?? true)
+        workout.routineId == routineId && workout.sessionId == sessionId && !isPrepared(workout) && (day.map { workout.day < $0 } ?? true)
       }
       .map(\.day)
       .max()

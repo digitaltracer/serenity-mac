@@ -26,6 +26,7 @@
 		A00000000000000000000238 /* DayShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000237 /* DayShape.swift */; };
 		A00000000000000000008005 /* GymPlanDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008004 /* GymPlanDraft.swift */; };
 		A00000000000000000008002 /* GymPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008001 /* GymPlan.swift */; };
+		A0000000000000000000C038 /* GymDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C037 /* GymDay.swift */; };
 		A0000000000000000000C02C /* DeskTodayRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C02B /* DeskTodayRows.swift */; };
 		A0000000000000000000C029 /* DeskToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C028 /* DeskToday.swift */; };
 		A0000000000000000000C026 /* DeskRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C025 /* DeskRows.swift */; };
@@ -50,6 +51,7 @@
 		A00000000000000000000239 /* DayShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000237 /* DayShape.swift */; };
 		A00000000000000000008006 /* GymPlanDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008004 /* GymPlanDraft.swift */; };
 		A00000000000000000008003 /* GymPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008001 /* GymPlan.swift */; };
+		A0000000000000000000C039 /* GymDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C037 /* GymDay.swift */; };
 		A0000000000000000000C02D /* DeskTodayRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C02B /* DeskTodayRows.swift */; };
 		A0000000000000000000C02A /* DeskToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C028 /* DeskToday.swift */; };
 		A0000000000000000000C027 /* DeskRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C025 /* DeskRows.swift */; };
@@ -380,6 +382,7 @@
 		A00000000000000000000237 /* DayShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayShape.swift; sourceTree = "<group>"; };
 		A00000000000000000008004 /* GymPlanDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymPlanDraft.swift; sourceTree = "<group>"; };
 		A00000000000000000008001 /* GymPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymPlan.swift; sourceTree = "<group>"; };
+		A0000000000000000000C037 /* GymDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymDay.swift; sourceTree = "<group>"; };
 		A0000000000000000000C02B /* DeskTodayRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskTodayRows.swift; sourceTree = "<group>"; };
 		A0000000000000000000C028 /* DeskToday.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskToday.swift; sourceTree = "<group>"; };
 		A0000000000000000000C025 /* DeskRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskRows.swift; sourceTree = "<group>"; };
@@ -678,6 +681,7 @@
 				A00000000000000000000237 /* DayShape.swift */,
 				A00000000000000000008004 /* GymPlanDraft.swift */,
 				A00000000000000000008001 /* GymPlan.swift */,
+				A0000000000000000000C037 /* GymDay.swift */,
 				A0000000000000000000C02B /* DeskTodayRows.swift */,
 				A0000000000000000000C028 /* DeskToday.swift */,
 				A0000000000000000000C025 /* DeskRows.swift */,
@@ -1147,6 +1151,7 @@
 				A00000000000000000000239 /* DayShape.swift in Sources */,
 				A00000000000000000008006 /* GymPlanDraft.swift in Sources */,
 				A00000000000000000008003 /* GymPlan.swift in Sources */,
+				A0000000000000000000C039 /* GymDay.swift in Sources */,
 				A0000000000000000000C02D /* DeskTodayRows.swift in Sources */,
 				A0000000000000000000C02A /* DeskToday.swift in Sources */,
 				A0000000000000000000C027 /* DeskRows.swift in Sources */,
@@ -1284,6 +1289,7 @@
 				A00000000000000000000238 /* DayShape.swift in Sources */,
 				A00000000000000000008005 /* GymPlanDraft.swift in Sources */,
 				A00000000000000000008002 /* GymPlan.swift in Sources */,
+				A0000000000000000000C038 /* GymDay.swift in Sources */,
 				A0000000000000000000C02C /* DeskTodayRows.swift in Sources */,
 				A0000000000000000000C029 /* DeskToday.swift in Sources */,
 				A0000000000000000000C026 /* DeskRows.swift in Sources */,
