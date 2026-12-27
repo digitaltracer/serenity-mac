@@ -18,11 +18,26 @@ extension AppState {
     case entry(String, JournalEntryEntity?)
   }
 
+  /// What saving these items can touch.
+  func undoSubjects(of items: [VoiceCaptureItem]) -> [UndoSubject] {
+    items.filter(\.include).compactMap { item in
+      switch item.kind {
+      case .task: .task(item.id)
+      case .journal: .entry(item.id)
+      case .goalCheckIn: item.goalId.map { .goal($0) }
+      case .routineDone: item.routineId.map { .routine($0) }
+      case .taskDone: item.taskId.map { .task($0) }
+      }
+    }
+  }
+
   /// Makes a change and offers to take it back whole. Says nothing when nothing changed.
   func undoable(_ message: String, _ subjects: [UndoSubject], change: () async -> Void) async {
     let before = subjects.map(state(of:)), known = Set(tasks.map(\.id)), started = Date()
     await change()
     guard subjects.map(state(of:)) != before else { return }
+    // One message, the one with Undo.
+    activeToast = nil
 
     let repeating = before.compactMap { item -> TaskEntity? in
       if case .task(_, let task?) = item, task.recurring != nil { return task }

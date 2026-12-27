@@ -92,6 +92,26 @@ final class UndoTests: XCTestCase {
     XCTAssertEqual(state.routineChecks.count, 1)
   }
 
+  func testSeveralThingsAddedAtOnceAreTakenBackAtOnce() async throws {
+    let state = try makeState()
+    await state.createTask(title: "Reply to the landlord", priority: .low, dueDate: nil, tags: [], subtaskTitles: [], id: "l")
+    await state.createRoutine(title: "Walk", schedule: .daily, timeOfDay: .morning)
+    let items = [
+      VoiceCaptureItem(kind: .task, text: "Call the dentist", dueDate: Date(), hasTime: true, minutes: 20),
+      VoiceCaptureItem(kind: .taskDone, text: "Reply to the landlord", taskId: "l"),
+      VoiceCaptureItem(kind: .routineDone, text: "", routineId: state.routines.first?.id),
+    ]
+    await state.undoable("3 things in place", state.undoSubjects(of: items)) { await state.saveVoiceCaptureItems(items) }
+    XCTAssertEqual(task(in: state, "l")?.completed, true)
+    XCTAssertEqual(TaskLength.minutes(of: try XCTUnwrap(task(in: state, items[0].id))), 20)
+    XCTAssertEqual(state.routineChecks.count, 1)
+    XCTAssertNil(state.activeToast, "one message, the one with Undo")
+    await state.performUndo()
+    XCTAssertEqual(state.tasks.map(\.id), ["l"])
+    XCTAssertEqual(task(in: state, "l")?.completed, false)
+    XCTAssertTrue(state.routineChecks.isEmpty)
+  }
+
   func testNothingChangedMeansNothingToUndo() async throws {
     let state = try makeState()
     await state.undoable("Moved", [.task("missing")]) { await state.scheduleTask(id: "missing", on: Date()) }

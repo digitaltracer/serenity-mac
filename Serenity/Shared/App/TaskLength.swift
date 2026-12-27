@@ -30,6 +30,19 @@ enum TaskLength {
     return end.timeIntervalSince(start) / 60
   }
 
+  private static let spoken = try? NSRegularExpression(pattern: #"\b(?:for\s+)?(\d{1,3}(?:[.,]5)?)\s*(min|mins|minutes|minute|h|hr|hrs|hour|hours)\b"#, options: .caseInsensitive)
+
+  /// "Draft the plan for 90 min" is a title and a length.
+  static func read(_ text: String) -> (title: String, minutes: Int?) {
+    guard let match = spoken?.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+          let whole = Range(match.range, in: text), let number = Range(match.range(at: 1), in: text), let unit = Range(match.range(at: 2), in: text),
+          let amount = Double(text[number].replacingOccurrences(of: ",", with: "."))
+    else { return (text, nil) }
+    let minutes = Int(amount * (text[unit].lowercased().hasPrefix("h") ? 60 : 1))
+    let title = text.replacingCharacters(in: whole, with: " ").split(separator: " ").joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ",;- "))
+    return range.contains(minutes) && !title.isEmpty ? (title, minutes) : (text, nil)
+  }
+
   static func interval(of task: TaskEntity) -> DateInterval? {
     task.dueDate.map { DateInterval(start: $0, duration: minutes(of: task) * 60) }
   }

@@ -10,6 +10,22 @@ final class VoiceCaptureParserTests: XCTestCase {
     projects: [.init(id: "agency", name: "Agency")]
   )
 
+  func testSayingATaskIsDoneFindsItOnTheDeviceAndSendsNoTitles() throws {
+    let context = VoiceCaptureContext(openTasks: [.init(id: "a", title: "Reply to the landlord"), .init(id: "b", title: "Reply to Priya about the offsite")])
+    let reply = """
+    {"items":[{"kind":"task_done","text":"the landlord reply","due":null,"hasTime":false,"projectId":null,"goalId":null,"amount":null,"routineId":null},
+    {"kind":"task_done","text":"the garden fence","due":null,"hasTime":false,"projectId":null,"goalId":null,"amount":null,"routineId":null},
+    {"kind":"task","text":"Draft the plan for 90 minutes","due":null,"hasTime":false,"projectId":null,"goalId":null,"amount":null,"routineId":null}]}
+    """
+    let items = try VoiceCaptureParser.decode(reply, context: context)
+    XCTAssertEqual(items.map(\.kind), [.taskDone, .journal, .task])
+    XCTAssertEqual(items[0].taskId, "a")
+    XCTAssertEqual(items[0].text, "Reply to the landlord")
+    XCTAssertEqual(items[2].text, "Draft the plan")
+    XCTAssertEqual(items[2].minutes, 90)
+    XCTAssertFalse(VoiceCaptureParser.userPrompt(transcript: "hello", context: context, now: Date()).contains("landlord"))
+  }
+
   func testSplitsOneNoteIntoTypedItems() throws {
     let response = """
     {"items":[

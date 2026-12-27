@@ -38,6 +38,15 @@ final class TaskLengthTests: XCTestCase {
     XCTAssertEqual(DayPlanner.busy(on: at(0), tasks: [long], focusBlocks: [], calendar: calendar).first?.interval.duration, 90 * 60)
   }
 
+  func testALengthIsReadFromWhatWasSaid() {
+    func read(_ text: String) -> [String] { let r = TaskLength.read(text); return [r.title, r.minutes.map(String.init) ?? "-"] }
+    XCTAssertEqual(read("Draft the plan for 90 min"), ["Draft the plan", "90"])
+    XCTAssertEqual(read("Write 1.5 hours, quietly"), ["Write , quietly", "90"])
+    XCTAssertEqual(read("Run 5 km"), ["Run 5 km", "-"])
+    XCTAssertEqual(read("Call the dentist at 4pm"), ["Call the dentist at 4pm", "-"])
+    XCTAssertEqual(read("20 min"), ["20 min", "-"])
+  }
+
   func testTheHistorySaysTheLengthInWords() {
     let old = task("Draft", tags: ["planning"]), new = task("Draft", tags: ["planning", "length-90"])
     XCTAssertEqual(TaskActivityRecorder.events(from: old, to: new, projectNames: [:]).map(\.text), ["Length set to 1.5 h"])

@@ -17794,6 +17794,9 @@ struct VoiceCaptureItemRow: View {
               if !appState.voiceCaptureContext.routines.isEmpty {
                 Text("Routine done").tag(VoiceCaptureItem.Kind.routineDone)
               }
+              if item.taskId != nil {
+                Text("Task done").tag(VoiceCaptureItem.Kind.taskDone)
+              }
             }
             .labelsHidden()
             .fixedSize()
@@ -17820,6 +17823,8 @@ struct VoiceCaptureItemRow: View {
       return "Journal line"
     case .goalCheckIn, .routineDone:
       return "Note (optional)"
+    case .taskDone:
+      return "The task that is done"
     }
   }
 
@@ -17865,7 +17870,7 @@ struct VoiceCaptureItemRow: View {
         .fixedSize()
       }
       .foregroundStyle(SerenityPalette.textSecondary)
-    case .journal:
+    case .journal, .taskDone:
       EmptyView()
     case .goalCheckIn:
       HStack(spacing: 8) {

@@ -412,6 +412,7 @@ struct VoiceCaptureItem: Identifiable, Equatable {
     case journal
     case goalCheckIn = "goal_check_in"
     case routineDone = "routine_done"
+    case taskDone = "task_done"
   }
 
   var id = UUID().uuidString
@@ -423,6 +424,10 @@ struct VoiceCaptureItem: Identifiable, Equatable {
   var goalId: String?
   var amount: Double?
   var routineId: String?
+  /// The open task this finishes.
+  var taskId: String?
+  /// How long it takes, when that was said.
+  var minutes: Int?
   var include = true
 }
 
@@ -434,6 +439,22 @@ struct VoiceCaptureContext {
   var goals: [Goal] = []
   var routines: [Routine] = []
   var projects: [Project] = []
+  /// Matched on the device. The titles are not sent to the AI provider.
+  var openTasks: [OpenTask] = []
+
+  struct OpenTask { let id: String; let title: String }
+
+  /// The open task that shares the most of its words with what was said.
+  func openTask(named said: String) -> OpenTask? {
+    func words(_ text: String) -> Set<String> { Set(text.lowercased().split { !$0.isLetter }.filter { $0.count > 3 }.map(String.init)) }
+    let spoken = words(said)
+    let scored = openTasks.map { task -> (OpenTask, Int, Double) in
+      let own = words(task.title), shared = own.intersection(spoken).count
+      return (task, shared, own.isEmpty ? 0 : Double(shared) / Double(own.count))
+    }
+    guard let best = scored.max(by: { ($0.1, $0.2) < ($1.1, $1.2) }), best.1 > 0 else { return nil }
+    return best.0
+  }
 }
 
 enum VoiceCaptureParser {
@@ -480,6 +501,8 @@ enum VoiceCaptureParser {
     "amount" in the goal's unit. Put any remark in "text", or "" when there is none. Something still \
     to do, like "run 5 km tomorrow", is a task.
     - routine_done: the person did one of the listed routines today. Set "routineId" to a listed id.
+    - task_done: the person says one particular thing they had to do is finished, such as "the \
+    landlord reply is done" or "I sent the invoice". "text" names the thing in their words.
 
     Only use ids from the lists. When nothing listed fits, make it a task or a journal entry instead. \
     "due" is local time as yyyy-MM-dd or yyyy-MM-ddTHH:mm; set "hasTime" when a time of day was said. \
@@ -542,18 +565,23 @@ enum VoiceCaptureParser {
       // An id the model made up demotes the item rather than pointing it at nothing.
       if kind == .goalCheckIn, item.goalId.map(goalIDs.contains) != true { kind = .journal }
       if kind == .routineDone, item.routineId.map(routineIDs.contains) != true { kind = .task }
+      let finishes = kind == .taskDone ? context.openTask(named: words) : nil
+      if kind == .taskDone, finishes == nil { kind = .journal }
       if words.isEmpty, kind == .task || kind == .journal { return nil }
+      let (title, minutes) = kind == .task ? TaskLength.read(words) : (words, nil)
 
       let due = item.due.flatMap { parseDue($0, timeZone: timeZone) }
       return VoiceCaptureItem(
         kind: kind,
-        text: words,
+        text: finishes?.title ?? title,
         dueDate: kind == .task ? due : nil,
         hasTime: kind == .task && due != nil && (item.hasTime ?? false),
         projectId: kind == .task ? item.projectId.flatMap { projectIDs.contains($0) ? $0 : nil } : nil,
         goalId: kind == .goalCheckIn ? item.goalId : nil,
         amount: kind == .goalCheckIn ? (item.amount ?? 1) : nil,
-        routineId: kind == .routineDone ? item.routineId : nil
+        routineId: kind == .routineDone ? item.routineId : nil,
+        taskId: finishes?.id,
+        minutes: minutes
       )
     }
   }

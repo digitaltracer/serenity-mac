@@ -4532,7 +4532,8 @@ final class AppState: ObservableObject {
         .filter { $0.status == .active && $0.config.kind != .area && ($0.config.source ?? .manual) == .manual }
         .map { VoiceCaptureContext.Goal(id: $0.id, title: $0.title, unit: $0.config.unit ?? "") },
       routines: routines.filter { !$0.archived }.map { VoiceCaptureContext.Routine(id: $0.id, title: $0.title) },
-      projects: projects.filter { !$0.archived }.map { VoiceCaptureContext.Project(id: $0.id, name: $0.name) }
+      projects: projects.filter { !$0.archived }.map { VoiceCaptureContext.Project(id: $0.id, name: $0.name) },
+      openTasks: tasks.filter { !$0.completed && !WeeklyRecap.isCalendarEvent($0) }.map { VoiceCaptureContext.OpenTask(id: $0.id, title: $0.title) }
     )
   }
 
@@ -4597,12 +4598,12 @@ final class AppState: ObservableObject {
       switch item.kind {
       case .task:
         let due = item.dueDate.map { item.hasTime ? $0 : Calendar.current.startOfDay(for: $0) }
-        let tags = [tag] + (meeting.map { [$0.tag] } ?? [])
-        if await createTask(title: item.text, priority: .medium, dueDate: due, tags: tags, subtaskTitles: [], description: meeting?.note ?? "", projectID: item.projectId) {
+        let tags = TaskLength.tags([tag] + (meeting.map { [$0.tag] } ?? []), minutes: item.minutes)
+        if await createTask(title: item.text, priority: .medium, dueDate: due, tags: tags, subtaskTitles: [], description: meeting?.note ?? "", projectID: item.projectId, id: item.id) {
           saved += 1
         }
       case .journal:
-        if await createJournalEntry(title: "", content: item.text, mood: nil, tags: [tag]) {
+        if await createJournalEntry(title: "", content: item.text, mood: nil, tags: [tag], id: item.id) {
           saved += 1
         }
       case .goalCheckIn:
@@ -4615,6 +4616,10 @@ final class AppState: ObservableObject {
         if !alreadyDone {
           await toggleRoutineDone(id: routineID, now: now)
         }
+        saved += 1
+      case .taskDone:
+        guard let task = tasks.first(where: { $0.id == item.taskId }) else { continue }
+        if !task.completed { await toggleTaskCompletion(id: task.id) }
         saved += 1
       }
     }
