@@ -156,7 +156,8 @@ enum DeskClock {
   /// "21 to 27 December".
   static func span(_ first: Date, _ last: Date, calendar: Calendar = .current) -> String {
     let isSame = calendar.isDate(first, equalTo: last, toGranularity: .month)
-    return "\(first.formatted(isSame ? .dateTime.day() : .dateTime.day().month(.wide))) to \(last.formatted(.dateTime.day().month(.wide)))"
+    func date(_ day: Date) -> String { "\(day.formatted(.dateTime.day())) \(day.formatted(.dateTime.month(.wide)))" }
+    return "\(isSame ? first.formatted(.dateTime.day()) : date(first)) to \(date(last))"
   }
 
   static func long(_ date: Date) -> String {
