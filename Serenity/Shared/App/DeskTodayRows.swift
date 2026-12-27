@@ -1,0 +1,317 @@
+import SwiftUI
+
+/// Tonight's workout on the list. Ticking it logs the routine; opening it goes to its page.
+struct DeskWorkoutRow: View {
+  let stop: DayFlow.Stop
+  let routineID: String
+  @EnvironmentObject private var appState: AppState
+  @EnvironmentObject private var desk: DeskModel
+
+  var body: some View {
+    DeskRowGround(row: .workout(routineID), hotID: routineID) { _ in
+      HStack(spacing: 13) {
+        Button { Task { await appState.deskLog(routineID) } } label: { DeskRepeatMark(isOn: desk.ticking.contains(routineID)) }
+          .buttonStyle(.plain)
+          .accessibilityLabel("Done: \(stop.entry.title)")
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+          Text(verbatim: stop.entry.title).look(DeskText.row).foregroundStyle(DeskLook.ink)
+          if let line = appState.workoutRowSummary(routineId: routineID) { Text(verbatim: line).look(DeskText.detail).foregroundStyle(DeskLook.dim) }
+          Spacer(minLength: 0)
+        }
+        .lineLimit(1)
+        // No clock time was ever chosen for it, so none is claimed.
+        Text(partOfDay).look(DeskText.detail).foregroundStyle(DeskLook.dim)
+      }
+      .padding(.horizontal, 14)
+      .frame(minHeight: 44)
+      .contentShape(Rectangle())
+      .onTapGesture { appState.openRoutine(routineID) }
+      .accessibilityElement(children: .contain)
+      .accessibilityAction(named: "Open") { appState.openRoutine(routineID) }
+    }
+  }
+
+  private var partOfDay: String { appState.routine(id: routineID).map { DeskWords.part($0.timeOfDay) } ?? "" }
+}
+
+/// A focus block of its own, booked for no task on the list.
+struct DeskBlockRow: View {
+  let stop: DayFlow.Stop
+  let blockID: String
+  @EnvironmentObject private var appState: AppState
+  @State private var edits = false
+
+  var body: some View {
+    let block = appState.focusBlocks.first { $0.id == blockID }
+    DeskRowGround(row: .block(blockID), hotID: blockID) { isActive in
+      HStack(spacing: 13) {
+        SerenityIconView(.focus, size: 18, line: 1.6).foregroundStyle(block?.isActive == true ? DeskLook.accent : DeskLook.dim)
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+          Text(verbatim: stop.entry.title).look(DeskText.row).foregroundStyle(DeskLook.ink)
+          Text(block?.isActive == true ? "Under way" : "Booked focus, \(DeskClock.length(stop.entry.minutes))").look(DeskText.detail).foregroundStyle(DeskLook.dim)
+          Spacer(minLength: 0)
+        }
+        .lineLimit(1)
+        if isActive {
+          HStack(spacing: 0) {
+            if block?.status == .planned { Button("Start") { Task { await appState.startFocusBlock(id: blockID) } }.buttonStyle(DeskQuietStyle(height: 32, padding: 8, text: DeskText.detail)) }
+            DeskIconButton(icon: .pen, label: "Change") { edits = true }
+            DeskIconButton(icon: .bin, label: "Delete") { Task { await appState.deleteFocusBlock(id: blockID) } }
+          }
+          .padding(.trailing, -7)
+        } else {
+          Text(DeskClock.short(stop.start ?? 0)).look(DeskText.detail).monospacedDigit().foregroundStyle(DeskLook.ink)
+        }
+      }
+      .padding(.horizontal, 14)
+      .frame(minHeight: 44)
+      .contentShape(Rectangle())
+      .onTapGesture { edits = true }
+    }
+    .sheet(isPresented: $edits) { FocusEditSheet(blockID: blockID).environmentObject(appState) }
+  }
+}
+
+// MARK: - Routines and goals
+
+struct DeskRoutineRow: View {
+  let summary: RoutineSummary
+  let now: Date
+  @EnvironmentObject private var appState: AppState
+
+  var body: some View {
+    let isDone = summary.today == .done, isSkipped = summary.today == .skipped
+    DeskRowGround(row: nil) { _ in
+      HStack(spacing: 26) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text(verbatim: summary.routine.title).look(DeskText.row).foregroundStyle(DeskLook.ink)
+          Text(verbatim: note).look(DeskText.detail).foregroundStyle(DeskLook.dim)
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        DeskWeek(days: summary.bars, today: RoutineDay.current(now: now))
+        Button(isDone ? "Done" : isSkipped ? "Skipped" : "Log") { Task { await appState.deskLog(summary.id) } }
+          .buttonStyle(DeskQuietStyle(look: isDone || isSkipped ? .faint : .filled, minWidth: 62))
+          .accessibilityLabel(isDone ? "\(summary.routine.title) done today. Take it back" : "Log \(summary.routine.title)")
+      }
+      .padding(.horizontal, 14)
+      .frame(minHeight: 68)
+      .contentShape(Rectangle())
+      .onTapGesture { appState.openRoutine(summary.id) }
+    }
+    .contextMenu {
+      Button("Open") { appState.openRoutine(summary.id) }
+      if !isDone {
+        Button(isSkipped ? "Back on today" : "Not today") {
+          Task { await appState.undoable(isSkipped ? "Back on today" : "Not today", [.routine(summary.id)]) { await appState.toggleRoutineSkip(id: summary.id) } }
+        }
+      }
+    }
+  }
+
+  private var note: String {
+    if summary.today == .skipped { return "Not today" }
+    if summary.routine.isWorkout, let line = appState.workoutRowSummary(routineId: summary.id, now: now) { return line }
+    let part = DeskWords.part(summary.routine.timeOfDay)
+    return summary.weekProgress.map { "\(part), \($0.done) of \($0.target) this week" } ?? (summary.streak > 1 ? "\(part), \(summary.streakLabel)" : part)
+  }
+}
+
+struct DeskGoalRow: View {
+  let report: GoalReport
+  @EnvironmentObject private var appState: AppState
+
+  var body: some View {
+    DeskRowGround(row: nil) { _ in
+      HStack(spacing: 26) {
+        VStack(alignment: .leading, spacing: 8) {
+          Text(verbatim: report.goal.title).look(DeskText.row).foregroundStyle(DeskLook.ink)
+          DeskBar(fraction: report.fraction, expected: report.expectedFraction)
+          Text(verbatim: report.statusLabel.prefix(1).uppercased() + report.statusLabel.dropFirst()).look(DeskText.detail).foregroundStyle(DeskLook.dim)
+        }
+        .lineLimit(1)
+        figure
+        if report.isManual, !report.needsSetup {
+          Button("+\(GoalReport.format(amount))") { Task { await appState.undoable("Logged \(report.amountPhrase(amount))", [.goal(report.id)]) { await appState.checkInGoal(id: report.id, amount: amount, note: nil) } } }
+            .buttonStyle(DeskQuietStyle(look: .filled, minWidth: 62))
+            .accessibilityLabel("Log \(report.amountPhrase(amount)) for \(report.goal.title)")
+        } else {
+          Color.clear.frame(width: 62, height: 1)
+        }
+      }
+      .padding(.horizontal, 14)
+      .frame(minHeight: 68)
+      .contentShape(Rectangle())
+      .onTapGesture { appState.focusedGoalID = report.id; appState.setSection(.goals) }
+    }
+  }
+
+  private var amount: Double {
+    if report.logsByOne { return 1 }
+    return report.logPresets.count > 1 ? report.logPresets[1] : report.logPresets.first ?? 1
+  }
+
+  private var figure: some View {
+    let isMoney = report.isMoney
+    func number(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...1))) }
+    return HStack(alignment: .firstTextBaseline, spacing: 7) {
+      Text(verbatim: "\(isMoney ? report.unit : "")\(number(report.current))").look(DeskText.style(28, .light, tracking: -0.03, figure: true)).monospacedDigit().foregroundStyle(DeskLook.ink)
+      Text(verbatim: "of \(number(report.target))\(isMoney || report.unit.isEmpty ? "" : " \(report.unit)")").look(DeskText.detail).foregroundStyle(DeskLook.dim)
+    }
+    .lineLimit(1)
+    .frame(minWidth: 128, alignment: .trailing)
+    .fixedSize()
+    .accessibilityElement(children: .combine)
+  }
+}
+
+// MARK: - The journal
+
+struct DeskEntryRow: View {
+  let entry: JournalEntryEntity
+  @EnvironmentObject private var appState: AppState
+  @EnvironmentObject private var desk: DeskModel
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    let row = DeskModel.Row.entry(entry.id)
+    DeskRowGround(row: row) { isActive in
+      if desk.open == row {
+        DeskOpenEntry(entry: entry)
+      } else {
+        HStack(alignment: .top, spacing: 12) {
+          VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 12) {
+              Text(verbatim: DeskWords.when(entry))
+              if let mood = entry.mood { Text(DeskWords.mood(mood)) }
+              if !entry.attachments.isEmpty { Text(entry.attachments.count == 1 ? "1 attachment" : "\(entry.attachments.count) attachments") }
+            }
+            .look(DeskText.detail).foregroundStyle(DeskLook.dim).frame(height: 18)
+            if let title = DeskWords.title(of: entry) { Text(verbatim: title).look(DeskText.style(15, .medium)).foregroundStyle(DeskLook.ink).lineLimit(1) }
+            if !entry.content.isEmpty { Text(verbatim: entry.content).look(DeskText.field).lineSpacing(5).foregroundStyle(DeskLook.ink).lineLimit(4).padding(.vertical, 2.5) }
+          }
+          .frame(maxWidth: 580, alignment: .leading)
+          Spacer(minLength: 0)
+          if isActive { DeskIconButton(icon: .bin, label: "Delete this entry", hint: "Delete", action: delete).padding(EdgeInsets(top: -6, leading: 0, bottom: 0, trailing: -7)) }
+        }
+        .padding(EdgeInsets(top: 13, leading: 14, bottom: 13, trailing: 14))
+        .contentShape(Rectangle())
+        .onTapGesture { withAnimation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.3), reduceMotion)) { desk.show(row) } }
+        .accessibilityElement(children: .contain)
+      }
+    }
+  }
+
+  private func delete() { Task { await appState.deskDeleteEntry(entry.id) } }
+}
+
+private struct DeskOpenEntry: View {
+  let entry: JournalEntryEntity
+  @EnvironmentObject private var appState: AppState
+  @EnvironmentObject private var desk: DeskModel
+  @State private var title: String
+  @State private var content: String
+  @State private var tags: String
+
+  init(entry: JournalEntryEntity) {
+    self.entry = entry
+    _title = State(initialValue: DeskWords.title(of: entry) ?? "")
+    _content = State(initialValue: entry.content)
+    _tags = State(initialValue: entry.tags.joined(separator: ", "))
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Text(verbatim: DeskWords.when(entry)).look(DeskText.detail).foregroundStyle(DeskLook.dim)
+      DeskField(id: .entryTitle(entry.id), text: $title, focus: $desk.focus, placeholder: "Title", style: DeskText.style(15, .medium), lineHeight: 22, key: { key in
+        guard key == .enter else { return false }
+        desk.focus = .entry(entry.id)
+        return true
+      })
+      DeskField(id: .entry(entry.id), text: $content, focus: $desk.focus, placeholder: "Write about it", style: DeskText.field, lineHeight: 23)
+        .frame(maxWidth: 580, alignment: .leading)
+      HStack(spacing: 6) {
+        DeskChip(id: "\(entry.id)-mood", text: entry.mood.map(DeskWords.mood) ?? "Mood", isQuiet: entry.mood == nil, isFilled: true) {
+          DeskMoodMenu(mood: entry.mood) { mood in
+            desk.menu = nil
+            Task { await appState.deskSaveEntry(entry.id) { $0.mood = mood } }
+          }
+        }
+        DeskField(id: .tags(entry.id), text: $tags, focus: $desk.focus, placeholder: "Tags", style: DeskText.detail, lineHeight: 18)
+          .padding(.horizontal, 10).frame(width: 190, height: 28)
+          .background(DeskLook.panel, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+          .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(DeskLook.hairline, lineWidth: 1).allowsHitTesting(false))
+        Spacer(minLength: 0)
+        DeskIconButton(icon: .bin, label: "Delete", size: 30) { desk.close(); Task { await appState.deskDeleteEntry(entry.id) } }
+        Button("Close") { withAnimation(SerenityLook.Motion.ease(0.3)) { desk.close() } }.buttonStyle(DeskQuietStyle(look: .filled))
+      }
+      .padding(.top, 9)
+    }
+    .padding(EdgeInsets(top: 13, leading: 14, bottom: 12, trailing: 14))
+    .onDisappear(perform: keep)
+    .onChange(of: desk.focus) { _, now in if now == nil { keep() } }
+  }
+
+  private func keep() {
+    let id = entry.id, title = title.trimmingCharacters(in: .whitespacesAndNewlines), content = content, state = appState
+    let words = tags.split(whereSeparator: { ",# ".contains($0) }).map { $0.lowercased() }
+    Task {
+      await state.deskSaveEntry(id) { entry in
+        if !title.isEmpty { entry.title = title }
+        if !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { entry.content = content }
+        entry.tags = words
+      }
+    }
+  }
+}
+
+extension DeskWords {
+  static func part(_ part: RoutineTimeOfDay) -> String {
+    switch part {
+    case .morning: "Morning"
+    case .afternoon: "Afternoon"
+    case .evening: "Evening"
+    case .anytime: "Any time"
+    }
+  }
+
+  static func when(_ entry: JournalEntryEntity) -> String { "\(DeskClock.day(entry.date)), \(DeskClock.full(DeskClock.hour(of: entry.date)))" }
+
+  /// The title, unless it is only the date again or the entry's own first words.
+  @MainActor static func title(of entry: JournalEntryEntity) -> String? {
+    guard let title = entry.title?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
+          title != AppState.datedJournalTitle(entry.date), !entry.content.hasPrefix(title) else { return nil }
+    return title
+  }
+}
+
+extension AppState {
+  func openRoutine(_ id: String) {
+    focusedRoutineID = id
+    setSection(.routines)
+  }
+
+  func deskLog(_ id: String) async {
+    guard let summary = routineSummaries().first(where: { $0.id == id }) else { return }
+    let isDone = summary.today == .done
+    await undoable(isDone ? "Taken back" : "Logged \(summary.routine.title)", [.routine(id)]) { await toggleRoutineDone(id: id) }
+  }
+
+  func deskDeleteEntry(_ id: String) async {
+    await undoable("Deleted from your journal", [.entry(id)]) { await deleteJournalEntry(id: id) }
+  }
+
+  func deskSaveEntry(_ id: String, _ change: (inout JournalEntryEntity) -> Void) async {
+    guard let old = journalEntries.first(where: { $0.id == id }) else { return }
+    var entry = old
+    change(&entry)
+    guard entry != old else { return }
+    entry.updatedAt = Date()
+    do {
+      try await saveJournalEntry(entry)
+      await refreshCoreWorkflowData()
+    } catch {
+      showError(title: "Failed to update journal entry", message: error.localizedDescription)
+    }
+  }
+}

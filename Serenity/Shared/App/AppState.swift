@@ -193,7 +193,7 @@ final class AppState: ObservableObject {
   @Published var journalRangeEndDate: Date = Date()
   @Published var journalSearchText = ""
   @Published var includeArchivedProjects = true
-  /// Set by ⇧⌘N; `HomeSectionView` consumes and clears it.
+  /// Set by ⇧⌘N; Today consumes and clears it.
   @Published var shouldFocusQuickCapture = false
   /// Set by ⌘F; the active section's list view consumes and clears it.
   @Published var shouldFocusSectionSearch = false
