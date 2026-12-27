@@ -27,6 +27,12 @@ final class MovementStage {
   private(set) var loader: MovementLoader?
   /// Leaves out gear, floor and paths: the plain body of the week map.
   let bare: Bool
+  /// Stands in the landscape: a fixed angle, no floor, no paths, and a place of its own in a larger view.
+  let standing: Bool
+  /// Waits at the start of the movement, between sets.
+  var resting = false { didSet { if resting != oldValue, resting, !still { held = held ?? (clock, 0) } } }
+  /// What the whole loop covers in the camera's square picture, -1 to 1 each way: left, bottom, right, top.
+  private(set) var covers = SIMD4<Float>(-1, -1, 1, 1)
   var padding: Float = 1.02
   var onPlateLanded: (() -> Void)?
 
@@ -43,14 +49,20 @@ final class MovementStage {
   private var dirty = true
   private let stackHome = "gym-lat-pulldown"
 
-  init(_ clip: MovementClip, kg: Double? = nil, bare: Bool = false) {
+  init(_ clip: MovementClip, kg: Double? = nil, bare: Bool = false, standing: Bool = false) {
     self.clip = clip
     self.bare = bare
+    self.standing = standing
     body = MovementBody(clip)
     heat = body.heat()
     let camera = clip.header.camera
     home = Angle(yaw: camera.yaw, pitch: camera.pitch, zoom: 1, center: camera.target)
     if bare { home.center = SIMD3(0, 0.92, 0) }
+    if standing {
+      (home.yaw, home.pitch) = Self.pose(clip.entry, camera)
+      turning = false
+      look = .dusk
+    }
     angle = home
     guard !bare else { return }
     let names = [clip.header.prop].compactMap { $0 } + (clip.header.rigid ?? [])
@@ -66,8 +78,48 @@ final class MovementStage {
       return reach > 0 ? [-reach, reach].map { x in line.map { $0 + SIMD3(x, 0, 0) } } : [line]
     }
     self.reach = reach
+    if standing { covers = measure() }
   }
   private var reach: Float = 0
+
+  /// The angle a movement stands at: its own, turned a little more to the front, or from behind where the back works.
+  private static func pose(_ entry: MovementEntry, _ camera: MovementCamera) -> (yaw: Float, pitch: Float) {
+    let chosen: [String: Float] = ["barbell-romanian-deadlift": 1.05, "machine-leg-press": 0.8, "barbell-bench-press": 0.9, "underhand-barbell-row": 0.8, "dumbbell-lateral-raise": 0.35]
+    let lying = camera.target.y < 0.7
+    if let yaw = chosen[entry.id] { return (yaw, lying ? 0.25 : 0.05) }
+    if entry.id.contains("pulldown") { return (2.5, 0.05) }
+    return (camera.yaw * 0.72, lying ? camera.pitch : 0.05)
+  }
+
+  private func measure() -> SIMD4<Float> {
+    var low = SIMD2<Float>(repeating: .infinity), high = -low
+    let step = max(1, Float(clip.frames) / 10)
+    for frame in stride(from: Float(0), to: Float(clip.frames), by: step) {
+      body.pose(frame)
+      let scene = lens(MovementScene(body: body, heat: [])), view = MovementRenderer.perspective(aspect: 1) * MovementRenderer.look(from: scene.eye, at: scene.target)
+      func take(_ p: SIMD3<Float>, _ m: simd_float4x4) {
+        let q = m * SIMD4(p, 1), at = SIMD2(q.x, q.y) / q.w
+        low = simd_min(low, at)
+        high = simd_max(high, at)
+      }
+      for i in Swift.stride(from: 0, to: body.points.count, by: 3) { take(body.points[i], view) }
+      for item in gear() where item.castsShadow {
+        let place = view * item.place, vertices = item.mesh.vertices
+        for i in Swift.stride(from: 0, to: vertices.count, by: max(1, vertices.count / 900)) { take(SIMD3(vertices[i].x, vertices[i].y, vertices[i].z), place) }
+      }
+    }
+    return SIMD4(lowHalf: low, highHalf: high)
+  }
+
+  /// Puts the movement in a view: feet on `spot.foot`, as large as its box and a person's size allow.
+  static func place(_ covers: SIMD4<Float>, tall: Float, bar: Bool, in spot: MovementSpot, size: CGSize) -> simd_float4x4 {
+    let w = Float(size.width) / 2, h = Float(size.height) / 2
+    let scale = min(Float(spot.width) / (covers.z - covers.x), Float(spot.height) / (covers.w - covers.y), Float(spot.perMetre) * tall / 2)
+    // Only the end of a bar may leave the picture.
+    let half = (covers.z - covers.x) / 2 * scale, centre = bar ? Float(spot.x) : max(min(Float(spot.x), 2 * w - half - 8), half + 8)
+    let x = centre - (covers.x + covers.z) / 2 * scale, y = Float(spot.foot) + covers.y * scale
+    return simd_float4x4(SIMD4(scale / w, 0, 0, 0), SIMD4(0, scale / h, 0, 0), SIMD4(0, 0, 1, 0), SIMD4(x / w - 1, 1 - y / h, 0, 1))
+  }
 
   /// With no weight known, gear shows a plain working load. A weight of 0 is an empty bar.
   private static func shown(_ kg: Double?, _ mount: MovementMount) -> Double {
@@ -179,7 +231,7 @@ final class MovementStage {
     if let loader {
       if loader.advance(dt, landed: { self.onPlateLanded?() }) { dirty = true }
       let before = push
-      push += ((loader.busy ? 1 : 0) - push) * min(1, dt * (loader.busy ? 5.5 : 3.6))
+      push += ((loader.busy && !standing ? 1 : 0) - push) * min(1, dt * (loader.busy ? 5.5 : 3.6))
       if abs(push - before) > 0.0005 { dirty = true } else if !loader.busy, push < 0.002 { push = 0 }
     }
     let count = Float(clip.frames)
@@ -189,7 +241,7 @@ final class MovementStage {
       h.time = min(1, h.time + dt / 0.42)
       let e = h.time * h.time * (3 - 2 * h.time)
       clock = h.time == 1 ? 0 : (h.from + way * e + count).truncatingRemainder(dividingBy: count)
-      held = h.time == 1 && !(loader?.busy ?? false) && push < 0.45 ? nil : h
+      held = h.time == 1 && !resting && !(loader?.busy ?? false) && push < 0.45 ? nil : h
       dirty = true
     } else if playing, !still {
       clock = (clock + dt * clip.fps).truncatingRemainder(dividingBy: count)
@@ -202,6 +254,18 @@ final class MovementStage {
 
   // MARK: Picture
 
+  /// Lying or on all fours, where a hill in front would hide the head and hands.
+  var isLow: Bool { standing && (covers.w - covers.y) * tall / 2 < 1.15 }
+
+  func scene(in spot: MovementSpot, size: CGSize) -> MovementScene {
+    var scene = scene(aspect: 1)
+    scene.place = Self.place(covers, tall: tall, bar: mount?.kind == .bar, in: spot, size: size)
+    return scene
+  }
+
+  /// The height in metres that the square picture shows.
+  private var tall: Float { max(clip.header.camera.height, clip.header.camera.width) * padding / angle.zoom }
+
   func scene(aspect: Float) -> MovementScene {
     body.pose(clock)
     var scene = MovementScene(look: look, body: body, heat: heat, mark: mark)
@@ -212,11 +276,15 @@ final class MovementStage {
       scene.ghost = (ghost.body, parts)
     }
     if !bare {
-      scene.lines = paths
-      if !paths.isEmpty { scene.beads = body.propJoints.isEmpty ? (reach > 0 ? [body.bar - SIMD3(reach, 0, 0), body.bar + SIMD3(reach, 0, 0)] : [body.bar]) : body.propJoints.prefix(paths.count).map { body.now[$0].place } }
+      scene.lines = standing ? [] : paths
+      if !scene.lines.isEmpty { scene.beads = body.propJoints.isEmpty ? (reach > 0 ? [body.bar - SIMD3(reach, 0, 0), body.bar + SIMD3(reach, 0, 0)] : [body.bar]) : body.propJoints.prefix(paths.count).map { body.now[$0].place } }
     }
-    scene.floor = bare ? 0.97 : 2.3
+    scene.floor = standing ? 0 : bare ? 0.97 : 2.3
+    return lens(scene, aspect: aspect)
+  }
 
+  private func lens(_ scene: MovementScene, aspect: Float = 1) -> MovementScene {
+    var scene = scene
     let close = closeUp(), camera = clip.header.camera
     // The clip's camera leaves room for its gear; a plain body fills the height.
     let tall = (bare ? max(1.98, 0.98 / aspect) : max(camera.height, camera.width / aspect)) * padding / angle.zoom / (1 + close.zoom * close.amount)
@@ -349,11 +417,33 @@ final class MovementStage {
   }
 
   /// The muscle group under a point of the picture, from -1 to 1 each way: the clip's own, and the map's.
+  func muscle(at point: SIMD2<Float>, in spot: MovementSpot, size: CGSize) -> (group: Int, name: String?)? {
+    let place = Self.place(covers, tall: tall, bar: mount?.kind == .bar, in: spot, size: size)
+    return muscle(at: SIMD2((point.x - place.columns.3.x) / place.columns.0.x, (point.y - place.columns.3.y) / place.columns.1.y), aspect: 1)
+  }
+
   func muscle(at point: SIMD2<Float>, aspect: Float) -> (group: Int, name: String?)? {
     let scene = scene(aspect: aspect), z = simd_normalize(scene.eye - scene.target), x = simd_normalize(simd_cross(SIMD3(0, 1, 0), z)), y = simd_cross(z, x), h = tan(MovementRenderer.fieldOfView / 2)
     guard let face = body.hit(origin: scene.eye, direction: simd_normalize(x * point.x * h * aspect + y * point.y * h - z)) else { return nil }
     let muscles = MovementLibrary.shared.muscles, index = Int(body.rig.atlas[face]) - 1
     return (Int(clip.groups[face]), muscles.indices.contains(index) ? muscles[index] : nil)
+  }
+}
+
+/// Where a movement stands in a larger view, in the view's points.
+struct MovementSpot: Equatable {
+  /// The middle of it, and the line it stands on.
+  var x: Double
+  var foot: Double
+  /// The most room it may take.
+  var width: Double
+  var height: Double
+  /// Keeps people the same size from one exercise to the next.
+  var perMetre: Double = 130
+
+  func mixed(_ to: MovementSpot, _ k: Double) -> MovementSpot {
+    func mix(_ a: Double, _ b: Double) -> Double { a + (b - a) * k }
+    return MovementSpot(x: mix(x, to.x), foot: mix(foot, to.foot), width: mix(width, to.width), height: mix(height, to.height), perMetre: mix(perMetre, to.perMetre))
   }
 }
 

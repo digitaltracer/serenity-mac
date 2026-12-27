@@ -21,6 +21,9 @@ final class DeskModel: ObservableObject {
   /// What the Tasks page shows.
   enum Shelf: String { case open, late, noDay, done }
 
+  /// Written on the Journal page and not saved yet.
+  var unsaved = ""
+
   /// A row as the arrow keys meet it.
   enum Row: Hashable {
     case task(String), workout(String), block(String), entry(String), decision(String)
@@ -139,7 +142,7 @@ final class DeskModel: ObservableObject {
     let at = selected.flatMap { rows.firstIndex(of: $0) }
     if by < 0, at ?? 0 == 0 {
       selected = nil
-      if tab == .todo || tab == .journal { focus = .add }
+      if tab == .todo || tab == .journal || add.isJournal { focus = .add }
       return
     }
     guard !rows.isEmpty else { return }

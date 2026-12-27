@@ -201,17 +201,7 @@ struct DeskFind: View {
     desk.go(to: .actionHub, in: appState) { desk.show(.task(task.id)) }
   }
 
-  private func openEntry(_ entry: JournalEntryEntity) {
-    if appState.journalEntries.sorted(by: { ($0.date, $0.createdAt) > ($1.date, $1.createdAt) }).prefix(6).contains(where: { $0.id == entry.id }) {
-      desk.go(to: .home, in: appState) {
-        desk.tab = .journal
-        desk.show(.entry(entry.id))
-      }
-    } else {
-      appState.journalSearchText = entry.title ?? String(entry.content.prefix(40))
-      appState.setSection(.journal)
-    }
-  }
+  private func openEntry(_ entry: JournalEntryEntity) { desk.go(to: .journal, in: appState) { desk.show(.entry(entry.id)) } }
 }
 
 extension AppState {

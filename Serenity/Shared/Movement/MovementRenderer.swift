@@ -102,6 +102,11 @@ struct MovementLook: Equatable {
   var light = false
   var middle = SIMD3<Float>(0.090, 0.094, 0.106)
   var edge = SIMD3<Float>(0.051, 0.051, 0.051)
+  /// Nothing behind the body, for standing in the landscape.
+  var clear = false
+
+  /// The landscape's light: a warm grey body, muscles in the one warm colour, no blue in the rim.
+  static let dusk = MovementLook(clear: true)
 }
 
 struct MovementMaterial {
@@ -151,6 +156,8 @@ struct MovementScene {
   var target = SIMD3<Float>(0, 1, 0)
   /// Camera angle around the body, which the rim lights follow.
   var yaw: Float = 0
+  /// Where the picture lies in its view; nil fills it.
+  var place: simd_float4x4?
 }
 
 /// Draws scenes. One per view, so each keeps its own buffers in flight.
@@ -171,7 +178,7 @@ final class MovementRenderer {
   private let gate = DispatchSemaphore(value: 3)
   private var ring: [[String: MTLBuffer]] = [[:], [:], [:]]
   private var turn = 0
-  private static let tint = SIMD4<Float>(0.86, 0.1, 0.07, 1), marked = SIMD4<Float>(MovementMaterial.linear(0x3F78F0), 1)
+  private static let tint = SIMD4<Float>(0.86, 0.1, 0.07, 1), duskTint = SIMD4<Float>(MovementMaterial.linear(0xE8672C), 1), marked = SIMD4<Float>(MovementMaterial.linear(0x3F78F0), 1)
 
   init?() {
     guard let gpu = MovementGPU.shared else { return nil }
@@ -241,13 +248,13 @@ final class MovementRenderer {
     commands.addCompletedHandler { [gate] _ in gate.signal() }
     defer { finish(commands); commands.commit() }
 
-    let light: Float = scene.look.light ? 1 : 0, y = scene.yaw, view = Self.perspective(aspect: Float(size.width / size.height)) * Self.look(from: scene.eye, at: scene.target)
+    let light: Float = scene.look.light ? 1 : 0, y = scene.yaw, dusk = scene.look.clear, lens = scene.place.map { $0 * Self.perspective(aspect: 1) } ?? Self.perspective(aspect: Float(size.width / size.height)), view = lens * Self.look(from: scene.eye, at: scene.target)
     var frame = Frame(
       camera: view, light: Self.light, eye: SIMD4(scene.eye, 1), key: SIMD4(simd_normalize(Self.key), 0),
       rimA: SIMD4(simd_normalize(SIMD3(sin(y + 2.5) * 4, 2.6, cos(y + 2.5) * 4)), 0), rimB: SIMD4(simd_normalize(SIMD3(sin(y - 2.3) * 4, 1.6, cos(y - 2.3) * 4)), 0),
       middle: SIMD4(scene.look.middle, 1), edge: SIMD4(scene.look.edge, 1),
       ghost: light > 0 ? SIMD4(0.06, 0.24, 2, 0) : SIMD4(0.03, 0.2, 2.2, 0), ghostTint: light > 0 ? SIMD4(0.16, 0.2, 0.28, 1) : SIMD4(0.93, 0.9, 0.88, 1),
-      look: SIMD4(light, 0.92, 0, 0)
+      look: SIMD4(light, 0.92, dusk ? 1 : 0, 0)
     )
     guard let points = write("points", scene.body.points), let normals = write("normals", scene.body.normals), let heat = write("heat", scene.heat),
           let mark = write("mark", scene.mark ?? [Float](repeating: 0, count: scene.heat.count)) else { return }
@@ -274,13 +281,15 @@ final class MovementRenderer {
     e.setFragmentBytes(&frame, length: bytes, index: 0)
     e.setFragmentTexture(shadow, index: 0)
     e.setFragmentTexture(gpu.skin, index: 1)
-    e.setDepthStencilState(gpu.none)
-    e.setRenderPipelineState(gpu.backdrop)
-    e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    if !dusk {
+      e.setDepthStencilState(gpu.none)
+      e.setRenderPipelineState(gpu.backdrop)
+      e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    }
 
     e.setDepthStencilState(gpu.writes)
     e.setRenderPipelineState(gpu.body)
-    var skin = Skin(base: SIMD4(MovementMaterial.linear(0x7D828A), 1), tint: Self.tint, mark: Self.marked, amount: SIMD4(0.97, 0.3, scene.mark == nil ? 0 : 0.9, 0))
+    var skin = Skin(base: SIMD4(MovementMaterial.linear(dusk ? 0x8B8782 : 0x7D828A), 1), tint: dusk ? Self.duskTint : Self.tint, mark: Self.marked, amount: SIMD4(0.97, dusk ? 0.22 : 0.3, scene.mark == nil ? 0 : 0.9, 0))
     e.setFragmentBytes(&skin, length: MemoryLayout<Skin>.stride, index: 1)
     func bodyBuffers(_ p: MTLBuffer, _ n: MTLBuffer, _ h: MTLBuffer) {
       for (i, b) in [p, n, rig.weld, rig.uv, h, mark].enumerated() { e.setVertexBuffer(b, offset: 0, index: i + 1) }
@@ -377,7 +386,8 @@ final class MovementRenderer {
     let pass = MTLRenderPassDescriptor()
     pass.colorAttachments[0].texture = color
     pass.colorAttachments[0].resolveTexture = out
-    pass.colorAttachments[0].loadAction = .dontCare
+    pass.colorAttachments[0].loadAction = .clear
+    pass.colorAttachments[0].clearColor = MTLClearColor()
     pass.colorAttachments[0].storeAction = .multisampleResolve
     pass.depthAttachment.texture = depth
     pass.depthAttachment.loadAction = .clear
@@ -394,6 +404,6 @@ final class MovementRenderer {
     sent.waitUntilCompleted()
     guard sent.status == .completed, let provider = CGDataProvider(data: Data(bytes: bytes.contents(), count: width * height * 4) as CFData), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
     return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: space,
-                   bitmapInfo: CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.noneSkipFirst.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+                   bitmapInfo: CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | (scene.look.clear ? CGImageAlphaInfo.premultipliedFirst : .noneSkipFirst).rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
   }
 }

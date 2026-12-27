@@ -68,6 +68,9 @@ struct DeskWindow: View {
     case .projects:
       if let project = appState.projects.first(where: { $0.id == appState.openProjectID }) { DeskProjectPage(project: project).id(project.id) } else { DeskTasksPage() }
     case .plan: DeskPlanPage()
+    case .journal: DeskJournalPage()
+    case .standup: DeskStandupPage()
+    case .review: DeskReviewPage()
     default:
       NavigationStack { SectionView(section: section) }
     }

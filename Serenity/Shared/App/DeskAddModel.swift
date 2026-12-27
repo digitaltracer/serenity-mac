@@ -220,7 +220,7 @@ final class DeskAddModel: ObservableObject {
       let id = UUID().uuidString, tags = DeskAddModel.tags(in: line), mood = chosen.mood
       clear()
       await appState.undoable("Saved in your journal", [.entry(id)]) {
-        _ = await appState.createJournalEntry(title: "", content: line, mood: mood, tags: tags, id: id)
+        await appState.deskWrite(line, mood: mood, tags: tags, id: id)
       }
       return .entry(id)
     }

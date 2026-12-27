@@ -277,6 +277,7 @@ enum StandupPlanner {
     recall: StandupRecall? = nil,
     lastStandupAt: Date? = nil,
     now: Date = Date(),
+    saidOn: Date? = nil,
     calendar: Calendar = .current
   ) -> StandupBoard {
     let window = resolveWindow(
@@ -284,7 +285,7 @@ enum StandupPlanner {
       now: now,
       calendar: calendar
     )
-    return build(tasks: tasks, window: window, recall: recall, now: now, calendar: calendar)
+    return build(tasks: tasks, window: window, recall: recall, now: now, saidOn: saidOn, calendar: calendar)
   }
 
   static func build(
@@ -292,6 +293,8 @@ enum StandupPlanner {
     window: StandupWindow,
     recall: StandupRecall?,
     now: Date = Date(),
+    /// The day it is said when that is not today: what is due then is part of the plan too.
+    saidOn: Date? = nil,
     calendar: Calendar = .current
   ) -> StandupBoard {
     var since: [(card: StandupCard, sort: Date)] = []
@@ -321,7 +324,10 @@ enum StandupPlanner {
         continue
       }
 
-      if let entry = todayCard(for: task, window: window, mention: mention, now: now, calendar: calendar) {
+      // A meeting that is over is not late, and is no plan either.
+      if isCalendarEvent, overdueDayCount(for: task, now: now, calendar: calendar) > 0 { continue }
+
+      if let entry = todayCard(for: task, window: window, mention: mention, now: now, saidOn: saidOn, calendar: calendar) {
         if isCalendarEvent {
           leftOut.append(divert(entry.card))
         } else {
@@ -340,10 +346,26 @@ enum StandupPlanner {
       .sorted { $0.rank < $1.rank }
       .map(\.card)
 
+    // Work before home, as far as the app can tell, and finished before what only moved.
+    let shared = sharedWork(in: tasks)
+    func workFirst(_ cards: [StandupCard]) -> [StandupCard] {
+      func place(_ card: StandupCard) -> Int { (card.taskID.map(shared.contains) ?? false ? 0 : 2) + (card.column == .since && card.source != .completed ? 1 : 0) }
+      return (0...3).flatMap { n in cards.filter { place($0) == n } }
+    }
+
     return StandupBoard(
       window: window,
-      cards: orderedSince + orderedToday + orderedBlocked + leftOut
+      cards: workFirst(orderedSince) + workFirst(orderedToday) + workFirst(orderedBlocked) + leftOut
     )
+  }
+
+  /// Tasks that come from GitHub, Slack or a meeting with others, and every task in a project one of those belongs to.
+  static func sharedWork(in tasks: [TaskEntity]) -> Set<String> {
+    let direct = tasks.filter { task in
+      task.tags.contains(WeeklyRecap.githubTag) || task.tags.contains(WeeklyRecap.slackTag) || (CalendarEventInfo.otherAttendees(of: task) ?? 0) > 0
+    }
+    let projects = Set(direct.compactMap(\.projectId))
+    return Set(direct.map(\.id) + tasks.filter { $0.projectId.map(projects.contains) ?? false }.map(\.id))
   }
 
   private static func divert(_ card: StandupCard) -> StandupCard {
@@ -422,6 +444,7 @@ enum StandupPlanner {
     window: StandupWindow,
     mention: StandupMention?,
     now: Date,
+    saidOn: Date?,
     calendar: Calendar
   ) -> (card: StandupCard, rank: Int)? {
     guard !task.completed else { return nil }
@@ -431,7 +454,9 @@ enum StandupPlanner {
     let overdueDays = overdueDayCount(for: task, now: now, calendar: calendar)
     let dueToday = task.dueDate.map { calendar.isDate($0, inSameDayAs: now) } ?? false
 
-    guard overdueDays > 0 || dueToday || wasSaid || touched else { return nil }
+    let dueThen = saidOn.flatMap { day in task.dueDate.map { calendar.isDate($0, inSameDayAs: day) } } ?? false
+
+    guard overdueDays > 0 || dueToday || dueThen || wasSaid || touched else { return nil }
 
     // The deadline and how much is left are both worth hearing, so they are
     // joined rather than ranked against each other.
@@ -445,7 +470,7 @@ enum StandupPlanner {
       rank = 1
     } else if let dueDate = task.dueDate {
       schedule = "Due \(StandupDateText.day(dueDate, now: now, calendar: calendar))"
-      rank = 2
+      rank = dueThen ? 1 : 2
     } else {
       schedule = nil
       rank = 3

@@ -12,11 +12,20 @@ final class PhoneSheets: ObservableObject {
     case project
     case routine(RoutineDraft)
     case write(JournalDraft)
+    case goal(GoalForm)
+    case standupFormat(String)
   }
 
   @Published private(set) var sheet: Sheet?
   /// A workout just made, to be opened.
   @Published var madeWorkout: String?
+  /// A workout being made on its own screen, with the name typed so far.
+  @Published var newWorkout: NewWorkout?
+
+  struct NewWorkout: Identifiable {
+    let id = UUID()
+    let name: String
+  }
   /// Set by a sheet that holds something not saved yet, so that closing it by accident loses nothing.
   var unsaved: (() -> Sheet?)?
 
@@ -61,6 +70,8 @@ struct PhoneSheetHost: View {
           case .project: PhoneProjectSheet()
           case .routine(let draft): PhoneRoutineSheet(draft: draft)
           case .write(let draft): PhoneWriteSheet(draft: draft)
+          case .goal(let form): PhoneGoalSheet(form: form)
+          case .standupFormat(let text): PhoneStandupFormatSheet(text: text)
           }
         }
         .environmentObject(sheets)

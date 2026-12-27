@@ -14,7 +14,7 @@ final class LandscapeStage: ObservableObject {
   var reduceMotion = false
 
   enum Part: Hashable {
-    case hill, light, sun, depth, rise, glow, pose
+    case hill, light, sun, depth, rise, glow, lift, dot, pose
   }
 
   private struct Move {
@@ -28,6 +28,7 @@ final class LandscapeStage: ObservableObject {
   private var moves: [Part: Move] = [:]
   private var edges: [SIMD4<Double>] = []
   private let views = NSHashTable<LandscapeMTKView>.weakObjects()
+  private let bodies = NSHashTable<MovementMTKView>.weakObjects()
 
   var isMoving: Bool { !moves.isEmpty }
 
@@ -102,6 +103,26 @@ final class LandscapeStage: ObservableObject {
     move(.depth, on ? 1.1 : 0.9, SerenityLook.Motion.glide) { state, k in
       state.depth = depth + (to - depth) * k
       state.night = night + (to - night) * k
+    }
+  }
+
+  /// The horizon and the light behind a body going to another place.
+  func settle(lift: Double, glow: Double, over seconds: Double = 0.72) {
+    let from = state.lift, light = state.glow ?? glow
+    guard from != lift || light != glow || state.glow == nil else { return }
+    move(.lift, seconds, SerenityLook.Motion.glide) { state, k in
+      state.lift = from + (lift - from) * k
+      state.glow = light + (glow - light) * k
+    }
+  }
+
+  /// The dot going to a place along the hill, with the warm stretch behind it; nil hides it.
+  func point(_ place: Double?, warm: ClosedRange<Double>?, over seconds: Double = 0.42) {
+    let from = state.dot, amount = state.dotAmount
+    move(.dot, seconds) { state, k in
+      state.warm = warm ?? -1 ... -1
+      state.dotAmount = amount + ((place == nil ? 0 : 1) - amount) * k
+      if let place { state.dot = amount < 0.05 ? place : (from ?? place) + (place - (from ?? place)) * k }
     }
   }
 
@@ -180,6 +201,7 @@ final class LandscapeStage: ObservableObject {
   private func changed() {
     followText()
     views.allObjects.forEach { $0.wake() }
+    bodies.allObjects.forEach { $0.landscapeMoved() }
   }
 
   private func followText() {
@@ -187,9 +209,19 @@ final class LandscapeStage: ObservableObject {
     if dark != takesDarkText { takesDarkText = dark }
   }
 
+  /// The top of the front hill between two places across.
+  func highest(from left: Double, to right: Double) -> Double {
+    let last = edges.count - 1
+    guard last > 0 else { return LandscapeLight.base(state, layout) }
+    let a = min(max(Int(left / LandscapeLayout.step), 0), last), b = min(max(Int(right / LandscapeLayout.step), a), last)
+    return stride(from: a, through: b, by: 2).map { LandscapeLight.ridge(state, layout, edge: edges[$0].w, at: $0) }.min() ?? LandscapeLight.base(state, layout)
+  }
+
   // MARK: Drawing
 
   fileprivate func attach(_ view: LandscapeMTKView) { views.add(view) }
+  /// A body standing in the landscape, which moves with its hills.
+  func attach(_ body: MovementMTKView) { bodies.add(body) }
 
   fileprivate func picture(pixels: Double) -> (LandscapeUniforms, [SIMD4<Float>])? {
     guard layout.width > 0, layout.height > 0, !edges.isEmpty else { return nil }

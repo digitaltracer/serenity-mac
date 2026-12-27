@@ -7,6 +7,9 @@ enum UndoSubject: Hashable {
   case routine(String)
   case entry(String)
   case project(String)
+  case focus(String)
+  /// By its week.
+  case review(String)
 }
 
 extension AppState {
@@ -18,6 +21,8 @@ extension AppState {
     case routine(String, RoutineEntity?, [RoutineCheckEntity], [WorkoutEntity])
     case entry(String, JournalEntryEntity?)
     case project(String, ProjectEntity?)
+    case focus(String, FocusBlockEntity?)
+    case review(String, WeeklyReviewEntity?)
   }
 
   /// What saving these items can touch.
@@ -34,10 +39,14 @@ extension AppState {
   }
 
   /// Makes a change and offers to take it back whole. Says nothing when nothing changed.
-  func undoable(_ message: String, _ subjects: [UndoSubject], change: () async -> Void) async {
-    let before = subjects.map(state(of:)), known = Set(tasks.map(\.id)), started = Date()
+  /// `made` names what the change created, once it has; Undo takes those away.
+  func undoable(_ message: String, _ subjects: [UndoSubject], made: () -> [UndoSubject] = { [] }, change: () async -> Void) async {
+    let all = subjects.map(state(of:)), known = Set(tasks.map(\.id)), started = Date()
     await change()
-    guard subjects.map(state(of:)) != before else { return }
+    // Only what this changed, so that something done meanwhile stays done.
+    let before = zip(subjects, all).filter { state(of: $0) != $1 }.map(\.1)
+    let created = made().filter { !subjects.contains($0) }.map(absent)
+    guard !before.isEmpty || !created.isEmpty else { return }
     // One message, the one with Undo.
     activeToast = nil
 
@@ -46,11 +55,23 @@ extension AppState {
       return nil
     }
     // Ticking a repeating task makes its next one, which has to go again.
-    let made = tasks.filter { task in
+    let next = tasks.filter { task in
       !known.contains(task.id) && task.createdAt >= started && repeating.contains { $0.title == task.title && $0.recurring == task.recurring }
     }
     offerUndo(message) { [weak self] in
-      await self?.putBack(before + made.map { .task($0.id, nil) })
+      await self?.putBack(before + created + next.map { .task($0.id, nil) })
+    }
+  }
+
+  private func absent(_ subject: UndoSubject) -> Before {
+    switch subject {
+    case .task(let id): .task(id, nil)
+    case .goal(let id): .goal(id, nil)
+    case .routine(let id): .routine(id, nil, [], [])
+    case .entry(let id): .entry(id, nil)
+    case .project(let id): .project(id, nil)
+    case .focus(let id): .focus(id, nil)
+    case .review(let week): .review(week, nil)
     }
   }
 
@@ -61,6 +82,29 @@ extension AppState {
     case .routine(let id): .routine(id, routines.first { $0.id == id }, routineChecks.filter { $0.routineId == id }, workouts.filter { $0.routineId == id })
     case .entry(let id): .entry(id, journalEntries.first { $0.id == id })
     case .project(let id): .project(id, projects.first { $0.id == id })
+    case .focus(let id): .focus(id, focusBlocks.first { $0.id == id })
+    case .review(let week): .review(week, weeklyReview(forWeek: week))
+    }
+  }
+
+  /// Finishes the week's review and offers to take all of it back: the tasks it deletes, moves and makes, the goals it
+  /// pauses, the focus it books, its entry in the journal, and the review itself.
+  func finishReview(weekKey: String, now: Date = Date()) async {
+    guard let draft = weeklyReview(forWeek: weekKey), draft.completedAt == nil else { return }
+    let accepted = draft.payload.picks.compactMap { pick in draft.payload.findings.first { $0.id == pick.findingId }?.action }
+    let taskIDs = Set(draft.payload.carry.keys).union(draft.payload.picks.compactMap(\.taskId)).union(accepted.compactMap { action in
+      switch action {
+      case .firstOnToday(let id), .scheduleTask(let id, _): id
+      default: nil
+      }
+    })
+    let goalIDs = Set(draft.payload.pausedGoalIds).union(accepted.compactMap { if case .pauseGoal(let id) = $0 { id } else { nil } })
+    let booked = Set(draft.payload.actions.flatMap(\.focusBlockIds))
+    await undoable("Review finished", taskIDs.map { .task($0) } + goalIDs.map { .goal($0) } + [.review(weekKey)]) {
+      guard let done = weeklyReview(forWeek: weekKey)?.payload else { return [] }
+      return done.picks.compactMap(\.taskId).map { .task($0) } + done.actions.flatMap(\.focusBlockIds).filter { !booked.contains($0) }.map { .focus($0) } + [done.journalEntryId].compactMap { $0 }.map { .entry($0) }
+    } change: {
+      await completeWeeklyReview(weekKey: weekKey, now: now)
     }
   }
 
@@ -103,11 +147,22 @@ extension AppState {
           } else if exists {
             try await deleteProject(id: id, in: profile)
           }
+        case .focus(let id, let old):
+          if var old {
+            old.updatedAt = now
+            await mutateLocalData(failureTitle: "Failed to undo") { try $0.focusBlocks.save(old) }
+          } else {
+            await removeFocusBlocks(ids: [id])
+          }
+        case .review(_, let old):
+          // A review is never made by a change that can be undone.
+          if let old { await saveWeeklyReview(old, now: now) }
         case .routine(let id, let old, let checks, let done):
           await putBackRoutine(id: id, old, checks: checks, workouts: done, now: now)
         }
       }
       await refreshCoreWorkflowData()
+      syncTaskNotifications()
     } catch {
       showError(title: "Failed to undo", message: error.localizedDescription)
     }

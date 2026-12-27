@@ -24,6 +24,7 @@ enum WorkoutLogic {
       name: planned.name,
       targetSets: max(planned.sets, 1),
       targetReps: max(planned.reps, 1),
+      targetWeight: planned.weight,
       plannedId: planned.id
     )
   }
@@ -45,10 +46,11 @@ enum WorkoutLogic {
     history(of: key, before: day, in: workouts).first
   }
 
-  /// The next set arrives filled in: last time's set at the same position, else the last set
+  /// The next set arrives filled in: the planned weight, or the last set done today; without a plan, last time's set at the same position, else the last set
   /// done today, else last time's final set, else the target reps with no weight.
   static func draft(for exercise: LoggedExercise, day: String, history workouts: [WorkoutEntity]) -> LoggedSet {
     let index = exercise.sets.count
+    if let planned = exercise.targetWeight { return exercise.sets.last ?? LoggedSet(weight: planned, reps: exercise.targetReps) }
     let previous = lastTime(of: exercise.key, before: day, in: workouts)?.sets ?? []
     if index < previous.count { return previous[index] }
     if let today = exercise.sets.last { return today }
@@ -131,7 +133,8 @@ enum WorkoutLogic {
         name: exercise.name,
         sets: exercise.targetSets,
         reps: exercise.targetReps,
-        weightStep: previous?.weightStep ?? PlannedExercise.defaultWeightStep
+        weightStep: previous?.weightStep ?? PlannedExercise.defaultWeightStep,
+        weight: exercise.key == previous?.key ? previous?.weight : nil
       )
     }
     return updated

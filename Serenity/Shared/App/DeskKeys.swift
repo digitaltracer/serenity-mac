@@ -19,11 +19,11 @@ extension DeskModel {
     }
     if press.key == .escape { return escape() }
 
-    let section = appState.selectedSection ?? .home, hasRows = [.home, .actionHub, .projects].contains(section)
+    let section = appState.selectedSection ?? .home, hasRows = [.home, .actionHub, .projects, .journal].contains(section)
     if press.command {
       switch press.key {
       case .letter("j") where !press.shift:
-        // Tasks and projects have the box too, and no journal beside it.
+        // Tasks, projects and Journal have the box too, and nothing beside it.
         if section == .home || !hasRows {
           appState.setSection(.home)
           turn(to: tab == .journal ? .todo : .journal)

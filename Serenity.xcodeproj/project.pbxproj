@@ -25,12 +25,17 @@
 		A000000000000000000001F0 /* DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EE /* DayPlan.swift */; };
 		A00000000000000000000238 /* DayShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000237 /* DayShape.swift */; };
 		A0000000000000000000C04A /* DeskPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C049 /* DeskPlan.swift */; };
+		A0000000000000000000C056 /* DeskStandup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C055 /* DeskStandup.swift */; };
+		A0000000000000000000C053 /* DeskReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C052 /* DeskReview.swift */; };
+		A0000000000000000000C050 /* DeskJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C04F /* DeskJournal.swift */; };
 		A0000000000000000000C047 /* DeskWeekShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C046 /* DeskWeekShape.swift */; };
 		A0000000000000000000C044 /* DeskPicked.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C043 /* DeskPicked.swift */; };
 		A0000000000000000000C041 /* DeskProject.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C040 /* DeskProject.swift */; };
 		A0000000000000000000C03E /* DeskTasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C03D /* DeskTasks.swift */; };
 		A0000000000000000000C03B /* DeskPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C03A /* DeskPage.swift */; };
 		A0000000000000000000C038 /* TaskShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C037 /* TaskShelf.swift */; };
+		A00000000000000000008005 /* GymPlanDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008004 /* GymPlanDraft.swift */; };
+		A00000000000000000008002 /* GymPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008001 /* GymPlan.swift */; };
 		A0000000000000000000C02C /* DeskTodayRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C02B /* DeskTodayRows.swift */; };
 		A0000000000000000000C029 /* DeskToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C028 /* DeskToday.swift */; };
 		A0000000000000000000C026 /* DeskRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C025 /* DeskRows.swift */; };
@@ -49,17 +54,23 @@
 		A0000000000000000000025A /* TaskDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000259 /* TaskDraft.swift */; };
 		A00000000000000000000257 /* PlanShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000256 /* PlanShape.swift */; };
 		A00000000000000000000267 /* MonthShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000266 /* MonthShape.swift */; };
+		A0000000000000000000026C /* GoalWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000026B /* GoalWords.swift */; };
 		A00000000000000000000250 /* TodayOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024F /* TodayOrder.swift */; };
 		A0000000000000000000024D /* TaskLength.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024C /* TaskLength.swift */; };
 		A000000000000000000001EF /* DayPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EE /* DayPlan.swift */; };
 		A00000000000000000000239 /* DayShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000237 /* DayShape.swift */; };
 		A0000000000000000000C04B /* DeskPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C049 /* DeskPlan.swift */; };
+		A0000000000000000000C057 /* DeskStandup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C055 /* DeskStandup.swift */; };
+		A0000000000000000000C054 /* DeskReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C052 /* DeskReview.swift */; };
+		A0000000000000000000C051 /* DeskJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C04F /* DeskJournal.swift */; };
 		A0000000000000000000C048 /* DeskWeekShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C046 /* DeskWeekShape.swift */; };
 		A0000000000000000000C045 /* DeskPicked.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C043 /* DeskPicked.swift */; };
 		A0000000000000000000C042 /* DeskProject.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C040 /* DeskProject.swift */; };
 		A0000000000000000000C03F /* DeskTasks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C03D /* DeskTasks.swift */; };
 		A0000000000000000000C03C /* DeskPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C03A /* DeskPage.swift */; };
 		A0000000000000000000C039 /* TaskShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C037 /* TaskShelf.swift */; };
+		A00000000000000000008006 /* GymPlanDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008004 /* GymPlanDraft.swift */; };
+		A00000000000000000008003 /* GymPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008001 /* GymPlan.swift */; };
 		A0000000000000000000C02D /* DeskTodayRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C02B /* DeskTodayRows.swift */; };
 		A0000000000000000000C02A /* DeskToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C028 /* DeskToday.swift */; };
 		A0000000000000000000C027 /* DeskRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C025 /* DeskRows.swift */; };
@@ -78,6 +89,7 @@
 		A0000000000000000000025B /* TaskDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000259 /* TaskDraft.swift */; };
 		A00000000000000000000258 /* PlanShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000256 /* PlanShape.swift */; };
 		A00000000000000000000268 /* MonthShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000266 /* MonthShape.swift */; };
+		A0000000000000000000026D /* GoalWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000026B /* GoalWords.swift */; };
 		A00000000000000000000251 /* TodayOrder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024F /* TodayOrder.swift */; };
 		A0000000000000000000024E /* TaskLength.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000024C /* TaskLength.swift */; };
 		A000000000000000000001ED /* AppState+Nudges.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001EB /* AppState+Nudges.swift */; };
@@ -123,8 +135,10 @@
 		A00000000000000000000244 /* Landscape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000243 /* Landscape.swift */; };
 		A00000000000000000000241 /* SerenityIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000240 /* SerenityIcons.swift */; };
 		A0000000000000000000023E /* SerenityLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000023D /* SerenityLook.swift */; };
+		A0000000000000000000026F /* GoalChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000026E /* GoalChartView.swift */; };
 		A0000000000000000000C035 /* DeskVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C034 /* DeskVoice.swift */; };
 		A0000000000000000000C032 /* DeskParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C031 /* DeskParts.swift */; };
+		A0000000000000000000C059 /* DeskControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C058 /* DeskControls.swift */; };
 		A0000000000000000000C02F /* DeskField.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C02E /* DeskField.swift */; };
 		A0000000000000000000009A /* SerenityMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000003A /* SerenityMacApp.swift */; };
 		A0000000000000000000009B /* DotEnv.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000040 /* DotEnv.swift */; };
@@ -159,8 +173,10 @@
 		A00000000000000000000245 /* Landscape.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000243 /* Landscape.swift */; };
 		A00000000000000000000242 /* SerenityIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000240 /* SerenityIcons.swift */; };
 		A0000000000000000000023F /* SerenityLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000023D /* SerenityLook.swift */; };
+		A00000000000000000000270 /* GoalChartView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000026E /* GoalChartView.swift */; };
 		A0000000000000000000C036 /* DeskVoice.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C034 /* DeskVoice.swift */; };
 		A0000000000000000000C033 /* DeskParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C031 /* DeskParts.swift */; };
+		A0000000000000000000C05A /* DeskControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C058 /* DeskControls.swift */; };
 		A0000000000000000000C030 /* DeskField.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C02E /* DeskField.swift */; };
 		A000000000000000000000BA /* SerenityIOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000003B /* SerenityIOSApp.swift */; };
 		A000000000000000000000BB /* DotEnv.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000040 /* DotEnv.swift */; };
@@ -210,13 +226,15 @@
 		A00000000000000000000135 /* CaptureCommandParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000115 /* CaptureCommandParser.swift */; };
 		A00000000000000000000136 /* CaptureCommandDrafter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000116 /* CaptureCommandDrafter.swift */; };
 		A00000000000000000000127 /* StandupPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000117 /* StandupPlanner.swift */; };
+		A00000000000000000000277 /* AppState+Standup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000276 /* AppState+Standup.swift */; };
+		A00000000000000000000274 /* StandupWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000273 /* StandupWords.swift */; };
+		A0000000000000000000027C /* ReviewWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000027B /* ReviewWords.swift */; };
+		A00000000000000000000281 /* SettingsWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000280 /* SettingsWords.swift */; };
 		A00000000000000000000140 /* TodayBriefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000013F /* TodayBriefing.swift */; };
 		A00000000000000000000141 /* TodayBriefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000013F /* TodayBriefing.swift */; };
 		A0000000000000000000013D /* GoalPace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000013C /* GoalPace.swift */; };
-		A00000000000000000000175 /* WeeklyReviewViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000174 /* WeeklyReviewViews.swift */; };
 		A00000000000000000000172 /* WeeklyReviewFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000171 /* WeeklyReviewFlow.swift */; };
 		A0000000000000000000013E /* GoalPace.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000013C /* GoalPace.swift */; };
-		A00000000000000000000176 /* WeeklyReviewViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000174 /* WeeklyReviewViews.swift */; };
 		A00000000000000000000173 /* WeeklyReviewFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000171 /* WeeklyReviewFlow.swift */; };
 		A0000000000000000000016C /* WeeklyReviewStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000016B /* WeeklyReviewStore.swift */; };
 		A0000000000000000000016D /* WeeklyReviewStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000016B /* WeeklyReviewStore.swift */; };
@@ -231,6 +249,10 @@
 		A00000000000000000000128 /* StandupWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000118 /* StandupWriter.swift */; };
 		A0000000000000000000016F /* WeeklyReviewWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000016E /* WeeklyReviewWriter.swift */; };
 		A00000000000000000000137 /* StandupPlanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000117 /* StandupPlanner.swift */; };
+		A00000000000000000000278 /* AppState+Standup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000276 /* AppState+Standup.swift */; };
+		A00000000000000000000275 /* StandupWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000273 /* StandupWords.swift */; };
+		A0000000000000000000027D /* ReviewWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000027B /* ReviewWords.swift */; };
+		A00000000000000000000282 /* SettingsWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000280 /* SettingsWords.swift */; };
 		A00000000000000000000138 /* StandupWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000118 /* StandupWriter.swift */; };
 		A00000000000000000000170 /* WeeklyReviewWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000016E /* WeeklyReviewWriter.swift */; };
 		A00000000000000000000153 /* SerenityBridgeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000152 /* SerenityBridgeClient.swift */; };
@@ -250,6 +272,10 @@
 		A00000000000000000000255 /* PhoneOldParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000254 /* PhoneOldParts.swift */; };
 		A00000000000000000000253 /* PhoneRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000252 /* PhoneRows.swift */; };
 		A00000000000000000000265 /* PhonePages.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000264 /* PhonePages.swift */; };
+		A0000000000000000000027A /* PhoneStandup.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000279 /* PhoneStandup.swift */; };
+		A0000000000000000000027F /* PhoneReview.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000027E /* PhoneReview.swift */; };
+		A00000000000000000000284 /* PhoneSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000283 /* PhoneSettings.swift */; };
+		A00000000000000000000272 /* PhoneParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000271 /* PhoneParts.swift */; };
 		A00000000000000000000263 /* PhonePlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000262 /* PhonePlan.swift */; };
 		A0000000000000000000026A /* PhoneSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000269 /* PhoneSearch.swift */; };
 		A00000000000000000000261 /* PhoneSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000260 /* PhoneSheets.swift */; };
@@ -290,6 +316,8 @@
 		A00000000000000000000236 /* ExercisePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000234 /* ExercisePickerView.swift */; };
 		A000000000000000000001D6 /* PhoneWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001D5 /* PhoneWorkout.swift */; };
 		A000000000000000000001D8 /* PhoneGym.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001D7 /* PhoneGym.swift */; };
+		A0000000000000000000800A /* PhoneGymPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008009 /* PhoneGymPlan.swift */; };
+		A00000000000000000008008 /* PhoneGymParts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008007 /* PhoneGymParts.swift */; };
 		A000000000000000000001DC /* GymPageViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A000000000000000000001DB /* GymPageViews.swift */; };
 		A00000000000000000000232 /* GymWorkbench.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000231 /* GymWorkbench.swift */; };
 		A0000000000000000000022F /* ExerciseCatalogue.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000022E /* ExerciseCatalogue.swift */; };
@@ -385,12 +413,17 @@
 		A000000000000000000001EE /* DayPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayPlan.swift; sourceTree = "<group>"; };
 		A00000000000000000000237 /* DayShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayShape.swift; sourceTree = "<group>"; };
 		A0000000000000000000C049 /* DeskPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskPlan.swift; sourceTree = "<group>"; };
+		A0000000000000000000C055 /* DeskStandup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskStandup.swift; sourceTree = "<group>"; };
+		A0000000000000000000C052 /* DeskReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskReview.swift; sourceTree = "<group>"; };
+		A0000000000000000000C04F /* DeskJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskJournal.swift; sourceTree = "<group>"; };
 		A0000000000000000000C046 /* DeskWeekShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskWeekShape.swift; sourceTree = "<group>"; };
 		A0000000000000000000C043 /* DeskPicked.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskPicked.swift; sourceTree = "<group>"; };
 		A0000000000000000000C040 /* DeskProject.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskProject.swift; sourceTree = "<group>"; };
 		A0000000000000000000C03D /* DeskTasks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskTasks.swift; sourceTree = "<group>"; };
 		A0000000000000000000C03A /* DeskPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskPage.swift; sourceTree = "<group>"; };
 		A0000000000000000000C037 /* TaskShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskShelf.swift; sourceTree = "<group>"; };
+		A00000000000000000008004 /* GymPlanDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymPlanDraft.swift; sourceTree = "<group>"; };
+		A00000000000000000008001 /* GymPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymPlan.swift; sourceTree = "<group>"; };
 		A0000000000000000000C02B /* DeskTodayRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskTodayRows.swift; sourceTree = "<group>"; };
 		A0000000000000000000C028 /* DeskToday.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskToday.swift; sourceTree = "<group>"; };
 		A0000000000000000000C025 /* DeskRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskRows.swift; sourceTree = "<group>"; };
@@ -409,6 +442,7 @@
 		A00000000000000000000259 /* TaskDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskDraft.swift; sourceTree = "<group>"; };
 		A00000000000000000000256 /* PlanShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanShape.swift; sourceTree = "<group>"; };
 		A00000000000000000000266 /* MonthShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthShape.swift; sourceTree = "<group>"; };
+		A0000000000000000000026B /* GoalWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalWords.swift; sourceTree = "<group>"; };
 		A0000000000000000000024F /* TodayOrder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayOrder.swift; sourceTree = "<group>"; };
 		A0000000000000000000024C /* TaskLength.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskLength.swift; sourceTree = "<group>"; };
 		A000000000000000000001EB /* AppState+Nudges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Nudges.swift"; sourceTree = "<group>"; };
@@ -446,8 +480,10 @@
 		A00000000000000000000243 /* Landscape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Landscape.swift; sourceTree = "<group>"; };
 		A00000000000000000000240 /* SerenityIcons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerenityIcons.swift; sourceTree = "<group>"; };
 		A0000000000000000000023D /* SerenityLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerenityLook.swift; sourceTree = "<group>"; };
+		A0000000000000000000026E /* GoalChartView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalChartView.swift; sourceTree = "<group>"; };
 		A0000000000000000000C034 /* DeskVoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskVoice.swift; sourceTree = "<group>"; };
 		A0000000000000000000C031 /* DeskParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskParts.swift; sourceTree = "<group>"; };
+		A0000000000000000000C058 /* DeskControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskControls.swift; sourceTree = "<group>"; };
 		A0000000000000000000C02E /* DeskField.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskField.swift; sourceTree = "<group>"; };
 		A0000000000000000000003A /* SerenityMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerenityMacApp.swift; sourceTree = "<group>"; };
 		A0000000000000000000003B /* SerenityIOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerenityIOSApp.swift; sourceTree = "<group>"; };
@@ -483,9 +519,12 @@
 		A00000000000000000000115 /* CaptureCommandParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureCommandParser.swift; sourceTree = "<group>"; };
 		A00000000000000000000116 /* CaptureCommandDrafter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureCommandDrafter.swift; sourceTree = "<group>"; };
 		A00000000000000000000117 /* StandupPlanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandupPlanner.swift; sourceTree = "<group>"; };
+		A00000000000000000000276 /* AppState+Standup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppState+Standup.swift"; sourceTree = "<group>"; };
+		A00000000000000000000273 /* StandupWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StandupWords.swift; sourceTree = "<group>"; };
+		A0000000000000000000027B /* ReviewWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewWords.swift; sourceTree = "<group>"; };
+		A00000000000000000000280 /* SettingsWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWords.swift; sourceTree = "<group>"; };
 		A0000000000000000000013F /* TodayBriefing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayBriefing.swift; sourceTree = "<group>"; };
 		A0000000000000000000013C /* GoalPace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalPace.swift; sourceTree = "<group>"; };
-		A00000000000000000000174 /* WeeklyReviewViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReviewViews.swift; sourceTree = "<group>"; };
 		A00000000000000000000171 /* WeeklyReviewFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReviewFlow.swift; sourceTree = "<group>"; };
 		A0000000000000000000016B /* WeeklyReviewStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyReviewStore.swift; sourceTree = "<group>"; };
 		A00000000000000000000168 /* WeeklyRecap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyRecap.swift; sourceTree = "<group>"; };
@@ -509,6 +548,10 @@
 		A00000000000000000000254 /* PhoneOldParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneOldParts.swift; sourceTree = "<group>"; };
 		A00000000000000000000252 /* PhoneRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneRows.swift; sourceTree = "<group>"; };
 		A00000000000000000000264 /* PhonePages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePages.swift; sourceTree = "<group>"; };
+		A00000000000000000000279 /* PhoneStandup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneStandup.swift; sourceTree = "<group>"; };
+		A0000000000000000000027E /* PhoneReview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneReview.swift; sourceTree = "<group>"; };
+		A00000000000000000000283 /* PhoneSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSettings.swift; sourceTree = "<group>"; };
+		A00000000000000000000271 /* PhoneParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneParts.swift; sourceTree = "<group>"; };
 		A00000000000000000000262 /* PhonePlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePlan.swift; sourceTree = "<group>"; };
 		A00000000000000000000269 /* PhoneSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSearch.swift; sourceTree = "<group>"; };
 		A00000000000000000000260 /* PhoneSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSheets.swift; sourceTree = "<group>"; };
@@ -541,6 +584,8 @@
 		A00000000000000000000234 /* ExercisePickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExercisePickerView.swift; sourceTree = "<group>"; };
 		A000000000000000000001D5 /* PhoneWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneWorkout.swift; sourceTree = "<group>"; };
 		A000000000000000000001D7 /* PhoneGym.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneGym.swift; sourceTree = "<group>"; };
+		A00000000000000000008009 /* PhoneGymPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneGymPlan.swift; sourceTree = "<group>"; };
+		A00000000000000000008007 /* PhoneGymParts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneGymParts.swift; sourceTree = "<group>"; };
 		A000000000000000000001DB /* GymPageViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymPageViews.swift; sourceTree = "<group>"; };
 		A00000000000000000000231 /* GymWorkbench.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymWorkbench.swift; sourceTree = "<group>"; };
 		A0000000000000000000022E /* ExerciseCatalogue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseCatalogue.swift; sourceTree = "<group>"; };
@@ -672,6 +717,10 @@
 				A00000000000000000000022 /* AppState.swift */,
 				A00000000000000000000115 /* CaptureCommandParser.swift */,
 				A00000000000000000000117 /* StandupPlanner.swift */,
+				A00000000000000000000276 /* AppState+Standup.swift */,
+				A00000000000000000000273 /* StandupWords.swift */,
+				A0000000000000000000027B /* ReviewWords.swift */,
+				A00000000000000000000280 /* SettingsWords.swift */,
 				A00000000000000000000023 /* CoreWorkflowModels.swift */,
 				A00000000000000000000040 /* DotEnv.swift */,
 				A000000000000000000000FC /* NotificationScheduler.swift */,
@@ -685,12 +734,17 @@
 				A000000000000000000001EE /* DayPlan.swift */,
 				A00000000000000000000237 /* DayShape.swift */,
 				A0000000000000000000C049 /* DeskPlan.swift */,
+				A0000000000000000000C055 /* DeskStandup.swift */,
+				A0000000000000000000C052 /* DeskReview.swift */,
+				A0000000000000000000C04F /* DeskJournal.swift */,
 				A0000000000000000000C046 /* DeskWeekShape.swift */,
 				A0000000000000000000C043 /* DeskPicked.swift */,
 				A0000000000000000000C040 /* DeskProject.swift */,
 				A0000000000000000000C03D /* DeskTasks.swift */,
 				A0000000000000000000C03A /* DeskPage.swift */,
 				A0000000000000000000C037 /* TaskShelf.swift */,
+				A00000000000000000008004 /* GymPlanDraft.swift */,
+				A00000000000000000008001 /* GymPlan.swift */,
 				A0000000000000000000C02B /* DeskTodayRows.swift */,
 				A0000000000000000000C028 /* DeskToday.swift */,
 				A0000000000000000000C025 /* DeskRows.swift */,
@@ -709,6 +763,7 @@
 				A00000000000000000000259 /* TaskDraft.swift */,
 				A00000000000000000000256 /* PlanShape.swift */,
 				A00000000000000000000266 /* MonthShape.swift */,
+				A0000000000000000000026B /* GoalWords.swift */,
 				A0000000000000000000024F /* TodayOrder.swift */,
 				A0000000000000000000024C /* TaskLength.swift */,
 				A000000000000000000001EB /* AppState+Nudges.swift */,
@@ -719,7 +774,6 @@
 				A000000000000000000000FF /* RecurrenceEngine.swift */,
 				A00000000000000000000139 /* RoutineStreaks.swift */,
 				A0000000000000000000013C /* GoalPace.swift */,
-				A00000000000000000000174 /* WeeklyReviewViews.swift */,
 				A00000000000000000000171 /* WeeklyReviewFlow.swift */,
 				A00000000000000000000168 /* WeeklyRecap.swift */,
 				A0000000000000000000013F /* TodayBriefing.swift */,
@@ -816,8 +870,10 @@
 				A00000000000000000000243 /* Landscape.swift */,
 				A00000000000000000000240 /* SerenityIcons.swift */,
 				A0000000000000000000023D /* SerenityLook.swift */,
+				A0000000000000000000026E /* GoalChartView.swift */,
 				A0000000000000000000C034 /* DeskVoice.swift */,
 				A0000000000000000000C031 /* DeskParts.swift */,
+				A0000000000000000000C058 /* DeskControls.swift */,
 				A0000000000000000000C02E /* DeskField.swift */,
 			);
 			path = UI;
@@ -841,6 +897,8 @@
 			children = (
 				A000000000000000000001E0 /* PhoneHealth.swift */,
 				A000000000000000000001D7 /* PhoneGym.swift */,
+				A00000000000000000008009 /* PhoneGymPlan.swift */,
+				A00000000000000000008007 /* PhoneGymParts.swift */,
 				A000000000000000000001D5 /* PhoneWorkout.swift */,
 				A000000000000000000001B4 /* PhoneFocusActivity.swift */,
 				A00000000000000000000195 /* PhoneWidgetBridge.swift */,
@@ -851,6 +909,10 @@
 				A00000000000000000000254 /* PhoneOldParts.swift */,
 				A00000000000000000000252 /* PhoneRows.swift */,
 				A00000000000000000000264 /* PhonePages.swift */,
+				A00000000000000000000279 /* PhoneStandup.swift */,
+				A0000000000000000000027E /* PhoneReview.swift */,
+				A00000000000000000000283 /* PhoneSettings.swift */,
+				A00000000000000000000271 /* PhoneParts.swift */,
 				A00000000000000000000262 /* PhonePlan.swift */,
 				A00000000000000000000269 /* PhoneSearch.swift */,
 				A00000000000000000000260 /* PhoneSheets.swift */,
@@ -1156,12 +1218,17 @@
 				A000000000000000000001EF /* DayPlan.swift in Sources */,
 				A00000000000000000000239 /* DayShape.swift in Sources */,
 				A0000000000000000000C04B /* DeskPlan.swift in Sources */,
+				A0000000000000000000C057 /* DeskStandup.swift in Sources */,
+				A0000000000000000000C054 /* DeskReview.swift in Sources */,
+				A0000000000000000000C051 /* DeskJournal.swift in Sources */,
 				A0000000000000000000C048 /* DeskWeekShape.swift in Sources */,
 				A0000000000000000000C045 /* DeskPicked.swift in Sources */,
 				A0000000000000000000C042 /* DeskProject.swift in Sources */,
 				A0000000000000000000C03F /* DeskTasks.swift in Sources */,
 				A0000000000000000000C03C /* DeskPage.swift in Sources */,
 				A0000000000000000000C039 /* TaskShelf.swift in Sources */,
+				A00000000000000000008006 /* GymPlanDraft.swift in Sources */,
+				A00000000000000000008003 /* GymPlan.swift in Sources */,
 				A0000000000000000000C02D /* DeskTodayRows.swift in Sources */,
 				A0000000000000000000C02A /* DeskToday.swift in Sources */,
 				A0000000000000000000C027 /* DeskRows.swift in Sources */,
@@ -1180,6 +1247,7 @@
 				A0000000000000000000025B /* TaskDraft.swift in Sources */,
 				A00000000000000000000258 /* PlanShape.swift in Sources */,
 				A00000000000000000000268 /* MonthShape.swift in Sources */,
+				A0000000000000000000026D /* GoalWords.swift in Sources */,
 				A00000000000000000000251 /* TodayOrder.swift in Sources */,
 				A0000000000000000000024E /* TaskLength.swift in Sources */,
 				A000000000000000000001EC /* AppState+Nudges.swift in Sources */,
@@ -1242,8 +1310,10 @@
 				A00000000000000000000244 /* Landscape.swift in Sources */,
 				A00000000000000000000241 /* SerenityIcons.swift in Sources */,
 				A0000000000000000000023E /* SerenityLook.swift in Sources */,
+				A0000000000000000000026F /* GoalChartView.swift in Sources */,
 				A0000000000000000000C035 /* DeskVoice.swift in Sources */,
 				A0000000000000000000C032 /* DeskParts.swift in Sources */,
+				A0000000000000000000C059 /* DeskControls.swift in Sources */,
 				A0000000000000000000C02F /* DeskField.swift in Sources */,
 				A0000000000000000000009A /* SerenityMacApp.swift in Sources */,
 				A000000000000000000000D1 /* SettingsSyncCoordinator.swift in Sources */,
@@ -1265,9 +1335,12 @@
 				A00000000000000000000125 /* CaptureCommandParser.swift in Sources */,
 				A00000000000000000000126 /* CaptureCommandDrafter.swift in Sources */,
 				A00000000000000000000127 /* StandupPlanner.swift in Sources */,
+				A00000000000000000000277 /* AppState+Standup.swift in Sources */,
+				A00000000000000000000274 /* StandupWords.swift in Sources */,
+				A0000000000000000000027C /* ReviewWords.swift in Sources */,
+				A00000000000000000000281 /* SettingsWords.swift in Sources */,
 				A0000000000000000000013A /* RoutineStreaks.swift in Sources */,
 				A0000000000000000000013D /* GoalPace.swift in Sources */,
-				A00000000000000000000175 /* WeeklyReviewViews.swift in Sources */,
 				A00000000000000000000172 /* WeeklyReviewFlow.swift in Sources */,
 				A0000000000000000000016C /* WeeklyReviewStore.swift in Sources */,
 				A00000000000000000000169 /* WeeklyRecap.swift in Sources */,
@@ -1297,12 +1370,17 @@
 				A000000000000000000001F0 /* DayPlan.swift in Sources */,
 				A00000000000000000000238 /* DayShape.swift in Sources */,
 				A0000000000000000000C04A /* DeskPlan.swift in Sources */,
+				A0000000000000000000C056 /* DeskStandup.swift in Sources */,
+				A0000000000000000000C053 /* DeskReview.swift in Sources */,
+				A0000000000000000000C050 /* DeskJournal.swift in Sources */,
 				A0000000000000000000C047 /* DeskWeekShape.swift in Sources */,
 				A0000000000000000000C044 /* DeskPicked.swift in Sources */,
 				A0000000000000000000C041 /* DeskProject.swift in Sources */,
 				A0000000000000000000C03E /* DeskTasks.swift in Sources */,
 				A0000000000000000000C03B /* DeskPage.swift in Sources */,
 				A0000000000000000000C038 /* TaskShelf.swift in Sources */,
+				A00000000000000000008005 /* GymPlanDraft.swift in Sources */,
+				A00000000000000000008002 /* GymPlan.swift in Sources */,
 				A0000000000000000000C02C /* DeskTodayRows.swift in Sources */,
 				A0000000000000000000C029 /* DeskToday.swift in Sources */,
 				A0000000000000000000C026 /* DeskRows.swift in Sources */,
@@ -1321,6 +1399,7 @@
 				A0000000000000000000025A /* TaskDraft.swift in Sources */,
 				A00000000000000000000257 /* PlanShape.swift in Sources */,
 				A00000000000000000000267 /* MonthShape.swift in Sources */,
+				A0000000000000000000026C /* GoalWords.swift in Sources */,
 				A00000000000000000000250 /* TodayOrder.swift in Sources */,
 				A0000000000000000000024D /* TaskLength.swift in Sources */,
 				A000000000000000000001ED /* AppState+Nudges.swift in Sources */,
@@ -1332,6 +1411,8 @@
 				A00000000000000000000233 /* GymWorkbench.swift in Sources */,
 				A00000000000000000000230 /* ExerciseCatalogue.swift in Sources */,
 				A000000000000000000001D8 /* PhoneGym.swift in Sources */,
+				A0000000000000000000800A /* PhoneGymPlan.swift in Sources */,
+				A00000000000000000008008 /* PhoneGymParts.swift in Sources */,
 				A000000000000000000001D6 /* PhoneWorkout.swift in Sources */,
 				A000000000000000000001D4 /* WorkoutSharedViews.swift in Sources */,
 				A00000000000000000000236 /* ExercisePickerView.swift in Sources */,
@@ -1365,6 +1446,10 @@
 				A00000000000000000000255 /* PhoneOldParts.swift in Sources */,
 				A00000000000000000000253 /* PhoneRows.swift in Sources */,
 				A00000000000000000000265 /* PhonePages.swift in Sources */,
+				A0000000000000000000027A /* PhoneStandup.swift in Sources */,
+				A0000000000000000000027F /* PhoneReview.swift in Sources */,
+				A00000000000000000000284 /* PhoneSettings.swift in Sources */,
+				A00000000000000000000272 /* PhoneParts.swift in Sources */,
 				A00000000000000000000263 /* PhonePlan.swift in Sources */,
 				A0000000000000000000026A /* PhoneSearch.swift in Sources */,
 				A00000000000000000000261 /* PhoneSheets.swift in Sources */,
@@ -1407,8 +1492,10 @@
 				A00000000000000000000245 /* Landscape.swift in Sources */,
 				A00000000000000000000242 /* SerenityIcons.swift in Sources */,
 				A0000000000000000000023F /* SerenityLook.swift in Sources */,
+				A00000000000000000000270 /* GoalChartView.swift in Sources */,
 				A0000000000000000000C036 /* DeskVoice.swift in Sources */,
 				A0000000000000000000C033 /* DeskParts.swift in Sources */,
+				A0000000000000000000C05A /* DeskControls.swift in Sources */,
 				A0000000000000000000C030 /* DeskField.swift in Sources */,
 				A000000000000000000000BA /* SerenityIOSApp.swift in Sources */,
 				A000000000000000000000D2 /* SettingsSyncCoordinator.swift in Sources */,
@@ -1428,9 +1515,12 @@
 				A00000000000000000000135 /* CaptureCommandParser.swift in Sources */,
 				A00000000000000000000136 /* CaptureCommandDrafter.swift in Sources */,
 				A00000000000000000000137 /* StandupPlanner.swift in Sources */,
+				A00000000000000000000278 /* AppState+Standup.swift in Sources */,
+				A00000000000000000000275 /* StandupWords.swift in Sources */,
+				A0000000000000000000027D /* ReviewWords.swift in Sources */,
+				A00000000000000000000282 /* SettingsWords.swift in Sources */,
 				A0000000000000000000013B /* RoutineStreaks.swift in Sources */,
 				A0000000000000000000013E /* GoalPace.swift in Sources */,
-				A00000000000000000000176 /* WeeklyReviewViews.swift in Sources */,
 				A00000000000000000000173 /* WeeklyReviewFlow.swift in Sources */,
 				A0000000000000000000016D /* WeeklyReviewStore.swift in Sources */,
 				A0000000000000000000016A /* WeeklyRecap.swift in Sources */,

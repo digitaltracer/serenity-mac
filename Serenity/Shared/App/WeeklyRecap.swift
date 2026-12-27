@@ -124,6 +124,10 @@ struct WeeklyRecap: Equatable {
   }
 
   struct FocusMetric: Equatable {
+    /// Hours to a tenth, the way they are shown. What is missing is worked out from these, so that the two add up.
+    static func shown(_ hours: Double) -> Double { (hours * 10).rounded() / 10 }
+    var missing: Double? { target.map { Self.shown($0 - Self.shown(hours)) } }
+
     let hours: Double
     let baseline: Double?
     /// From a weekly focus-time goal, when there is one.
@@ -1029,8 +1033,8 @@ private struct Builder {
   func deepWorkFindings(focus: WeeklyRecap.FocusMetric, days: [WeeklyRecap.Day]) -> [WeeklyFinding] {
     guard let usual = focus.baseline, usual >= 3, focus.hours < usual * 0.75 else { return [] }
     var body = "\(format.hours(focus.hours)) of focus against your usual \(format.hours(usual))."
-    if let target = focus.target, focus.hours < target {
-      body += " That's \(format.hours(target - focus.hours)) short of your \(format.hours(target)) goal."
+    if let target = focus.target, let missing = focus.missing, missing > 0 {
+      body += " That's \(format.hours(missing)) short of your \(format.hours(target)) goal."
     }
     if !focus.emptyDays.isEmpty {
       body += " \(format.dayList(focus.emptyDays)) had none."

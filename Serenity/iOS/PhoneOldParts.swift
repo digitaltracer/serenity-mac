@@ -3,22 +3,6 @@ import SwiftUI
 
 // What the screens still in the old look share. Goes with the last of them.
 
-/// A phone card: rounded panel with a hairline border.
-struct PhoneCard<Content: View>: View {
-  var padding = EdgeInsets(top: 14, leading: 16, bottom: 6, trailing: 16)
-  @ViewBuilder var content: Content
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      content
-    }
-    .padding(padding)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(SerenityPalette.panelBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(SerenityPalette.border, lineWidth: 1))
-  }
-}
-
 struct PhoneRoutineDots: View {
   let marks: [RoutineDayMark]
 

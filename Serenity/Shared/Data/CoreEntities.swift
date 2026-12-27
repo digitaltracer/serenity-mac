@@ -529,7 +529,7 @@ public enum RoutineTimeOfDay: String, Codable, Sendable, CaseIterable {
   case anytime
 }
 
-public enum RoutineSchedule: Codable, Equatable, Sendable {
+public enum RoutineSchedule: Codable, Hashable, Sendable {
   case daily
   case timesPerWeek(Int)
   /// `Calendar` weekday numbers, 1 = Sunday.

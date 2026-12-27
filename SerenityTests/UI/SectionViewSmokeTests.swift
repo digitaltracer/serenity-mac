@@ -15,16 +15,6 @@ final class SectionViewSmokeTests: XCTestCase {
     XCTAssertNotNil(view)
   }
 
-  func testWeeklyReviewSectionViewCanBeConstructed() {
-    let state = AppState(
-      serenityCloudAdapter: nil,
-      externalPostgresAdapter: nil
-    )
-
-    let view = WeeklyReviewSectionView().environmentObject(state)
-    XCTAssertNotNil(view)
-  }
-
   func testTodayIsHomeAndHasNoRouteOfItsOwn() {
     XCTAssertNil(AppSection(rawValue: "today"))
     XCTAssertEqual(DeskSidebar.places.first?.section, .home)

@@ -222,6 +222,8 @@ final class AppState: ObservableObject {
   @Published var isHelpCenterPresented = false
   /// The phone's More sheet, opened from Today.
   @Published var isPhoneMorePresented = false
+  /// A workout and the plan editor have the iPhone's screen to themselves.
+  @Published var hidesPhoneBar = false
   /// The phone's full-screen focus view.
   @Published var isPhoneFocusPresented = false
   /// A serenity:// link from a widget or the Lock Screen, waiting for the phone shell.
@@ -2632,7 +2634,7 @@ final class AppState: ObservableObject {
     standupScript = nil
     standupScriptInstruction = nil
     standupBoardEdited = false
-    standupBoard = StandupPlanner.build(tasks: tasks, recall: previous?.recall, now: now)
+    standupBoard = StandupPlanner.build(tasks: tasks, recall: previous?.recall, now: now, saidOn: nextStandup(now: now))
   }
 
   func moveStandupCard(id: String, to column: StandupColumn) {
@@ -2780,6 +2782,26 @@ final class AppState: ObservableObject {
     await setStandupFormat("\(existing)\n\(ask)")
   }
 
+  /// Makes these words the stand-up, until its list or its shape changes.
+  func keepStandupWords(_ script: StandupScript) {
+    standupScript = script
+    standupScriptInstruction = standupScriptInstruction ?? aiSettings.resolvedStandupFormat
+    pendingStandupDraft = merge(StandupDraft(script: script, writtenByModel: standupWrittenByModel, provider: pendingStandupDraft?.provider ?? .local, promptTokens: 0, completionTokens: 0), onto: pendingStandupDraft)
+  }
+
+  /// Changes the list or its shape and puts the words together again. Words written or kept before can be had back.
+  func rewriteStandup(_ change: () -> Void, undo: (@MainActor () async -> Void)? = nil) {
+    let was = (standupBoard, standupBoardEdited, standupScript, standupScriptInstruction, standupWrittenByModel, pendingStandupDraft)
+    change()
+    guard was.2 != nil else { return }
+    (standupScript, standupScriptInstruction, standupWrittenByModel, pendingStandupDraft) = (nil, nil, false, nil)
+    offerUndo("Written again from your list") { [weak self] in
+      guard let self else { return }
+      (standupBoard, standupBoardEdited, standupScript, standupScriptInstruction, standupWrittenByModel, pendingStandupDraft) = was
+      await undo?()
+    }
+  }
+
   func updateStandupScript(spoken: String) {
     guard var script = standupScript else { return }
     script.spoken = spoken
@@ -2855,6 +2877,19 @@ final class AppState: ObservableObject {
       await refreshAIWorkflows()
     } catch {
       showError(title: "Failed to delete the stand-up", message: error.localizedDescription)
+    }
+  }
+
+  func deleteStandupWithUndo(_ standup: StandupEntity) async {
+    await deleteStandup(id: standup.id)
+    guard !standups.contains(where: { $0.id == standup.id }) else { return }
+    offerUndo("Deleted that stand-up") { [weak self] in
+      guard let self else { return }
+      var old = standup
+      old.updatedAt = Date()
+      try? await aiWorkflowService.saveStandup(old)
+      triggerICloudSync()
+      await refreshAIWorkflows()
     }
   }
 
@@ -3879,7 +3914,7 @@ final class AppState: ObservableObject {
       .map { GoalReports.report(for: $0, inputs: inputs, now: now) }
   }
 
-  func createGoal(_ draft: GoalDraft) async {
+  func createGoal(_ draft: GoalDraft, id: String = UUID().uuidString) async {
     let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !title.isEmpty else {
       showToast("Goal title cannot be empty")
@@ -3892,7 +3927,7 @@ final class AppState: ObservableObject {
       now: now
     )
     let goal = GoalEntity(
-      id: UUID().uuidString,
+      id: id,
       title: title,
       description: draft.why.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
       type: .weeklyTasks,
@@ -4275,7 +4310,7 @@ final class AppState: ObservableObject {
     review.payload.findings = enriched.findings
     review.payload.writtenByModel = enriched.writtenByModel
     review.payload.preparedAt = now
-    review.payload.keptLines = (recap.moved + recap.stalled).map(\.id)
+    review.payload.keptLines = WeeklyReview.startingLines(recap)
     await saveWeeklyReview(review, now: now)
     return review
   }

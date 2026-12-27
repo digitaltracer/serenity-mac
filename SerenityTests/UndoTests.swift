@@ -117,4 +117,67 @@ final class UndoTests: XCTestCase {
     await state.undoable("Moved", [.task("missing")]) { await state.scheduleTask(id: "missing", on: Date()) }
     XCTAssertNil(state.undoToast)
   }
+
+  /// Finishing a review deletes, moves and makes things. Undo leaves nothing of it.
+  func testAFinishedReviewIsTakenBackWhole() async throws {
+    let state = try makeState(), calendar = Calendar.current
+    let old = try XCTUnwrap(calendar.date(byAdding: .day, value: -9, to: calendar.startOfDay(for: Date())))
+    for (id, title) in [("dropped", "Renew the domain"), ("moved", "Answer the bank"), ("later", "Old idea"), ("done", "Send the lease")] {
+      await state.createTask(title: title, priority: .high, dueDate: old, tags: ["home"], subtaskTitles: ["First step"], id: id)
+    }
+    await state.addTaskComment(taskID: "dropped", text: "The card has expired")
+    await state.toggleTaskCompletion(id: "done")
+    await state.createGoal(title: "Run", target: 40, type: .weeklyTasks, priority: .medium)
+    let goal = try XCTUnwrap(state.goals.first)
+
+    let week = await state.prepareWeeklyReview().weekKey
+    let slot = DateInterval(start: Date().addingTimeInterval(86_400), duration: 3600)
+    let finding = WeeklyFinding(id: "book", kind: .stuckTask, subjectId: "x", linked: "", title: "Focus was short", body: "", evidenceLabel: "", evidence: [], action: .bookFocus(title: "Write", goalId: nil, slots: [slot]), actionTitle: "Book an hour", score: 1)
+    await state.updateWeeklyReview(weekKey: week) { payload in
+      payload.carry = ["dropped": .drop, "moved": .monday, "later": .someday, "done": .drop]
+      payload.pausedGoalIds = [goal.id]
+      payload.findings = [finding]
+      payload.picks = [
+        .init(id: "finding:book", title: "Book an hour", context: "", effect: "", findingId: "book", taskId: nil),
+        ReviewPage.ownPick("Rest on Sunday"),
+      ]
+    }
+    let tasks = state.tasks, review = try XCTUnwrap(state.weeklyReview(forWeek: week))
+
+    await state.finishReview(weekKey: week)
+    XCTAssertEqual(state.undoToast?.message, "Review finished")
+    XCTAssertNil(task(in: state, "dropped"))
+    XCTAssertNotNil(task(in: state, "done"), "a finished task is not deleted")
+    XCTAssertNotEqual(task(in: state, "moved")?.dueDate, old)
+    XCTAssertEqual(state.tasks.filter { $0.title == "Rest on Sunday" }.count, 1)
+    XCTAssertEqual(state.focusBlocks.map(\.title), ["Write"])
+    XCTAssertEqual(state.journalEntries.count, 1)
+    XCTAssertNotNil(state.goals.first?.config.pausedUntil)
+    XCTAssertTrue(state.isWeeklyReviewDone)
+
+    // Unticked while the message still stands: that is not the review's, and stays.
+    await state.toggleTaskCompletion(id: "done")
+    await state.performUndo()
+
+    for id in ["dropped", "moved", "later"] {
+      let was = try XCTUnwrap(tasks.first { $0.id == id })
+      var now = try XCTUnwrap(task(in: state, id))
+      XCTAssertGreaterThan(now.updatedAt, was.updatedAt, "iCloud keeps the newer version")
+      now.updatedAt = was.updatedAt
+      XCTAssertEqual(now, was)
+    }
+    XCTAssertEqual(Set(state.tasks.map(\.id)), Set(tasks.map(\.id)))
+    XCTAssertEqual(task(in: state, "done")?.completed, false)
+    XCTAssertTrue(state.focusBlocks.isEmpty)
+    XCTAssertTrue(state.journalEntries.isEmpty)
+    XCTAssertNil(state.goals.first?.config.pausedUntil)
+    let after = try XCTUnwrap(state.weeklyReview(forWeek: week))
+    XCTAssertNil(after.completedAt)
+    // As stored, where dates have no fractions of a second.
+    XCTAssertEqual(try WeeklyReviewCodec.encode(after.payload), try WeeklyReviewCodec.encode(review.payload))
+
+    await state.finishReview(weekKey: week)
+    XCTAssertNil(task(in: state, "dropped"), "it can be finished again")
+    XCTAssertEqual(state.journalEntries.count, 1)
+  }
 }
