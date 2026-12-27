@@ -297,7 +297,7 @@ private struct PhoneGoalDetail: View {
             }
           }
           .layoutPriority(1)
-          PhoneRingField(prompt: "Other", text: $amount).focused($focus, equals: .amount).keyboardType(.decimalPad)
+          PhoneRingField(prompt: "Other", text: $amount).focused($focus, equals: .amount).keyboardType(.decimalPad).frame(minWidth: 84)
         }
         HStack(spacing: 8) {
           PhoneRingField(prompt: "Note", text: $note).focused($focus, equals: .note).submitLabel(.done).onSubmit { log(typed) }

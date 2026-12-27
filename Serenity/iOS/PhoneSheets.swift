@@ -224,6 +224,8 @@ struct PhoneChoices<Value: Hashable>: View {
   let selected: Value?
   /// How far the row reaches past the text beside it.
   var edge: CGFloat = 22
+  /// Something stands to the right of the row, so it ends before it.
+  var isBeside = false
   let choose: (Value) -> Void
 
   var body: some View {
@@ -240,9 +242,11 @@ struct PhoneChoices<Value: Hashable>: View {
             .id(choice.value)
           }
         }
-        .padding(.horizontal, edge)
+        .padding(.leading, edge)
+        .padding(.trailing, isBeside ? 0 : edge)
       }
-      .padding(.horizontal, -edge)
+      .padding(.leading, -edge)
+      .padding(.trailing, isBeside ? 0 : -edge)
       .onAppear { if let selected, choices.first?.value != selected { scroll.scrollTo(selected, anchor: .center) } }
     }
   }
@@ -452,7 +456,7 @@ struct PhoneTaskSheet: View {
     }
     PhoneFormTitle("Time")
     HStack(spacing: 8) {
-      PhoneChoices(choices: [("Any time", nil), (PhoneClock.text(hour: 9), 540), (PhoneClock.text(hour: 13), 780)], selected: .some(draft.time)) { draft.set(time: $0) }
+      PhoneChoices(choices: [("Any time", nil), (PhoneClock.text(hour: 9), 540), (PhoneClock.text(hour: 13), 780)], selected: .some(draft.time), isBeside: true) { draft.set(time: $0) }
       if let time = draft.time {
         DatePicker("Time", selection: Binding(
           get: { Calendar.current.date(bySettingHour: time / 60, minute: time % 60, second: 0, of: Date()) ?? Date() },

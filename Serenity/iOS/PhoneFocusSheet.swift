@@ -157,7 +157,7 @@ struct PhoneFocusSheet: View {
     PhoneFormTitle("Time")
     HStack(spacing: 8) {
       let hours = calendar.dateComponents([.hour, .minute], from: form.start), hour = Double(hours.hour ?? 0) + Double(hours.minute ?? 0) / 60
-      PhoneChoices(choices: openings.map { ($0.name, $0.hour) }, selected: openings.first { abs($0.hour - hour) < 0.01 }?.hour) { hour in
+      PhoneChoices(choices: openings.map { ($0.name, $0.hour) }, selected: openings.first { abs($0.hour - hour) < 0.01 }?.hour, isBeside: true) { hour in
         let minutes = Int((hour * 60).rounded())
         form.start = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: form.start) ?? form.start
       }
