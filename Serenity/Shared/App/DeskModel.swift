@@ -18,6 +18,9 @@ final class DeskModel: ObservableObject {
 
   enum Fold: Hashable { case tomorrow, done }
 
+  /// Written on the Journal page and not saved yet.
+  var unsaved = ""
+
   /// A row as the arrow keys meet it.
   enum Row: Hashable {
     case task(String), workout(String), block(String), entry(String)
@@ -52,6 +55,9 @@ final class DeskModel: ObservableObject {
   let hot = DeskHot()
   let add = DeskAddModel()
 
+  /// The page that is about to show was asked for with something open on it.
+  var keepsOpen = false
+
   /// The rows of the page in the order they stand, for the arrow keys.
   var rows: [Row] = []
   /// Tasks that can be put in another order, as they stand.
@@ -71,6 +77,15 @@ final class DeskModel: ObservableObject {
     selected = nil
     menu = nil
     focus = nil
+  }
+
+  /// Opens a row on another page, which would otherwise begin with nothing open.
+  func go(to section: AppSection, in appState: AppState, then show: () -> Void) {
+    keepsOpen = appState.selectedSection != section
+    if section == .home || section == .actionHub { tab = .todo }
+    appState.setSection(section)
+    settle()
+    show()
   }
 
   func show(_ row: Row) {
@@ -101,7 +116,7 @@ final class DeskModel: ObservableObject {
     let at = selected.flatMap { rows.firstIndex(of: $0) }
     if by < 0, at ?? 0 == 0 {
       selected = nil
-      if tab == .todo || tab == .journal { focus = .add }
+      if tab == .todo || tab == .journal || add.isJournal { focus = .add }
       return
     }
     guard !rows.isEmpty else { return }

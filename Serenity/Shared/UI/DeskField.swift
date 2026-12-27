@@ -5,6 +5,7 @@ enum DeskFieldID: Hashable {
   case add, find, project
   case title(String), notes(String), step(String), tags(String), comment(String)
   case entry(String), entryTitle(String)
+  case journalFind
 }
 
 /// Keys a field gives away before it uses them itself.

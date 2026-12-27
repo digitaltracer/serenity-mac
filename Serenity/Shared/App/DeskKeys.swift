@@ -19,10 +19,14 @@ extension DeskModel {
     }
     if press.key == .escape { return escape() }
 
-    let isToday = appState.selectedSection == .home
+    let isToday = appState.selectedSection == .home, hasRows = isToday || appState.selectedSection == .journal
     if press.command {
       switch press.key {
       case .letter("j") where !press.shift:
+        if appState.selectedSection == .journal {
+          focus = .add
+          return true
+        }
         appState.setSection(.home)
         turn(to: tab == .journal ? .todo : .journal)
         focus = .add
@@ -38,7 +42,7 @@ extension DeskModel {
       default: return false
       }
     }
-    guard isToday, !press.option, !isTyping else { return false }
+    guard hasRows, !press.option, !isTyping else { return false }
     switch press.key {
     case .up: step(-1)
     case .down: step(1)

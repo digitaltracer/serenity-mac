@@ -8,6 +8,7 @@ enum SerenityIcon: String, CaseIterable {
   case back, forward, down, tick, circleTick
   case pen, bin, close, more, focus, tomorrow, repeats, heart
   case camera
+  case pin
 
   fileprivate enum Piece {
     case path(String)
@@ -49,6 +50,7 @@ enum SerenityIcon: String, CaseIterable {
     case .tomorrow: [.path("M5 12h13M13 6.5l5.5 5.5-5.5 5.5")]
     case .repeats: [.path("M5 11a7 7 0 0 1 12.2-4L19 9M19 4.5V9h-4.5M19 13a7 7 0 0 1-12.2 4L5 15M5 19.5V15h4.5")]
     case .camera: [.path("M4 8.5h3.5L9 6h6l1.5 2.5H20V18.5H4z"), .circle(12, 13, 3)]
+    case .pin: [.path("M9 4.500h6M10 4.500v5L7.500 13h9L14 9.500v-5M12 13v6.500")]
     case .heart: [.path("M12 20S4 15 4 9.5A4.2 4.2 0 0 1 12 7.6 4.2 4.2 0 0 1 20 9.5C20 15 12 20 12 20z")]
     }
   }

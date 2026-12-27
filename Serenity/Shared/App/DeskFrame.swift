@@ -37,7 +37,7 @@ struct DeskWindow: View {
     .overlayPreferenceValue(DeskMenuKey.self) { anchor in menu(anchor) }
     .overlay { find }
     .animation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.26), reduceMotion), value: appState.isGlobalSearchPresented)
-    .onChange(of: section) { _, _ in desk.settle() }
+    .onChange(of: section) { _, _ in if desk.keepsOpen { desk.keepsOpen = false } else { desk.settle() } }
     .onChange(of: appState.isGlobalSearchPresented) { _, isOpen in
       desk.menu = nil
       if !isOpen, desk.focus == .find { desk.focus = nil }
@@ -63,6 +63,7 @@ struct DeskWindow: View {
     case .home: DeskTodayPage()
     case .plan:
       ScrollView { TodayPlanPanel().padding(EdgeInsets(top: 30, leading: DeskPage.edge, bottom: 40, trailing: DeskPage.edge)) }
+    case .journal: DeskJournalPage()
     default:
       NavigationStack { SectionView(section: section) }
     }

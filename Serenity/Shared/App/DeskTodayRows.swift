@@ -205,16 +205,20 @@ struct DeskEntryRow: View {
   private func delete() { Task { await appState.deskDeleteEntry(entry.id) } }
 }
 
-private struct DeskOpenEntry: View {
+struct DeskOpenEntry: View {
   let entry: JournalEntryEntity
+  /// On the Journal page the day stands beside it, and it can be pinned.
+  let isPage: Bool
   @EnvironmentObject private var appState: AppState
   @EnvironmentObject private var desk: DeskModel
   @State private var title: String
   @State private var content: String
   @State private var tags: String
+  @State private var isTitling = false
 
-  init(entry: JournalEntryEntity) {
+  init(entry: JournalEntryEntity, isPage: Bool = false) {
     self.entry = entry
+    self.isPage = isPage
     _title = State(initialValue: DeskWords.title(of: entry) ?? "")
     _content = State(initialValue: entry.content)
     _tags = State(initialValue: entry.tags.joined(separator: ", "))
@@ -222,14 +226,19 @@ private struct DeskOpenEntry: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 3) {
-      Text(verbatim: DeskWords.when(entry)).look(DeskText.detail).foregroundStyle(DeskLook.dim)
-      DeskField(id: .entryTitle(entry.id), text: $title, focus: $desk.focus, placeholder: "Title", style: DeskText.style(15, .medium), lineHeight: 22, key: { key in
-        guard key == .enter else { return false }
-        desk.focus = .entry(entry.id)
-        return true
-      })
-      DeskField(id: .entry(entry.id), text: $content, focus: $desk.focus, placeholder: "Write about it", style: DeskText.field, lineHeight: 23)
-        .frame(maxWidth: 580, alignment: .leading)
+      if !isPage { Text(verbatim: DeskWords.when(entry)).look(DeskText.detail).foregroundStyle(DeskLook.dim) }
+      HStack(spacing: 8) {
+        DeskField(id: .entryTitle(entry.id), text: $title, focus: $desk.focus, placeholder: "Title", style: isPage ? DeskText.entryTitle : DeskText.style(15, .medium), lineHeight: isPage ? 23 : 22, key: { key in
+          guard key == .enter else { return false }
+          desk.focus = .entry(entry.id)
+          return true
+        })
+        if title.isEmpty, !content.isEmpty, appState.defaultQuickCaptureCredentialID != nil {
+          Button(isTitling ? "Thinking" : "Title it for me", action: titleIt).buttonStyle(DeskQuietStyle(look: .faint, height: 22, padding: 6, text: DeskText.detail)).disabled(isTitling)
+        }
+      }
+      DeskField(id: .entry(entry.id), text: $content, focus: $desk.focus, placeholder: "Write about it", style: isPage ? DeskText.entry : DeskText.field, lineHeight: isPage ? 25 : 23)
+        .frame(maxWidth: isPage ? DeskText.entryWidth : 580, alignment: .leading)
       HStack(spacing: 6) {
         DeskChip(id: "\(entry.id)-mood", text: entry.mood.map(DeskWords.mood) ?? "Mood", isQuiet: entry.mood == nil, isFilled: true) {
           DeskMoodMenu(mood: entry.mood) { mood in
@@ -242,22 +251,33 @@ private struct DeskOpenEntry: View {
           .background(DeskLook.panel, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
           .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(DeskLook.hairline, lineWidth: 1).allowsHitTesting(false))
         Spacer(minLength: 0)
+        if isPage { DeskIconButton(icon: .pin, label: entry.pinned ? "Unpin" : "Pin", size: 30) { desk.close(); Task { await appState.deskPin(entry) } } }
         DeskIconButton(icon: .bin, label: "Delete", size: 30) { desk.close(); Task { await appState.deskDeleteEntry(entry.id) } }
         Button("Close") { withAnimation(SerenityLook.Motion.ease(0.3)) { desk.close() } }.buttonStyle(DeskQuietStyle(look: .filled))
       }
-      .padding(.top, 9)
+      .padding(.top, isPage ? 15 : 9)
     }
     .padding(EdgeInsets(top: 13, leading: 14, bottom: 12, trailing: 14))
     .onDisappear(perform: keep)
     .onChange(of: desk.focus) { _, now in if now == nil { keep() } }
   }
 
+  private func titleIt() {
+    isTitling = true
+    let words = content, date = entry.date
+    Task {
+      let found = await appState.journalTitle("", content: words, date: date)
+      isTitling = false
+      if title.isEmpty, found != AppState.datedJournalTitle(date) { title = found }
+    }
+  }
+
   private func keep() {
     let id = entry.id, title = title.trimmingCharacters(in: .whitespacesAndNewlines), content = content, state = appState
-    let words = tags.split(whereSeparator: { ",# ".contains($0) }).map { $0.lowercased() }
+    let words = tags.split(whereSeparator: { ",#".contains($0) }).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
     Task {
       await state.deskSaveEntry(id) { entry in
-        if !title.isEmpty { entry.title = title }
+        if !title.isEmpty { entry.title = title } else if DeskWords.title(of: entry) != nil { entry.title = nil }
         if !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { entry.content = content }
         entry.tags = words
       }
