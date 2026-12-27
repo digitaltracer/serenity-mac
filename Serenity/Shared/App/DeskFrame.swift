@@ -66,6 +66,8 @@ struct DeskWindow: View {
     case .journal: DeskJournalPage()
     case .standup: DeskStandupPage()
     case .review: DeskReviewPage()
+    case .settings: DeskSettingsPage()
+    case .integrations: DeskSettingsPage(part: .connections)
     default:
       NavigationStack { SectionView(section: section) }
     }
@@ -202,7 +204,7 @@ struct DeskSidebar: View {
   }
 
   private func row(_ place: Place) -> some View {
-    let isOn = appState.selectedSection == place.section || (place.section == .actionHub && appState.selectedSection == .projects)
+    let isOn = appState.selectedSection == place.section || (place.section == .settings && appState.selectedSection == .integrations) || (place.section == .actionHub && appState.selectedSection == .projects)
     return DeskSideRow(icon: place.icon, name: place.name, isOn: isOn) { appState.setSection(place.section) }
   }
 

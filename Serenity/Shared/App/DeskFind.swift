@@ -146,7 +146,11 @@ struct DeskFind: View {
     }
     add("Go to", DeskSidebar.places.filter { typed.isEmpty ? $0.section != .home : has($0.name) }.map { place in
       Hit(id: "s\(place.name)", name: place.name, note: "") { appState.setSection(place.section) }
-    } + (typed.isEmpty ? [] : [Hit(id: "sConnections", name: "Connections", note: "Google, GitHub, Slack") { appState.setSection(.integrations) }].filter { has($0.name, $0.note, "integrations") }))
+    } + (typed.isEmpty ? [] : DeskSettingsPage.Part.shown.filter { has($0.name, $0.alsoCalled) }.map { part in
+      Hit(id: "s\(part.name)", name: part.name, note: "Settings") {
+        if let tab = part.tab { appState.setSection(.settings, settingsTab: tab) } else { appState.setSection(.integrations) }
+      }
+    }))
     add("Do", doing.filter { !typed.isEmpty && has($0.name) })
     if groups.isEmpty {
       add("Nothing found", [Hit(id: "add", name: "Add “\(typed)” as a task", note: "") {

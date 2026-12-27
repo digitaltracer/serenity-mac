@@ -28,6 +28,11 @@
 		A00000000000000000008002 /* GymPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008001 /* GymPlan.swift */; };
 		A0000000000000000000C02C /* DeskTodayRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C02B /* DeskTodayRows.swift */; };
 		A0000000000000000000C029 /* DeskToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C028 /* DeskToday.swift */; };
+		A0000000000000000000E01A /* DeskData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000E019 /* DeskData.swift */; };
+		A0000000000000000000E017 /* DeskClaude.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000E016 /* DeskClaude.swift */; };
+		A0000000000000000000E014 /* DeskCosts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000E013 /* DeskCosts.swift */; };
+		A0000000000000000000E011 /* DeskSettingsAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000E010 /* DeskSettingsAI.swift */; };
+		A0000000000000000000E00E /* DeskSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000E00D /* DeskSettings.swift */; };
 		A0000000000000000000C026 /* DeskRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C025 /* DeskRows.swift */; };
 		A0000000000000000000C023 /* DeskRead.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C022 /* DeskRead.swift */; };
 		A0000000000000000000C020 /* DeskQuiet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C01F /* DeskQuiet.swift */; };
@@ -53,6 +58,11 @@
 		A00000000000000000008003 /* GymPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000008001 /* GymPlan.swift */; };
 		A0000000000000000000C02D /* DeskTodayRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C02B /* DeskTodayRows.swift */; };
 		A0000000000000000000C02A /* DeskToday.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C028 /* DeskToday.swift */; };
+		A0000000000000000000E01B /* DeskData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000E019 /* DeskData.swift */; };
+		A0000000000000000000E018 /* DeskClaude.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000E016 /* DeskClaude.swift */; };
+		A0000000000000000000E015 /* DeskCosts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000E013 /* DeskCosts.swift */; };
+		A0000000000000000000E012 /* DeskSettingsAI.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000E010 /* DeskSettingsAI.swift */; };
+		A0000000000000000000E00F /* DeskSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000E00D /* DeskSettings.swift */; };
 		A0000000000000000000C027 /* DeskRows.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C025 /* DeskRows.swift */; };
 		A0000000000000000000C024 /* DeskRead.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C022 /* DeskRead.swift */; };
 		A0000000000000000000C021 /* DeskQuiet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000C01F /* DeskQuiet.swift */; };
@@ -394,6 +404,11 @@
 		A00000000000000000008001 /* GymPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymPlan.swift; sourceTree = "<group>"; };
 		A0000000000000000000C02B /* DeskTodayRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskTodayRows.swift; sourceTree = "<group>"; };
 		A0000000000000000000C028 /* DeskToday.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskToday.swift; sourceTree = "<group>"; };
+		A0000000000000000000E019 /* DeskData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskData.swift; sourceTree = "<group>"; };
+		A0000000000000000000E016 /* DeskClaude.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskClaude.swift; sourceTree = "<group>"; };
+		A0000000000000000000E013 /* DeskCosts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskCosts.swift; sourceTree = "<group>"; };
+		A0000000000000000000E010 /* DeskSettingsAI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskSettingsAI.swift; sourceTree = "<group>"; };
+		A0000000000000000000E00D /* DeskSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskSettings.swift; sourceTree = "<group>"; };
 		A0000000000000000000C025 /* DeskRows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskRows.swift; sourceTree = "<group>"; };
 		A0000000000000000000C022 /* DeskRead.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskRead.swift; sourceTree = "<group>"; };
 		A0000000000000000000C01F /* DeskQuiet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeskQuiet.swift; sourceTree = "<group>"; };
@@ -704,6 +719,11 @@
 				A00000000000000000008001 /* GymPlan.swift */,
 				A0000000000000000000C02B /* DeskTodayRows.swift */,
 				A0000000000000000000C028 /* DeskToday.swift */,
+				A0000000000000000000E019 /* DeskData.swift */,
+				A0000000000000000000E016 /* DeskClaude.swift */,
+				A0000000000000000000E013 /* DeskCosts.swift */,
+				A0000000000000000000E010 /* DeskSettingsAI.swift */,
+				A0000000000000000000E00D /* DeskSettings.swift */,
 				A0000000000000000000C025 /* DeskRows.swift */,
 				A0000000000000000000C022 /* DeskRead.swift */,
 				A0000000000000000000C01F /* DeskQuiet.swift */,
@@ -1177,6 +1197,11 @@
 				A00000000000000000008003 /* GymPlan.swift in Sources */,
 				A0000000000000000000C02D /* DeskTodayRows.swift in Sources */,
 				A0000000000000000000C02A /* DeskToday.swift in Sources */,
+				A0000000000000000000E01B /* DeskData.swift in Sources */,
+				A0000000000000000000E018 /* DeskClaude.swift in Sources */,
+				A0000000000000000000E015 /* DeskCosts.swift in Sources */,
+				A0000000000000000000E012 /* DeskSettingsAI.swift in Sources */,
+				A0000000000000000000E00F /* DeskSettings.swift in Sources */,
 				A0000000000000000000C027 /* DeskRows.swift in Sources */,
 				A0000000000000000000C024 /* DeskRead.swift in Sources */,
 				A0000000000000000000C021 /* DeskQuiet.swift in Sources */,
@@ -1318,6 +1343,11 @@
 				A00000000000000000008002 /* GymPlan.swift in Sources */,
 				A0000000000000000000C02C /* DeskTodayRows.swift in Sources */,
 				A0000000000000000000C029 /* DeskToday.swift in Sources */,
+				A0000000000000000000E01A /* DeskData.swift in Sources */,
+				A0000000000000000000E017 /* DeskClaude.swift in Sources */,
+				A0000000000000000000E014 /* DeskCosts.swift in Sources */,
+				A0000000000000000000E011 /* DeskSettingsAI.swift in Sources */,
+				A0000000000000000000E00E /* DeskSettings.swift in Sources */,
 				A0000000000000000000C026 /* DeskRows.swift in Sources */,
 				A0000000000000000000C023 /* DeskRead.swift in Sources */,
 				A0000000000000000000C020 /* DeskQuiet.swift in Sources */,
