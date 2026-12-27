@@ -19,22 +19,13 @@ enum PhoneTabBarMetrics {
   static let reserved: CGFloat = height + 14
 }
 
-private enum PhoneMoreAction: Equatable {
-  case section(AppSection)
-  case search
-  case help
-  case startFocus
-  case dayPlan
-  case closeDay
-}
-
 struct SerenityPhoneTabShell: View {
   @EnvironmentObject private var appState: AppState
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @StateObject private var capture = PhoneCaptureModel()
-  @State private var pendingMoreAction: PhoneMoreAction?
-  @State private var startsFocus = false
-  @State private var showsDayPlan = false
+  @StateObject private var land = PhoneLand()
+  @StateObject private var sheets = PhoneSheets()
+  @StateObject private var pages = PhonePages()
 
   /// Focus on Today has the screen to itself.
   private var hidesBar: Bool {
@@ -49,8 +40,7 @@ struct SerenityPhoneTabShell: View {
             .tag(tab)
         }
       }
-      .environmentObject(capture)
-      .accessibilityHidden(!capture.isHidden)
+      .accessibilityHidden(isCovered)
 
       GeometryReader { box in
         PhoneTabBar(
@@ -62,7 +52,7 @@ struct SerenityPhoneTabShell: View {
         .frame(maxHeight: .infinity, alignment: .bottom)
         .offset(y: hidesBar ? 160 : 0)
         .opacity(hidesBar ? 0 : 1)
-        .accessibilityHidden(hidesBar || (!capture.isHidden && !capture.isRecordingFromBar))
+        .accessibilityHidden(hidesBar || sheets.sheet != nil || !pages.stack.isEmpty || (!capture.isHidden && !capture.isRecordingFromBar))
         .animation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.6), reduceMotion), value: hidesBar)
       }
       // It stays at the foot, under the keyboard.
@@ -72,8 +62,32 @@ struct SerenityPhoneTabShell: View {
 
       PhoneCaptureOverlay(model: capture)
         .zIndex(1)
+      PhonePagesHost(pages: pages)
+        .accessibilityHidden(sheets.sheet != nil || pages.stack.isEmpty)
+        .allowsHitTesting(!pages.stack.isEmpty)
+        .zIndex(3)
+      PhoneSheetHost(sheets: sheets)
+        .accessibilityHidden(sheets.sheet == nil)
+        .allowsHitTesting(sheets.sheet != nil)
+        .zIndex(4)
     }
+    .environmentObject(capture)
+    .environmentObject(land)
+    .environmentObject(sheets)
+    .environmentObject(pages)
+    .background { PhoneSkyFollower(land: land, stage: land.stage, isInSight: pages.stack.isEmpty) }
     .onAppear { capture.appState = appState }
+    .onChange(of: appState.selectedSection, initial: true) { was, section in
+      // What has no tab is a page over the tab you were on.
+      guard let page = PhonePages.Page(section) else { return }
+      pages.open(page)
+      appState.setSection(PhonePages.Page(was) == nil ? SerenityPhoneTab.containing(was).rootSection : .home)
+    }
+    .onChange(of: appState.isPhoneMorePresented) { _, on in
+      guard on else { return }
+      appState.isPhoneMorePresented = false
+      pages.open(.menu)
+    }
     .onChange(of: appState.activeFocusBlock?.id) { _, id in
       if id == nil { appState.isPhoneFocusPresented = false }
     }
@@ -82,14 +96,7 @@ struct SerenityPhoneTabShell: View {
       appState.phoneDeepLink = nil
       open(PhoneDeepLink(url))
     }
-    .sheet(isPresented: $appState.isPhoneMorePresented, onDismiss: runPendingMoreAction) {
-      PhoneMoreSheet { action in
-        pendingMoreAction = action
-        appState.isPhoneMorePresented = false
-      }
-      .environmentObject(appState)
-    }
-    .sheet(isPresented: $startsFocus) {
+    .sheet(isPresented: $pages.startsFocus) {
       NavigationStack {
         ScrollView { FocusStartPopover().padding(16) }
           .navigationTitle("Start focus")
@@ -99,17 +106,19 @@ struct SerenityPhoneTabShell: View {
       .presentationDetents([.medium, .large])
       .presentationDragIndicator(.visible)
     }
-    .sheet(isPresented: $showsDayPlan) {
+    .sheet(isPresented: $pages.showsDayPlan) {
       NavigationStack {
         ScrollView { TodayPlanPanel().padding(16) }
           .navigationTitle("Today's plan")
           .navigationBarTitleDisplayMode(.inline)
-          .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showsDayPlan = false } } }
+          .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { pages.showsDayPlan = false } } }
       }
       .environmentObject(appState)
       .presentationDragIndicator(.visible)
     }
   }
+
+  private var isCovered: Bool { !capture.isHidden || sheets.sheet != nil || !pages.stack.isEmpty }
 
   private var tabSelection: Binding<SerenityPhoneTab> {
     Binding(
@@ -120,47 +129,16 @@ struct SerenityPhoneTabShell: View {
   }
 
   private func tabStack(_ tab: SerenityPhoneTab) -> some View {
-    NavigationStack {
-      PhoneTabRoot(tab: tab)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { SerenityDetailBackground() }
-        // Routines still has its title and plus in the system's bar.
-        .toolbar(tab == .routines ? .visible : .hidden, for: .navigationBar)
-        .toolbar(.hidden, for: .tabBar)
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: PhoneTabBarMetrics.reserved) }
-        .navigationDestination(isPresented: pushBinding(tab)) {
-          Group {
-            if let pushed = SerenityPhoneTab.pushedSection(for: tab, selected: appState.selectedSection) {
-              if pushed == .goals {
-                PhoneGoalsView()
-              } else {
-                SectionView(section: pushed, showsPageHeader: false)
-                  .navigationTitle(pushed.title)
-              }
-            }
-          }
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background { SerenityDetailBackground() }
-          .navigationBarTitleDisplayMode(.inline)
-          .toolbar(.hidden, for: .tabBar)
-          .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: PhoneTabBarMetrics.reserved) }
-        }
-    }
-  }
-
-  private func pushBinding(_ tab: SerenityPhoneTab) -> Binding<Bool> {
-    Binding(
-      get: { SerenityPhoneTab.pushedSection(for: tab, selected: appState.selectedSection) != nil },
-      set: { presented in
-        guard !presented else { return }
-        appState.setSection(tab.rootSection)
-      }
-    )
+    PhoneTabRoot(tab: tab)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .environment(\.phoneTabIsShown, SerenityPhoneTab.containing(appState.selectedSection) == tab)
+      .toolbar(.hidden, for: .tabBar)
   }
 
   private func open(_ link: PhoneDeepLink?) {
     guard let link else { return }
-    appState.isPhoneMorePresented = false
+    pages.closeAll()
+    sheets.close()
     switch link {
     case .capture(let voice):
       if voice {
@@ -181,24 +159,6 @@ struct SerenityPhoneTabShell: View {
     }
   }
 
-  private func runPendingMoreAction() {
-    guard let action = pendingMoreAction else { return }
-    pendingMoreAction = nil
-    switch action {
-    case .section(let section):
-      appState.setSection(section)
-    case .search:
-      appState.openGlobalSearch()
-    case .help:
-      appState.openHelpCenter()
-    case .startFocus:
-      startsFocus = true
-    case .dayPlan:
-      showsDayPlan = true
-    case .closeDay:
-      appState.isShutdownPresented = true
-    }
-  }
 }
 
 /// A tab's root screen, drawn for the phone.
@@ -210,12 +170,36 @@ private struct PhoneTabRoot: View {
     case .today:
       PhoneTodayView()
     case .plan:
-      PhoneTasksView()
+      PhonePlanView()
     case .routines:
-      PhoneRoutinesView()
+      PhoneOldTab { PhoneRoutinesView() }
     case .journal:
-      PhoneJournalView()
+      PhoneOldTab { PhoneJournalView().toolbar(.hidden, for: .navigationBar) }
     }
+  }
+}
+
+private struct PhoneOldTab<Content: View>: View {
+  @ViewBuilder let content: Content
+  var body: some View {
+    NavigationStack {
+      content
+        .background { SerenityDetailBackground() }
+        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: PhoneTabBarMetrics.reserved) }
+    }
+  }
+}
+
+/// Keeps the clock readable over the landscape, and as usual over anything else.
+private struct PhoneSkyFollower: View {
+  let land: PhoneLand
+  @ObservedObject var stage: LandscapeStage
+  let isInSight: Bool
+
+  var body: some View {
+    Color.clear
+      .onChange(of: stage.takesDarkText) { if isInSight { land.followStatusBar() } }
+      .onChange(of: isInSight, initial: true) { _, on in if on { land.followStatusBar() } else { PhoneStatusBar.set(.default) } }
   }
 }
 
@@ -251,13 +235,12 @@ private struct PhoneTabBar: View {
     // 26 from the glass, as drawn; closer on a phone without the home indicator.
     .padding(.bottom, foot > 0 ? 26 - foot : 14)
     .background(alignment: .bottom) {
-      if selected == .today {
-        LinearGradient(stops: [.init(color: PhoneLook.background.opacity(0), location: 0), .init(color: PhoneLook.background, location: 0.62)], startPoint: .top, endPoint: .bottom)
-          .frame(height: 136)
-          .padding(.bottom, -foot)
-          .allowsHitTesting(false)
-          .accessibilityHidden(true)
-      }
+      // Solid from the top of the bar down, so nothing shows between it and the round button.
+      LinearGradient(stops: [.init(color: PhoneLook.background.opacity(0), location: 0), .init(color: PhoneLook.background, location: 0.38)], startPoint: .top, endPoint: .bottom)
+        .frame(height: 148)
+        .padding(.bottom, -foot)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
     .animation(SerenityLook.Motion.calm(SerenityLook.Motion.marker, reduceMotion), value: selected)
   }
@@ -383,83 +366,4 @@ enum PhoneStatusBar {
   }
 }
 
-private struct PhoneMoreSheet: View {
-  @EnvironmentObject private var appState: AppState
-  let onChoose: (PhoneMoreAction) -> Void
-
-  var body: some View {
-    NavigationStack {
-      List {
-        Section {
-          ForEach(PhoneMoreMenu.sections) { section in
-            row(section.title, detail: PhoneMoreMenu.detail(for: section), systemImage: section.systemImage) {
-              onChoose(.section(section))
-            }
-          }
-        }
-
-        Section {
-          row("Start focus", detail: "On anything, for any length", systemImage: "timer") { onChoose(.startFocus) }
-          row("Today's plan", detail: "Every session and meeting, hour by hour", systemImage: "calendar.day.timeline.left") { onChoose(.dayPlan) }
-          row("Close the day", detail: appState.isShutdownDone ? "Closed. Open it again" : "Settle what is open, pick tomorrow's three", systemImage: "moon") { onChoose(.closeDay) }
-          row("Search", detail: nil, systemImage: "magnifyingglass") { onChoose(.search) }
-          row("Help", detail: nil, systemImage: "questionmark.circle") { onChoose(.help) }
-          Picker(selection: Binding(
-            get: { appState.themePreference },
-            set: { appState.setThemePreference($0) }
-          )) {
-            ForEach(AppThemePreference.allCases) { theme in
-              Text(theme.title).tag(theme)
-            }
-          } label: {
-            Label("Appearance", systemImage: appState.themePreference.topBarSymbol)
-          }
-        }
-
-        Section {
-          Text("Board and project setup, writing the stand-up, integrations setup, Cost Center, databases and the Claude connection stay on the Mac.")
-            .font(SerenityType.body)
-            .foregroundStyle(SerenityPalette.textSecondary)
-        }
-      }
-      .navigationTitle("More")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Done") { appState.isPhoneMorePresented = false }
-        }
-      }
-    }
-    .presentationDetents([.medium, .large])
-    .presentationDragIndicator(.visible)
-  }
-
-  private func row(_ title: String, detail: String?, systemImage: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      HStack(spacing: 12) {
-        Image(systemName: systemImage)
-          .font(.system(size: 15, weight: .semibold))
-          .foregroundStyle(SerenityPalette.accent)
-          .frame(width: 28)
-        VStack(alignment: .leading, spacing: 2) {
-          Text(title)
-            .font(SerenityType.bodyLarge)
-            .foregroundStyle(SerenityPalette.textPrimary)
-          if let detail, !detail.isEmpty {
-            Text(detail)
-              .font(SerenityType.body)
-              .foregroundStyle(SerenityPalette.textSecondary)
-          }
-        }
-        Spacer(minLength: 8)
-        Image(systemName: "chevron.right")
-          .font(.system(size: 12, weight: .semibold))
-          .foregroundStyle(SerenityPalette.textSecondary)
-      }
-      .frame(minHeight: SerenityTouchMetrics.minimumTarget)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-  }
-}
 #endif
