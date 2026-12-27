@@ -50,20 +50,6 @@ final class PhoneTodayLayoutTests: XCTestCase {
     XCTAssertEqual(PhoneTodayLayout.phase(now: date(2, day: 17), planned: false, hours: hours, calendar: calendar), .evening)
   }
 
-  func testFocusOfferFitsTheGapBeforeTheNextThing() {
-    XCTAssertEqual(PhoneTodayLayout.focusMinutes(now: date(14, 15), before: date(15)), 40)
-    XCTAssertEqual(PhoneTodayLayout.focusMinutes(now: date(14, 47), before: date(15)), nil, "eight free minutes is too short")
-    XCTAssertEqual(PhoneTodayLayout.focusMinutes(now: date(8), before: date(15)), 240, "capped at the longest session")
-  }
-
-  func testMorningLineCountsWhatIsDueAndTimed() {
-    XCTAssertEqual(PhoneTodayLayout.morningLine(dueToday: 5, timed: 0), "Five tasks are due today and none has a time yet.")
-    XCTAssertEqual(PhoneTodayLayout.morningLine(dueToday: 3, timed: 1), "Three tasks are due today and one has a time.")
-    XCTAssertEqual(PhoneTodayLayout.morningLine(dueToday: 1, timed: 0), "One task is due today and it has no time yet.")
-    XCTAssertEqual(PhoneTodayLayout.morningLine(dueToday: 0, timed: 0), "Nothing is due today yet.")
-    XCTAssertEqual(PhoneTodayLayout.morningLine(dueToday: 12, timed: 4), "12 tasks are due today and four have a time.")
-  }
-
   func testEveningSnapshotCountsTheRoutineDay() {
     var doneToday = task("a", done: true)
     doneToday.completedAt = date(10)
@@ -83,17 +69,12 @@ final class PhoneTodayLayoutTests: XCTestCase {
     XCTAssertEqual(PhoneDaySnapshot(tasksDone: 0, focusMinutes: 25, routinesDone: 0, routinesDue: 0).focusText, "25m")
   }
 
-  func testExtraRowsSortByUrgencyAndCapAtFour() {
+  func testExtraRowsSortByUrgency() {
     let rows: [(String, PhoneTodayExtras.Urgency)] = [
       ("pace", .pace), ("inbox", .waiting), ("clash", .clash), ("goal", .behind), ("slack", .waiting), ("review", .ready),
     ]
     let sorted = PhoneTodayExtras.sorted(rows) { $0.1 }.map(\.0)
     XCTAssertEqual(sorted, ["clash", "goal", "inbox", "slack", "review", "pace"])
-    let collapsed = PhoneTodayExtras.visible(sorted, expanded: false)
-    XCTAssertEqual(collapsed.shown, ["clash", "goal", "inbox", "slack"])
-    XCTAssertEqual(collapsed.hidden, 2)
-    XCTAssertEqual(PhoneTodayExtras.visible(sorted, expanded: true).hidden, 0)
-    XCTAssertEqual(PhoneTodayExtras.visible(Array(sorted.prefix(4)), expanded: false).hidden, 0)
   }
 
   func testEveningRunsPastMidnightUntilTheRollover() {
@@ -128,32 +109,6 @@ final class PhoneTodayLayoutTests: XCTestCase {
     XCTAssertTrue(PhoneNextUp.make(timed: [], untimed: [], now: date(9)).isEmpty)
   }
 
-  func testRingFillsWithActiveTimeAndIgnoresPauses() {
-    let start = date(10)
-    var block = FocusBlockEntity(
-      id: "b", title: "Sync fixes", start: start, end: start.addingTimeInterval(7200), goalId: nil, taskIds: [],
-      status: .running, startedAt: start, finishedAt: nil, loggedMinutes: 0, createdAt: start, updatedAt: start
-    )
-    XCTAssertEqual(PhoneFocusRing.fraction(for: block, now: start.addingTimeInterval(1800)), 0.25, accuracy: 0.001)
-    XCTAssertEqual(PhoneFocusRing.minutesSoFar(block, now: start.addingTimeInterval(1800)), 30)
-    XCTAssertEqual(PhoneFocusRing.endDate(for: block, now: start.addingTimeInterval(1800)), start.addingTimeInterval(7200))
-    XCTAssertEqual(PhoneFocusRing.fraction(for: block, now: start.addingTimeInterval(9000)), 1)
-
-    block.pausedSeconds = 600
-    block.end = start.addingTimeInterval(7800)
-    XCTAssertEqual(PhoneFocusRing.fraction(for: block, now: start.addingTimeInterval(2400)), 0.25, accuracy: 0.001)
-  }
-
-  func testOpenEndedSessionHasNoEndAndLapsHourly() {
-    let start = date(10)
-    let block = FocusBlockEntity(
-      id: "b", title: "Focus", start: start, end: start, goalId: nil, taskIds: [],
-      status: .running, startedAt: start, finishedAt: nil, loggedMinutes: 0, createdAt: start, updatedAt: start,
-      isOpenEnded: true
-    )
-    XCTAssertNil(PhoneFocusRing.endDate(for: block, now: start.addingTimeInterval(60)))
-    XCTAssertEqual(PhoneFocusRing.fraction(for: block, now: start.addingTimeInterval(5400)), 0.5, accuracy: 0.001)
-  }
 }
 
 final class PhoneFocusLiveActivityRuleTests: XCTestCase {

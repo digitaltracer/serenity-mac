@@ -1,6 +1,6 @@
 import Foundation
 
-/// The phone's Today has one layout; what its lead card says and which lists show follow the time of day.
+/// What Today points out follows the time of day.
 enum PhoneTodayPhase: String, CaseIterable, Equatable {
   case morning
   case day
@@ -8,12 +8,6 @@ enum PhoneTodayPhase: String, CaseIterable, Equatable {
 }
 
 enum PhoneTodayLayout {
-  /// Gap left before the next thing when sizing a focus session to fit.
-  static let focusBufferMinutes = 5
-  static let shortestOfferedFocus = 10
-  /// The longest session focus accepts.
-  static let longestOfferedFocus = 240
-
   /// From the end of the user's day until the routine day rolls over at 3 AM.
   static func isEvening(_ now: Date, hours: DayHours = .standard, calendar: Calendar = .current) -> Bool {
     let hour = calendar.component(.hour, from: now)
@@ -30,34 +24,9 @@ enum PhoneTodayLayout {
   private static func minutes(_ date: Date, _ calendar: Calendar) -> Int {
     calendar.component(.hour, from: date) * 60 + calendar.component(.minute, from: date)
   }
-
-  /// The free time before `start` as a focus length in whole 5 minutes, or nil when too little is left.
-  static func focusMinutes(now: Date, before start: Date) -> Int? {
-    let free = Int(start.timeIntervalSince(now) / 60) - focusBufferMinutes
-    let minutes = min(free / 5 * 5, longestOfferedFocus)
-    return minutes >= shortestOfferedFocus ? minutes : nil
-  }
-
-  /// "Five tasks are due today and none has a time yet."
-  static func morningLine(dueToday: Int, timed: Int) -> String {
-    guard dueToday > 0 else { return "Nothing is due today yet." }
-    let count = spelled(dueToday)
-    let lead = dueToday == 1 ? "One task is due today" : "\(count.prefix(1).uppercased() + count.dropFirst()) tasks are due today"
-    switch timed {
-    case 0: return dueToday == 1 ? "\(lead) and it has no time yet." : "\(lead) and none has a time yet."
-    case dueToday: return dueToday == 1 ? "\(lead), at a set time." : "\(lead), each at a set time."
-    case 1: return "\(lead) and one has a time."
-    default: return "\(lead) and \(spelled(timed)) have a time."
-    }
-  }
-
-  private static func spelled(_ number: Int) -> String {
-    let words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
-    return number < words.count ? words[number] : "\(number)"
-  }
 }
 
-/// The evening lead's three figures.
+/// The day in three figures, said when it is closed.
 struct PhoneDaySnapshot: Equatable {
   let tasksDone: Int
   let focusMinutes: Int
@@ -93,7 +62,7 @@ struct PhoneDaySnapshot: Equatable {
   }
 }
 
-/// Rows with no named slot in the design share one group, most urgent first. Four show; the rest wait behind "Show N more".
+/// What Today's quiet line points out, most urgent first.
 enum PhoneTodayExtras {
   enum Urgency: Int, Comparable {
     /// A meeting now sits on a booked focus block.
@@ -114,18 +83,11 @@ enum PhoneTodayExtras {
     static func < (lhs: Urgency, rhs: Urgency) -> Bool { lhs.rawValue < rhs.rawValue }
   }
 
-  static let visibleLimit = 4
-
   /// Stable within one urgency, so rows keep their place as others come and go.
   static func sorted<Row>(_ rows: [Row], urgency: (Row) -> Urgency) -> [Row] {
     rows.enumerated()
       .sorted { (urgency($0.element), $0.offset) < (urgency($1.element), $1.offset) }
       .map(\.element)
-  }
-
-  static func visible<Row>(_ rows: [Row], expanded: Bool) -> (shown: [Row], hidden: Int) {
-    guard !expanded, rows.count > visibleLimit else { return (rows, 0) }
-    return (Array(rows.prefix(visibleLimit)), rows.count - visibleLimit)
   }
 }
 
@@ -158,28 +120,6 @@ struct PhoneNextUp: Equatable {
   }
 
   var isEmpty: Bool { rows.isEmpty && later == nil }
-}
-
-enum PhoneFocusRing {
-  /// How much of the planned time is used, 0...1. An open-ended session fills once an hour.
-  static func fraction(for block: FocusBlockEntity, now: Date) -> Double {
-    let active = block.activeSeconds(at: now)
-    if block.isOpenEnded {
-      return active.truncatingRemainder(dividingBy: 3600) / 3600
-    }
-    let planned = max(FocusBlockTiming.plannedSeconds(for: block), 1)
-    return min(max(active / planned, 0), 1)
-  }
-
-  /// When the session ends if it runs on from now without another pause.
-  static func endDate(for block: FocusBlockEntity, now: Date) -> Date? {
-    guard !block.isOpenEnded else { return nil }
-    return now.addingTimeInterval(max(FocusBlockTiming.remainingSeconds(for: block, now: now), 0))
-  }
-
-  static func minutesSoFar(_ block: FocusBlockEntity, now: Date) -> Int {
-    Int((block.activeSeconds(at: now) / 60).rounded(.down))
-  }
 }
 
 /// The Lock Screen and Dynamic Island show a session only while it is in progress: started, not
