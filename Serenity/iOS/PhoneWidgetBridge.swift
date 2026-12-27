@@ -45,6 +45,8 @@ final class PhoneWidgetBridge {
       routines: appState.routineSummaries(now: now),
       reports: appState.goalReports(now: now),
       inboxCount: appState.inboxTasks.count,
+      day: PhoneWidgetSnapshotBuilder.day(shape(appState, now: now), now: now),
+      theme: appState.themePreference.rawValue,
       now: now
     )
     var comparable = snapshot
@@ -53,6 +55,16 @@ final class PhoneWidgetBridge {
     lastWritten = snapshot
     store.writeSnapshot(snapshot)
     WidgetCenter.shared.reloadAllTimelines()
+  }
+
+  /// The hill moves with the clock. By the half hour is enough here, so the widgets are not drawn again for nothing.
+  private func shape(_ appState: AppState, now: Date) -> DayShape {
+    let calendar = Calendar.current, half = 1800.0, zero = calendar.startOfDay(for: now)
+    let steady = zero.addingTimeInterval((now.timeIntervalSince(zero) / half).rounded(.down) * half)
+    return DayShape.make(
+      tasks: appState.tasks, focusBlocks: appState.focusBlocks, routines: appState.routineSummaries(now: now),
+      topThree: Set(appState.topThreeTasks(on: now).map(\.id)), order: appState.todayOrder, hours: appState.dayHours, now: steady
+    )
   }
 
   func apply(_ action: PhoneWidgetAction) async {
@@ -89,7 +101,7 @@ final class PhoneWidgetBridge {
 }
 
 extension AppState {
-  /// "Serenity 1.0 · logs time to Deep work", from the session's goal or task.
+  /// "Work, counts toward Deep work", from the session's goal or task.
   func phoneFocusCaption(_ block: FocusBlockEntity) -> String {
     var parts: [String] = []
     if let taskId = block.taskId,
@@ -99,11 +111,9 @@ extension AppState {
       parts.append(project.name)
     }
     if let goalID = block.goalId, let goal = goals.first(where: { $0.id == goalID }) {
-      parts.append("logs time to \(goal.title)")
-    } else {
-      parts.append("logs time to every focus-time goal")
+      parts.append("counts toward \(goal.title)")
     }
-    let text = parts.joined(separator: " · ")
+    let text = parts.joined(separator: ", ")
     return text.prefix(1).uppercased() + text.dropFirst()
   }
 }

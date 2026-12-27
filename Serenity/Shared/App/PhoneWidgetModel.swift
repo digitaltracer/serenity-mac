@@ -47,6 +47,31 @@ struct PhoneWidgetSnapshot: Codable, Equatable {
     var plannedSeconds: Double
   }
 
+  /// The day as Today draws it: its hill, and what stands at a time.
+  struct Day: Codable, Equatable {
+    struct Slot: Codable, Equatable {
+      var title: String
+      var start: Date
+      var end: Date
+    }
+
+    /// The hill's height every half hour, from `opens` to `closes`.
+    var hill: [Double]
+    var opens: Date
+    var closes: Date
+    var slots: [Slot]
+
+    /// The figure over the hill, in the same words as Today's.
+    func free(at date: Date) -> (minutes: Double, line: String) {
+      if let now = slots.first(where: { $0.start <= date && $0.end > date }) { return (now.end.timeIntervalSince(date) / 60, "left of \(now.title)") }
+      if let next = slots.first(where: { $0.start > date }) { return (next.start.timeIntervalSince(date) / 60, "free before \(next.title)") }
+      return date < closes ? (closes.timeIntervalSince(date) / 60, "free for the rest of the day") : (0, "The day is over")
+    }
+
+    /// How far along the hill a moment is, 0 to 1.
+    func along(_ date: Date) -> Double { min(max(date.timeIntervalSince(opens) / closes.timeIntervalSince(opens), 0), 1) }
+  }
+
   var generatedAt: Date
   /// The routine day this was built for; a tick queued for another day is dropped.
   var dayKey: String
@@ -57,6 +82,9 @@ struct PhoneWidgetSnapshot: Codable, Equatable {
   var routines: [Routine]
   var goals: [Goal]
   var focus: Focus?
+  var day: Day?
+  /// The app's own theme, so that a widget looks like the app.
+  var theme: String?
 
   static let empty = PhoneWidgetSnapshot(
     generatedAt: .distantPast, dayKey: "", nextUp: [], laterCount: 0, inboxCount: 0,

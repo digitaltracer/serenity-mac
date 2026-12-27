@@ -323,6 +323,9 @@
 		A00000000000000000000196 /* PhoneWidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000195 /* PhoneWidgetBridge.swift */; };
 		A000000000000000000001A8 /* PhoneWidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000197 /* PhoneWidgetIntents.swift */; };
 		A000000000000000000001A9 /* SerenityWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000198 /* SerenityWidgets.swift */; };
+		A0000000000000000000F80A /* WidgetLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000F809 /* WidgetLook.swift */; };
+		A0000000000000000000F80B /* SerenityLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000023D /* SerenityLook.swift */; };
+		A0000000000000000000F80C /* SerenityIcons.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000240 /* SerenityIcons.swift */; };
 		A000000000000000000001AA /* PhoneWidgetModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000191 /* PhoneWidgetModel.swift */; };
 		A000000000000000000001AB /* PhoneWidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000197 /* PhoneWidgetIntents.swift */; };
 		A000000000000000000001AC /* SerenityWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A0000000000000000000019B /* SerenityWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -617,6 +620,7 @@
 		A00000000000000000000195 /* PhoneWidgetBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneWidgetBridge.swift; sourceTree = "<group>"; };
 		A00000000000000000000197 /* PhoneWidgetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneWidgetIntents.swift; sourceTree = "<group>"; };
 		A00000000000000000000198 /* SerenityWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SerenityWidgets.swift; sourceTree = "<group>"; };
+		A0000000000000000000F809 /* WidgetLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetLook.swift; sourceTree = "<group>"; };
 		A00000000000000000000199 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A0000000000000000000019A /* SerenityWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SerenityWidgets.entitlements; sourceTree = "<group>"; };
 		A0000000000000000000019B /* SerenityWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SerenityWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -1058,6 +1062,7 @@
 				A000000000000000000001AD /* FocusActivityAttributes.swift */,
 				A00000000000000000000197 /* PhoneWidgetIntents.swift */,
 				A00000000000000000000198 /* SerenityWidgets.swift */,
+				A0000000000000000000F809 /* WidgetLook.swift */,
 			);
 			path = Widgets;
 			sourceTree = "<group>";
@@ -1658,6 +1663,9 @@
 				A000000000000000000001AF /* FocusActivityAttributes.swift in Sources */,
 				A000000000000000000001A8 /* PhoneWidgetIntents.swift in Sources */,
 				A000000000000000000001A9 /* SerenityWidgets.swift in Sources */,
+				A0000000000000000000F80A /* WidgetLook.swift in Sources */,
+				A0000000000000000000F80B /* SerenityLook.swift in Sources */,
+				A0000000000000000000F80C /* SerenityIcons.swift in Sources */,
 				A000000000000000000001AA /* PhoneWidgetModel.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
