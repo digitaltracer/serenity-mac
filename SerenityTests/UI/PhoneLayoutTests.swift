@@ -20,7 +20,9 @@ final class PhoneLayoutTests: XCTestCase {
     let shell = try XCTUnwrap(phoneShellSource().slice(from: "struct SerenityPhoneTabShell", to: "private struct PhoneTabRoot"))
 
     XCTAssertTrue(shell.contains("get: { SerenityPhoneTab.containing(appState.selectedSection) }"))
-    XCTAssertTrue(shell.contains("set: { appState.setSection($0.rootSection) }"))
+    XCTAssertTrue(shell.contains("appState.setSection(tab.rootSection)"))
+    XCTAssertTrue(shell.contains("if tab == SerenityPhoneTab.containing(appState.selectedSection) { appState.phoneTabAgain += 1 }"), "the open tab goes back to its start")
+    XCTAssertTrue(shell.contains("onSelect: { tabSelection.wrappedValue = $0 }"))
     XCTAssertTrue(shell.contains(".toolbar(.hidden, for: .tabBar)"))
   }
 

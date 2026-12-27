@@ -88,7 +88,11 @@ struct PhoneGymView: View {
   @State var keepsChanges = false
   @State var confirmsDelete = false
   @State private var showsWatch = false
-  @State private var addsPast = false
+  /// The exercise another takes the place of today.
+  @State private var swapping: PlannedExercise?
+  @State private var correcting: WorkoutCorrection?
+  /// The week's body, seen from behind.
+  @State private var isTurned = false
   @State private var saving: Task<Void, Never>?
   @State private var hasOpened = false
 
@@ -96,9 +100,10 @@ struct PhoneGymView: View {
 
   var routine: RoutineEntity? { routineId.flatMap(appState.routine(id:)) }
   var day: String { appState.workoutDayKey() }
-  var past: [WorkoutEntity] { routineId.map(appState.workouts(routineId:)) ?? [] }
+  var past: [WorkoutEntity] { (routineId.map(appState.workouts(routineId:)) ?? []).filter(WorkoutLogic.happened) }
   var today: WorkoutEntity? { routineId.flatMap { appState.todayWorkout(routineId: $0) } }
-  var session: WorkoutSession? { GymPlan.next(routine?.plan, workouts: past, day: day) }
+  /// With what was swapped for today.
+  var session: WorkoutSession? { routineId.flatMap { appState.sessionToday(routineId: $0) } }
 
   var body: some View {
     GeometryReader { box in
@@ -113,10 +118,16 @@ struct PhoneGymView: View {
     .navigationBarBackButtonHidden()
     .phoneEdgeSwipe(model.mode == .page && close == nil)
     .sheet(item: $detail) { target in
-      ExerciseDetailView(libraryId: target.libraryId, name: target.name, workouts: appState.workouts, today: day, kg: target.kg) { detail = nil }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
+      GymHowTo(target: target, day: day).environmentObject(appState)
     }
+    .sheet(item: $swapping) { exercise in
+      GymPickSheet(title: "Instead of \(exercise.name)", note: "Just for today", day: day, instead: PickedExercise(libraryId: exercise.libraryId, name: exercise.name)) { picked in
+        swapping = nil
+        if let picked = picked.first { swap(exercise, for: picked) }
+      }
+      .environmentObject(appState)
+    }
+    .sheet(item: $correcting) { GymCorrectSheet($0, day: day).environmentObject(appState) }
     .sheet(isPresented: $showsWatch) {
       if let routineId {
         NavigationStack {
@@ -141,9 +152,10 @@ struct PhoneGymView: View {
     return ZStack(alignment: .topLeading) {
       LandscapeView(stage: model.stage, part: .back)
       LandscapeBody(
-        stage: model.stage, clip: shownMovement, kg: shownWeight,
+        stage: model.stage, clip: shownMovement, kg: showsWeek ? nil : shownWeight,
         spot: model.mode == .plan ? (model.isListing ? places.listSpot : places.planSpot) : places.daySpot, deepSpot: places.deepSpot,
-        resting: inWorkout && model.restEnds != nil, turns: inWorkout
+        resting: inWorkout && model.restEnds != nil, turns: inWorkout,
+        levels: showsWeek ? muscles.levels(chosenGroup) : nil, yaw: showsWeek ? (isTurned ? .pi + 0.3 : 0.3) : nil
       )
       .opacity(model.isSearching ? 0 : 1)
       .animation(moving(.easeOut(duration: 0.3)), value: model.isSearching)
@@ -181,10 +193,26 @@ struct PhoneGymView: View {
     .onChange(of: reduceMotion, initial: true) { _, calm in model.stage.reduceMotion = calm }
     .onChange(of: hill) { _, _ in draw(places, over: 1) }
     .onChange(of: model.peeked) { _, _ in draw(places, over: 1) }
+    .task(id: "\(showsWeek)\(chosenGroup?.rawValue ?? "")") { await turnWeek() }
     .task {
       guard !hasOpened else { return }
       hasOpened = true
       begin()
+    }
+  }
+
+  /// This week's muscles stand in the landscape instead of today's exercise.
+  private var showsWeek: Bool { model.mode == .page && model.face == .week }
+  private var muscles: MuscleWeek { MuscleWeek(workouts: past, today: day) }
+  private var chosenGroup: MuscleGroup? { model.openID.flatMap(MuscleGroup.init(rawValue:)) }
+
+  /// The body stands still, and shows its other side now and then.
+  private func turnWeek() async {
+    isTurned = chosenGroup?.isBehind ?? false
+    guard showsWeek, chosenGroup == nil, !reduceMotion else { return }
+    while !Task.isCancelled {
+      try? await Task.sleep(for: .seconds(6))
+      if !Task.isCancelled { isTurned.toggle() }
     }
   }
 
@@ -326,7 +354,7 @@ struct PhoneGymView: View {
       if model.isListing, let exercise = shownExercise {
         VStack(alignment: .leading, spacing: 8) {
           Text(exercise.name).look(SerenityLook.TextStyle(size: 27, weight: .light, tracking: -0.032, scalesWith: .title2, growth: 1.25)).lineLimit(3)
-          if let tip = tip(exercise.libraryId) { Text(tip).look(SerenityLook.TextStyle(size: 15, scalesWith: .subheadline, growth: 1.2)).opacity(0.8).lineLimit(places.k < 0.8 ? 2 : 3) }
+          if let tip = GymPlan.tip(exercise.libraryId) { Text(tip).look(SerenityLook.TextStyle(size: 15, scalesWith: .subheadline, growth: 1.2)).opacity(0.8).lineLimit(places.k < 0.8 ? 2 : 3) }
         }
         .minimumScaleFactor(0.8)
         .frame(width: places.size.width * 0.41, alignment: .leading)
@@ -577,39 +605,35 @@ struct PhoneGymView: View {
     shown.weight = weight(exercise)
     return PhoneRow(
       time: "\(exercise.sets) × \(exercise.reps)", title: exercise.name,
-      note: logged.map { $0.sets.isEmpty ? nil : WorkoutFormat.sets($0.sets) } ?? GymPlan.note(shown, before: day, in: appState.workouts),
+      note: logged.flatMap { $0.sets.isEmpty ? nil : WorkoutFormat.sets($0.sets) } ?? [logged?.swappedFromName.map { "Instead of \($0)" }, GymPlan.note(shown, before: day, in: appState.workouts)].compactMap { $0 }.joined(separator: ", "),
       isNow: exercise.id == firstOpen, isDone: isDone, isOpen: isOpen, isFirst: i == 0, isLast: i == session.exercises.count - 1,
       start: exercise.id == firstOpen ? (today?.hasSets == true ? "Resume" : "Start", { startWorkout(session, at: exercise.id) }) : nil,
       toggle: { withAnimation(moving(SerenityLook.Motion.row)) { model.openID = isOpen ? nil : exercise.id } }
     ) {
-      if let text = about(exercise.libraryId) { Text(text).look(PhoneText.note).foregroundStyle(PhoneLook.dim).fixedSize(horizontal: false, vertical: true) }
-      if takesWeight(exercise.libraryId) {
+      if let text = GymPlan.about(exercise.libraryId) { Text(text).look(PhoneText.note).foregroundStyle(PhoneLook.dim).fixedSize(horizontal: false, vertical: true) }
+      if GymPlan.takesWeight(exercise.libraryId) {
         if let plates = GymPlan.plates(exercise.libraryId, kg: shown.weight) { Text(plates).look(PhoneText.note).foregroundStyle(PhoneLook.dim).contentTransition(.opacity) }
-        PhoneStepper(less: "Less weight", more: "More weight", step: { step(exercise, by: $0) }) { GymNumber(number: WorkoutFormat.weight(shown.weight ?? 0), unit: "kg") }
+        PhoneStepper(less: "Less weight", more: "More weight", step: { step(exercise, by: $0) }) {
+          if let kg = shown.weight, kg > 0 { GymNumber(number: WorkoutFormat.weight(kg), unit: "kg") } else { Text("Set a weight").look(PhoneText.note).frame(minWidth: 104) }
+        }
           .foregroundStyle(PhoneLook.ink)
       }
     } actions: {
       Button("Start here") { startWorkout(session, at: exercise.id) }.buttonStyle(PhoneGoStyle())
-      Button("Swap") { edit(swapping: exercise.id) }.buttonStyle(PhoneGoStyle(quiet: true))
+      if logged?.sets.isEmpty != false { Button("Swap") { swapping = exercise }.buttonStyle(PhoneGoStyle(quiet: true)) }
       Button("How to") { detail = GymDetailTarget(libraryId: exercise.libraryId, name: exercise.name, kg: shown.weight) }.buttonStyle(PhoneGoStyle(quiet: true))
     }
   }
 
-  /// What it works, and the first thing to get right.
-  private func about(_ libraryId: String?) -> String? {
-    guard let exercise = ExerciseLibrary.shared.exercise(id: libraryId) else { return nil }
-    return [exercise.muscles.joined(separator: " and ") + ".", tip(libraryId)].compactMap { $0 }.joined(separator: " ")
-  }
-
-  func tip(_ libraryId: String?) -> String? {
-    // The first line that says what to do; many begin with what the exercise is for.
-    let lines = (ExerciseLibrary.shared.exercise(id: libraryId)?.steps ?? []).flatMap { $0.components(separatedBy: ". ") }.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ". \n")) }
-    return lines.first { !$0.isEmpty && !$0.lowercased().hasPrefix("this ") && !$0.lowercased().contains("exercise for") }.map { $0 + "." }
-  }
-
-  func takesWeight(_ libraryId: String?) -> Bool {
-    guard let exercise = ExerciseLibrary.shared.exercise(id: libraryId) else { return true }
-    return ExerciseGear(exercise) != .bodyweight
+  private func swap(_ exercise: PlannedExercise, for picked: PickedExercise) {
+    guard let routineId, let session else { return }
+    let planned = routine?.plan?.session(id: session.id)?.exercises.first { $0.id == exercise.id }, isBack = planned?.isSameExercise(libraryId: picked.libraryId, name: picked.name) == true
+    model.weights[exercise.id] = nil
+    Task {
+      await appState.undoable(isBack ? "\(picked.name), as planned" : "\(picked.name), just for today", [.routine(routineId)]) {
+        await appState.swapToday(exercise.id, for: picked, routineId: routineId, sessionId: session.id)
+      }
+    }
   }
 
   private func step(_ exercise: PlannedExercise, by way: Int) {
@@ -626,9 +650,7 @@ struct PhoneGymView: View {
   private func saveWeights(_ routineId: String, _ sessionId: String) async {
     let weights = model.weights
     guard !weights.isEmpty else { return }
-    await appState.updateSession(routineId: routineId, sessionId: sessionId) { session in
-      for i in session.exercises.indices { if let kg = weights[session.exercises[i].id] { session.exercises[i].weight = kg } }
-    }
+    await appState.setWeights(weights, routineId: routineId, sessionId: sessionId)
     model.weights = model.weights.filter { weights[$0.key] != $0.value }
   }
 
@@ -718,7 +740,7 @@ struct PhoneGymView: View {
 
   private var weekFace: some View {
     let plan = GymPlan.sets((routine?.plan?.sessions ?? []).flatMap(\.exercises).map { ($0.libraryId, $0.sets) })
-    let start = WorkoutProgress.weekStart(of: day)
+    let start = WorkoutProgress.weekStart(of: day), worked = muscles
     let done = GymPlan.sets(past.filter { WorkoutProgress.weekStart(of: $0.day) == start }.flatMap(\.log.exercises).map { ($0.libraryId, $0.sets.count) })
     let tonight = Set((session?.exercises ?? []).compactMap { GymPlan.group($0.libraryId) }), isDone = today?.isFinished == true
     let groups = MuscleGroup.allCases.filter { (plan[$0] ?? 0) > 0 || (done[$0] ?? 0) > 0 }
@@ -742,11 +764,16 @@ struct PhoneGymView: View {
       .accessibilityLabel("Done on \(week.filter { !$0.bar.isBeforeThisWeek && $0.bar.mark == .done }.count) days this week")
       ForEach(groups) { group in
         let have = done[group] ?? 0, want = plan[group] ?? 0
-        PhoneFaceRow(title: group.rawValue, note: have >= want ? "Enough for the week" : !isDone && tonight.contains(group) && have == 0 ? "Next" : want - have == 1 ? "One set to go" : "\(want - have) sets to go", isLast: group == groups.last, open: {}) {
+        let isOpen = chosenGroup == group
+        PhoneFaceRow(title: group.rawValue, note: have >= want ? "Enough for the week" : !isDone && tonight.contains(group) && have == 0 ? "Next" : want - have == 1 ? "One set to go" : "\(want - have) sets to go", isLast: group == groups.last, open: { withAnimation(moving(SerenityLook.Motion.row)) { model.openID = isOpen ? nil : group.rawValue } }) {
           GymRowNumber(number: "\(have)", unit: want > 0 ? "of \(want) sets" : "sets")
-        } picture: { GymBar(share: want > 0 ? Double(have) / Double(want) : 1) }
+        } picture: {
+          GymBar(share: want > 0 ? Double(have) / Double(want) : 1)
+          if isOpen, group.areas.count > 1 { Text(worked.detail(group) ?? "Nothing yet this week.").look(PhoneText.note).foregroundStyle(PhoneLook.dim).fixedSize(horizontal: false, vertical: true).padding(.top, 2).transition(.opacity) }
+        }
       }
       if groups.isEmpty { quiet("The sets for each muscle show here once there is a plan.") }
+      if worked.unknown > 0 { Text(worked.unknown == 1 ? "One set of your own exercises is not counted." : "\(worked.unknown) sets of your own exercises are not counted.").look(PhoneText.detail).foregroundStyle(PhoneLook.dim).padding(.horizontal, 8).padding(.top, 14) }
     }
   }
 
@@ -795,7 +822,20 @@ struct PhoneGymView: View {
         .modifier(PhoneOpenCard(isOpen: isOpen))
       }
       if past.isEmpty { quiet("Workouts you log show up here.") }
+      Button("Add a past workout") {
+        guard let routineId else { return }
+        correcting = appState.correction(routineId: routineId, day: freeDay, sessionId: session?.id)
+      }
+      .buttonStyle(PhoneGoStyle(quiet: true, wide: true))
+      .frame(maxWidth: .infinity)
+      .padding(.top, 8)
     }
+  }
+
+  /// The last day before today without a workout.
+  private var freeDay: String {
+    let taken = Set(past.map(\.day)), today = GoalReports.date(fromDayKey: day) ?? Date()
+    return (1...60).lazy.compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: today) }.map { RoutineDay.key(for: $0) }.first { !taken.contains($0) } ?? day
   }
 
   private func pastDetail(_ workout: WorkoutEntity) -> some View {
@@ -810,6 +850,7 @@ struct PhoneGymView: View {
       if let numbers = health.numbers(for: workout) { GymHeart(numbers: numbers, showsLine: true).padding(.top, 6) }
       HStack(spacing: 0) {
         if workout.day == day { Button("Carry on") { open(workout) }.buttonStyle(PhoneGoStyle()) }
+        Button("Correct") { correcting = WorkoutCorrection(workout) }.buttonStyle(PhoneGoStyle(quiet: workout.day == day))
         Spacer()
         Button("Delete") { remove(workout) }.buttonStyle(PhoneGoStyle(quiet: true)).accessibilityHint("The day's tick stays")
       }
@@ -836,16 +877,6 @@ struct PhoneGymView: View {
     }
     if case .open(let id) = request, let workout = appState.workouts.first(where: { $0.id == id }) { open(workout) }
   }
-}
-
-struct GymDetailTarget: Identifiable {
-  var libraryId: String?
-  let name: String
-  var kg: Double?
-  var id: String { "\(libraryId ?? "")\(name)" }
-
-  init(libraryId: String?, name: String, kg: Double?) { (self.libraryId, self.name, self.kg) = (libraryId, name, kg) }
-  init(key: WorkoutExerciseKey, name: String, kg: Double?) { self.init(libraryId: key.value.hasPrefix("lib:") ? String(key.value.dropFirst(4)) : nil, name: name, kg: kg) }
 }
 
 /// Words on the sky, dark or light as the sky asks.

@@ -54,13 +54,17 @@ struct LandscapeBody: View {
   var resting = false
   /// Lets a finger turn the body and pick a muscle.
   var turns = false
+  var mistake: MovementMistake?
+  /// The muscles of a week, on a plain body that stands still.
+  var levels: [String: Float]?
+  var yaw: Float?
   var onMuscle: ((_ group: Int, _ name: String?) -> Void)?
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.scenePhase) private var phase
 
   var body: some View {
-    MovementCanvas(options: .init(clip: clip ?? "", bare: false, playing: playing && phase != .background, still: reduceMotion, look: .dusk, kg: kg, land: .init(stage: stage, spot: spot, deepSpot: deepSpot ?? spot, resting: resting)), onMuscle: onMuscle)
+    MovementCanvas(options: .init(clip: levels == nil ? clip ?? "" : MuscleWeek.standing, mistake: mistake, levels: levels, yaw: yaw, bare: levels != nil, playing: playing && phase != .background, still: reduceMotion, look: .dusk, kg: kg, land: .init(stage: stage, spot: spot, deepSpot: deepSpot ?? spot, resting: resting)), onMuscle: onMuscle)
       .allowsHitTesting(turns)
       .accessibilityHidden(true)
   }
@@ -175,7 +179,7 @@ final class MovementMTKView: MTKView, MTKViewDelegate {
       if fades { try? await Task.sleep(for: .seconds(max(0, 0.2 - (CACurrentMediaTime() - started)))) }
       guard let self, !Task.isCancelled, let made, let now = options else { return }
       if standing { show(true, over: new.still ? 0 : 0.42) }
-      if new.bare { made.padding = 0.95; made.frame = 12; made.turning = false }
+      if new.bare { if !standing { made.padding = 0.95 }; made.frame = MovementStage.standingFrame; made.turning = false }
       if let yaw = now.yaw { made.setAngle(yaw: yaw, pitch: 0.05) }
       made.onPlateLanded = { MovementHaptics.landed() }
       if now.still { made.still = true; if !now.bare { made.frame = Float(made.clip.frames) * 0.45 } }
@@ -195,6 +199,7 @@ final class MovementMTKView: MTKView, MTKViewDelegate {
     if stage.mistake != new.mistake { stage.show(new.mistake) }
     if old?.levels != new.levels, let levels = new.levels { stage.setLevels(levels) }
     if old?.mark != new.mark { stage.setMark(new.mark) }
+    if let old, old.yaw != new.yaw, let yaw = new.yaw { stage.turn(to: yaw) }
     stage.redraw()
   }
 

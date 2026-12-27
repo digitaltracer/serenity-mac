@@ -78,6 +78,15 @@ final class GymRulesTests: XCTestCase {
     XCTAssertEqual(WorkoutLogic.draft(for: exercise, day: day, history: past), LoggedSet(weight: 85, reps: 5), "without a plan, last time's set at this place")
   }
 
+  func testEveryMuscleOfTheBodyBelongsToOneGroup() {
+    XCTAssertEqual(MuscleGroup.allCases.flatMap(\.areas).sorted(), MovementLibrary.shared.muscles.sorted())
+    let week = MuscleWeek(workouts: [workout(day, session: "Legs", [LoggedSet(weight: 90, reps: 6)])], today: day)
+    XCTAssertTrue(week.detail(.legs)?.hasPrefix("Quads 1") == true, week.detail(.legs) ?? "nothing")
+    XCTAssertNil(week.detail(.chest))
+    XCTAssertTrue(Set(week.levels(.legs).keys).isSubset(of: Set(MuscleGroup.legs.areas)))
+    XCTAssertEqual(week.levels(nil), week.levels)
+  }
+
   func testWorkoutHillIsFlatUntilASetIsDone() {
     let across = stride(from: 0.0, through: 1, by: 0.01)
     XCTAssertTrue(across.allSatisfy { GymPlan.sets([], planned: 10, top: 90, at: $0) == GymPlan.ground })

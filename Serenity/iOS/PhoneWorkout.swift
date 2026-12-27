@@ -80,9 +80,7 @@ extension PhoneGymView {
   private func flushWeights(_ routineId: String, _ sessionId: String) async {
     let weights = model.weights
     guard !weights.isEmpty else { return }
-    await appState.updateSession(routineId: routineId, sessionId: sessionId) { session in
-      for i in session.exercises.indices { if let kg = weights[session.exercises[i].id] { session.exercises[i].weight = kg } }
-    }
+    await appState.setWeights(weights, routineId: routineId, sessionId: sessionId)
     model.weights = [:]
   }
 
@@ -105,7 +103,7 @@ extension PhoneGymView {
 
   /// Leaves the workout as it is; it can be taken up again from Gym or Today.
   func leaveWorkout() {
-    if let workout = training, !workout.hasSets, health.numbers(for: workout) == nil { Task { await appState.deleteWorkout(id: workout.id) } }
+    if let workout = training, !workout.hasSets, health.numbers(for: workout) == nil { Task { await appState.leaveUnlogged(workoutId: workout.id) } }
     if let close { return close() }
     backToPage()
   }
@@ -170,7 +168,7 @@ extension PhoneGymView {
       }
     } else {
       Button { typesNumbers = true } label: {
-        LandscapeFigure((model.draft.weight > 0 || takesWeight(currentExercise?.libraryId) ? [.init(number: WorkoutFormat.weight(model.draft.weight), unit: "kg")] : []) + [.init(number: "\(model.draft.reps)", unit: model.draft.reps == 1 ? "rep" : "reps")])
+        LandscapeFigure((model.draft.weight > 0 ? [.init(number: WorkoutFormat.weight(model.draft.weight), unit: "kg")] : []) + [.init(number: "\(model.draft.reps)", unit: model.draft.reps == 1 ? "rep" : "reps")])
           .minimumScaleFactor(0.7)
           .contentShape(Rectangle())
       }
@@ -184,7 +182,8 @@ extension PhoneGymView {
   var workoutLine: String {
     guard let exercise = currentExercise else { return "Add the first exercise" }
     let set = "set \(exercise.sets.count + 1) of \(max(exercise.targetSets, exercise.sets.count + 1))"
-    return model.restEnds == nil ? "\(exercise.name), \(set)" : "Rest, then \(exercise.name.lowercased()), \(set)"
+    let asks = model.draft.weight == 0 && GymPlan.takesWeight(exercise.libraryId) && exercise.sets.isEmpty
+    return model.restEnds == nil ? "\(exercise.name), \(set)\(asks ? ". Set a weight" : "")" : "Rest, then \(exercise.name.lowercased()), \(set)"
   }
 
   /// One mark for each set of this exercise.
@@ -219,7 +218,7 @@ extension PhoneGymView {
           } else {
             pulse(workout)
           }
-          if takesWeight(exercise?.libraryId) || model.draft.weight > 0 {
+          if GymPlan.takesWeight(exercise?.libraryId) || model.draft.weight > 0 {
             PhoneStepper(less: "Less weight", more: "More weight", step: { way in model.draft.weight = max(0, model.draft.weight + Double(way) * weightStep(workout)) }) { Text("kg").font(.system(size: 14)).opacity(0.8).fixedSize().frame(minWidth: 30) }
           }
           PhoneStepper(less: "Fewer reps", more: "More reps", step: { way in model.draft.reps = max(1, model.draft.reps + way) }) { Text("reps").font(.system(size: 14)).opacity(0.8).fixedSize().frame(minWidth: 30) }
@@ -460,31 +459,31 @@ private struct GymWorkoutList: View {
       .padding(.top, 8)
     }
     .background(PhoneLook.background)
-    .sheet(item: $picking) { mode in picker(mode).padding(.horizontal, 18).padding(.top, 14).presentationDragIndicator(.visible) }
+    .sheet(item: $picking) { mode in picker(mode).environmentObject(appState) }
   }
 
   @ViewBuilder
   private func picker(_ mode: Picking) -> some View {
-    let plans = appState.routines.compactMap(\.plan)
+    let day = appState.workoutDayKey()
     switch mode {
     case .add:
-      ExercisePickerView(mode: .add(to: "today"), footnote: "Adds to today. The summary asks whether to keep it.", workouts: appState.workouts, plans: plans) { picked in
+      GymPickSheet(title: "Add to today", note: "The summary asks whether to keep it", day: day, there: Set((appState.workouts.first { $0.id == workoutId }?.log.exercises ?? []).map(\.key))) { picked in
         picking = nil
         Task {
           for exercise in picked { await appState.addExercise(workoutId: workoutId, libraryId: exercise.libraryId, name: exercise.name) }
           let list = appState.workouts.first { $0.id == workoutId }?.log.exercises ?? []
           if let first = list.dropFirst(list.count - picked.count).first, list.count == picked.count || model.exerciseId == nil { chosen(first.id) }
         }
-      } onCancel: { picking = nil }
+      }
     case .swap(let old):
-      ExercisePickerView(mode: .swap(name: old.name, libraryId: old.libraryId), footnote: "The swap applies to today. The summary asks whether to keep it.", workouts: appState.workouts, plans: plans) { picked in
+      GymPickSheet(title: "Instead of \(old.name)", note: "Just for today. The summary asks whether to keep it", day: day, instead: PickedExercise(libraryId: old.libraryId, name: old.name)) { picked in
         picking = nil
         guard let picked = picked.first else { return }
         Task {
           await appState.swapExercise(workoutId: workoutId, exerciseId: old.id, libraryId: picked.libraryId, name: picked.name)
           if model.exerciseId == old.id { chosen(old.id) }
         }
-      } onCancel: { picking = nil }
+      }
     }
   }
 }

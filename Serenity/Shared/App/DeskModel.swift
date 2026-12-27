@@ -70,6 +70,7 @@ final class DeskModel: ObservableObject {
   let add = DeskAddModel()
   /// Number keys, for the sheet that is open.
   let numbers = PassthroughSubject<Int, Never>()
+  let gym = DeskGymModel()
 
   /// The page that is about to show was asked for with something open on it.
   var keepsOpen = false

@@ -7,6 +7,9 @@ struct MuscleWeek: Equatable {
   /// Sets of exercises the person named, whose muscles nobody knows.
   private(set) var unknown = 0
 
+  /// A clip that starts standing with the arms a little out.
+  static let standing = "dumbbell-lateral-raise"
+
   /// Every session of a plan, once each.
   init(plan: WorkoutPlan) {
     for exercise in plan.sessions.flatMap(\.exercises) { add(exercise.sets, libraryId: exercise.libraryId) }
@@ -83,9 +86,6 @@ struct MuscleWeek: Equatable {
 /// The week on a body, front and back, with the sets beside it.
 struct MuscleWeekPanel: View {
   let week: MuscleWeek
-  /// A clip that starts standing with the arms a little out.
-  private static let standing = "dumbbell-lateral-raise"
-
   @Environment(\.serenityCompactLayout) private var compact
   @State private var marked: String?
   @State private var showsAll = false
@@ -114,7 +114,7 @@ struct MuscleWeekPanel: View {
   private var bodies: some View {
     HStack(spacing: 0) {
       ForEach([Float(0.3), .pi + 0.3], id: \.self) { yaw in
-        MovementView(clip: Self.standing, levels: week.levels, mark: marked, yaw: yaw, bare: true) { _, name in
+        MovementView(clip: MuscleWeek.standing, levels: week.levels, mark: marked, yaw: yaw, bare: true) { _, name in
           marked = name.flatMap { week.sets[$0] == nil || $0 == marked ? nil : $0 }
         }
       }
