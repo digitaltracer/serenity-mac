@@ -198,29 +198,11 @@ struct PhonePlanView: View {
         rows(tasks.map { DayShape.Entry(task: $0) }, now: now)
       }
       if !someday.isEmpty {
-        fold("Someday", count: someday.count, isOpen: $showsSomeday)
+        PhoneFold(title: "Someday", count: someday.count, isOpen: $showsSomeday)
         if showsSomeday { rows(someday.map { DayShape.Entry(task: $0) }, now: now) }
       }
     }
     .animation(moving(SerenityLook.Motion.row), value: tasks.map(\.id))
-  }
-
-  private func fold(_ title: String, count: Int, isOpen: Binding<Bool>) -> some View {
-    Button { withAnimation(moving(SerenityLook.Motion.row)) { isOpen.wrappedValue.toggle() } } label: {
-      HStack(spacing: 4) {
-        Text(title).look(PhoneText.note)
-        Text("\(count)").look(PhoneText.note).opacity(0.7)
-        Spacer(minLength: 0)
-        SerenityIconView(.down, size: 18).rotationEffect(.degrees(isOpen.wrappedValue ? 180 : 0))
-      }
-      .foregroundStyle(PhoneLook.dim)
-      .padding(.horizontal, 8)
-      .frame(minHeight: 48)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel("\(title), \(count)")
-    .accessibilityHint(isOpen.wrappedValue ? "Closes" : "Opens")
   }
 
   private func projects(_ now: Date) -> some View {
@@ -273,7 +255,7 @@ struct PhonePlanView: View {
       if open.isEmpty { Text("Nothing open.").look(PhoneText.note).foregroundStyle(PhoneLook.dim).padding(14) }
       rows(sorted.map { DayShape.Entry(task: $0, now: now) }, now: now, note: .day)
       if !done.isEmpty {
-        fold("Done", count: done.count, isOpen: $showsDone)
+        PhoneFold(title: "Done", count: done.count, isOpen: $showsDone)
         if showsDone {
           ForEach(done.sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }.prefix(20)) { task in
             PhoneDoneRow(title: task.title) { Task { await appState.undoable("\(task.title) is back", [.task(task.id)]) { await appState.toggleTaskCompletion(id: task.id) } } }

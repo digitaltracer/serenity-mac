@@ -83,6 +83,12 @@ struct SerenityPhoneTabShell: View {
       pages.open(page)
       appState.setSection(PhonePages.Page(was) == nil ? SerenityPhoneTab.containing(was).rootSection : .home)
     }
+    .onChange(of: appState.journalComposeRequested, initial: true) { _, asked in
+      guard asked else { return }
+      appState.journalComposeRequested = false
+      pages.closeAll()
+      sheets.open(.write(JournalDraft()))
+    }
     .onChange(of: appState.isPhoneMorePresented) { _, on in
       guard on else { return }
       appState.isPhoneMorePresented = false
@@ -172,20 +178,9 @@ private struct PhoneTabRoot: View {
     case .plan:
       PhonePlanView()
     case .routines:
-      PhoneOldTab { PhoneRoutinesView() }
+      PhoneRoutinesView()
     case .journal:
-      PhoneOldTab { PhoneJournalView().toolbar(.hidden, for: .navigationBar) }
-    }
-  }
-}
-
-private struct PhoneOldTab<Content: View>: View {
-  @ViewBuilder let content: Content
-  var body: some View {
-    NavigationStack {
-      content
-        .background { SerenityDetailBackground() }
-        .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: PhoneTabBarMetrics.reserved) }
+      PhoneJournalView()
     }
   }
 }
@@ -211,8 +206,11 @@ private struct PhoneTabBar: View {
   let foot: CGFloat
 
   @EnvironmentObject private var appState: AppState
+  @EnvironmentObject private var sheets: PhoneSheets
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Namespace private var marker
+
+  private var talks: Bool { appState.defaultQuickCaptureCredentialID != nil }
 
   var body: some View {
     HStack(spacing: 10) {
@@ -229,7 +227,10 @@ private struct PhoneTabBar: View {
       .frame(height: PhoneTabBarMetrics.height)
       .background(PhoneLook.bar, in: Capsule())
       .shadow(color: .black.opacity(0.3), radius: 14, y: 12)
-      PhoneCaptureButton(model: capture, talks: appState.defaultQuickCaptureCredentialID != nil)
+      PhoneCaptureButton(model: capture, talks: talks) {
+        // On Journal the words go onto the page. Everywhere else they are sorted.
+        if selected == .journal { sheets.open(.write(JournalDraft(listens: talks))) } else { capture.tapped() }
+      }
     }
     .padding(.horizontal, 20)
     // 26 from the glass, as drawn; closer on a phone without the home indicator.
@@ -289,6 +290,7 @@ private struct PhoneRecorderStrip: View {
 struct PhoneCaptureButton: View {
   @ObservedObject var model: PhoneCaptureModel
   let talks: Bool
+  let tapped: () -> Void
 
   @State private var tracker = CaptureHoldTracker()
   @State private var holdTask: Task<Void, Never>?
@@ -306,7 +308,7 @@ struct PhoneCaptureButton: View {
       .accessibilityElement()
       .accessibilityLabel(talks ? "Say anything" : "Add")
       .accessibilityAddTraits(.isButton)
-      .accessibilityAction { model.tapped() }
+      .accessibilityAction { tapped() }
       .accessibilityAction(named: talks ? "Type" : "Talk") { if talks { model.openTyping() } else { Task { await model.beginListening(holding: false) } } }
   }
 
@@ -331,7 +333,7 @@ struct PhoneCaptureButton: View {
         holdTask = nil
         switch tracker.release() {
         case .tap:
-          model.tapped()
+          tapped()
         case .finish:
           model.releaseHold(cancel: false)
         case .cancel:

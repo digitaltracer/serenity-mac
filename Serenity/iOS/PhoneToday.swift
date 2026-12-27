@@ -115,7 +115,7 @@ struct PhoneTodayView: View {
   }
 
   private func place(_ layout: LandscapeLayout) {
-    guard isShown else { return }
+    guard isShown, layout.width > 0 else { return }
     stage.reduceMotion = reduceMotion
     stage.place(layout, theme: LandscapeTheme(dark: scheme == .dark))
   }
@@ -274,7 +274,7 @@ struct PhoneTodayView: View {
           appState.focusedRoutineID = summary.id
           appState.setSection(.routines)
         } trailing: {
-          Text(count(summary)).look(PhoneText.detail).foregroundStyle(PhoneLook.dim)
+          Text(summary.countText).look(PhoneText.detail).foregroundStyle(PhoneLook.dim)
           routineButton(summary)
         } picture: {
           PhoneWeekBars(days: summary.bars)
@@ -300,10 +300,6 @@ struct PhoneTodayView: View {
     case .evening: "Evening"
     case .anytime: "Any time"
     }
-  }
-
-  private func count(_ summary: RoutineSummary) -> String {
-    summary.weekProgress.map { "\($0.done) of \($0.target)" } ?? (summary.streak > 0 ? summary.streakLabel : "")
   }
 
   @ViewBuilder
@@ -732,16 +728,13 @@ private struct PhoneTodayJournal: View {
   }
 
   private func keep() {
-    let words = text, id = UUID().uuidString
+    var draft = JournalDraft()
+    draft.text = text
     isKeeping = true
     isWriting = false
     Task {
-      await appState.undoable("Kept in your journal", [.entry(id)]) {
-        if await appState.createJournalEntry(title: "", content: words, mood: nil, tags: [], id: id) {
-          text = ""
-          PhoneHaptics.success()
-        }
-      }
+      await appState.phoneWrite(draft)
+      if appState.journalEntries.contains(where: { $0.content == draft.words }) { text = "" }
       isKeeping = false
     }
   }

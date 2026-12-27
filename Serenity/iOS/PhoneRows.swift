@@ -286,6 +286,8 @@ struct PhoneFaceRow<Trailing: View, Picture: View>: View {
   let title: String
   let note: String
   var noteIsLate = false
+  /// Goes to a page of its own.
+  var leads = false
   var isLast = false
   let open: () -> Void
   @ViewBuilder let trailing: Trailing
@@ -298,9 +300,12 @@ struct PhoneFaceRow<Trailing: View, Picture: View>: View {
     VStack(alignment: .leading, spacing: 8) {
       lines {
         Button(action: open) {
-          VStack(alignment: .leading, spacing: 0) {
-            Text(title).look(PhoneText.row).foregroundStyle(PhoneLook.ink)
-            Text(note).look(PhoneText.detail).foregroundStyle(noteIsLate ? PhoneLook.late : PhoneLook.dim)
+          HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 0) {
+              Text(title).look(PhoneText.row).foregroundStyle(PhoneLook.ink)
+              Text(note).look(PhoneText.detail).foregroundStyle(noteIsLate ? PhoneLook.late : PhoneLook.dim)
+            }
+            if leads { SerenityIconView(.forward, size: 18).foregroundStyle(PhoneLook.dim) }
           }
           .multilineTextAlignment(.leading)
           .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

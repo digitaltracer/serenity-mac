@@ -317,12 +317,16 @@ struct PhoneLandPage<Figure: View, Content: View>: View {
       }
       .frame(width: places.size.width, height: places.size.height, alignment: .topLeading)
       .clipped()
-      .onChange(of: layout, initial: true) { place(layout) }
+      .onChange(of: layout, initial: true) {
+        place(layout)
+        // The first measure can be empty, and a hill needs a width.
+        if isShown, layout.width > 0 { land.stage.setHill(over: 0.9, hill) }
+      }
       .onChange(of: scheme) { place(layout) }
       .onChange(of: isShown, initial: true) { _, shown in
         guard shown else { return hasArrived = false }
         place(layout)
-        land.stage.setHill(over: 0.9, hill)
+        if layout.width > 0 { land.stage.setHill(over: 0.9, hill) }
         land.stage.turn(pose)
         land.followStatusBar()
         withAnimation(SerenityLook.Motion.calm(SerenityLook.Motion.swapIn, reduceMotion)) { hasArrived = true }
@@ -333,7 +337,7 @@ struct PhoneLandPage<Figure: View, Content: View>: View {
   }
 
   private func place(_ layout: LandscapeLayout) {
-    guard isShown else { return }
+    guard isShown, layout.width > 0 else { return }
     land.stage.reduceMotion = reduceMotion
     land.stage.place(layout, theme: LandscapeTheme(dark: scheme == .dark))
   }

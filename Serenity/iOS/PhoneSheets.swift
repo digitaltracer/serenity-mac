@@ -10,9 +10,13 @@ final class PhoneSheets: ObservableObject {
     case notes(String, String)
     case triage
     case project
+    case routine(RoutineDraft)
+    case write(JournalDraft)
   }
 
   @Published private(set) var sheet: Sheet?
+  /// A workout just made, to be opened.
+  @Published var madeWorkout: String?
   /// Set by a sheet that holds something not saved yet, so that closing it by accident loses nothing.
   var unsaved: (() -> Sheet?)?
 
@@ -55,6 +59,8 @@ struct PhoneSheetHost: View {
           case .notes(let id, let was): PhoneNotesSheet(taskID: id, was: was)
           case .triage: PhoneTriageSheet()
           case .project: PhoneProjectSheet()
+          case .routine(let draft): PhoneRoutineSheet(draft: draft)
+          case .write(let draft): PhoneWriteSheet(draft: draft)
           }
         }
         .environmentObject(sheets)
@@ -96,7 +102,11 @@ struct PhoneSheetFrame<Content: View, Foot: View>: View {
         HStack(spacing: 8) { foot }
           .padding(EdgeInsets(top: 20, leading: 22, bottom: box.safeAreaInsets.bottom > 0 ? 4 : 14, trailing: 22))
           .background {
-            LinearGradient(stops: [.init(color: PhoneLook.card.opacity(0), location: 0), .init(color: PhoneLook.card, location: 0.24)], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
+VStack(spacing: 0) {
+              LinearGradient(colors: [PhoneLook.card.opacity(0), PhoneLook.card], startPoint: .top, endPoint: .bottom).frame(height: 18)
+              PhoneLook.card
+            }
+            .ignoresSafeArea()
           }
       }
       .frame(height: min(max(tall + 76, 120), room))
