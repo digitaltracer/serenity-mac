@@ -19,6 +19,8 @@ struct DayShape: Equatable {
     /// A focus block of its own already holds the time for it.
     var isBooked = false
     var isAllDay = false
+    /// The task a focus block is for.
+    var taskID: String?
     fileprivate(set) var weight = 0
 
     var end: Double? { hour.map { $0 + minutes / 60 } }
@@ -119,17 +121,20 @@ struct DayShape: Equatable {
       let start = block.startedAt ?? block.start, isDone = block.status == .done
       let end = isDone ? (block.finishedAt ?? block.end) : block.isActive && block.isOpenEnded ? (block.pausedAt ?? now) : block.end
       let minutes = isDone && block.loggedMinutes > 0 ? block.loggedMinutes : end.timeIntervalSince(start) / 60
-      return Entry(id: block.id, title: block.title, kind: .focus, hour: hour(start), minutes: max(minutes, 5), isDone: isDone || (!block.isActive && block.end <= now))
+      return Entry(id: block.id, title: block.title, kind: .focus, hour: hour(start), minutes: max(minutes, 5), isDone: isDone || (!block.isActive && block.end <= now), taskID: block.taskId)
     }
 
     entries += routines.filter { $0.routine.isWorkout && $0.isScheduledToday && $0.today != .skipped }.map { summary in
-      let hour: Double? = switch summary.routine.timeOfDay {
+      let isDone = summary.today == .done
+      let part: Double? = switch summary.routine.timeOfDay {
       case .morning: 7.5
       case .afternoon: 15.5
       case .evening: 18.5
       case .anytime: nil
       }
-      return Entry(id: summary.id, title: summary.routine.title, kind: .workout, hour: hour, minutes: TaskLength.usualMinutes, isDone: summary.today == .done, isRoughly: true)
+      // One that is done cannot lie ahead.
+      let place = isDone ? min(part ?? .infinity, hour(now) - TaskLength.usualMinutes / 60) : part
+      return Entry(id: summary.id, title: summary.routine.title, kind: .workout, hour: place, minutes: TaskLength.usualMinutes, isDone: isDone, isRoughly: true)
     }
 
     let isOrdered = order?.day == TodayOrder.key(for: now, calendar: calendar)
@@ -141,8 +146,8 @@ struct DayShape: Equatable {
   /// Things with no time, in your order; anything you have not placed comes after, late, important and long first.
   var waiting: [Entry] {
     let place = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
-    return entries.enumerated()
-      .filter { !$0.element.isDone && $0.element.hour == nil && !$0.element.isAllDay }
+    return left.enumerated()
+      .filter { $0.element.hour == nil && !$0.element.isAllDay }
       .sorted { a, b in
         let left = place[a.element.id] ?? .max, right = place[b.element.id] ?? .max
         if left != right { return left < right }
@@ -154,8 +159,11 @@ struct DayShape: Equatable {
   }
 
   var fixed: [Entry] {
-    entries.filter { !$0.isDone && $0.hour != nil }.sorted { ($0.hour ?? 0, $0.minutes, $0.id) < ($1.hour ?? 0, $1.minutes, $1.id) }
+    left.filter { $0.hour != nil }.sorted { ($0.hour ?? 0, $0.minutes, $0.id) < ($1.hour ?? 0, $1.minutes, $1.id) }
   }
+
+  /// Everything left, whatever order it comes in. A task with a focus block of its own is met there.
+  private var left: [Entry] { entries.filter { !$0.isDone && !$0.isBooked } }
 
   /// The list from now on: what fits before the next set time comes before it, then one thing in each gap.
   var open: [Entry] {
@@ -185,6 +193,8 @@ struct DayShape: Equatable {
 
   var free: Free {
     if let current = during(now), !current.isDone, let end = current.end { return .during(current.title, minutes: (end - now) * 60) }
+    // After midnight it is still the evening before, until the routines roll over.
+    if now < Double(RoutineDay.rolloverHour) { return .over }
     guard let next = next(after: now), let start = next.hour else {
       return now < Self.lastHour ? .rest(minutes: (Self.lastHour - now) * 60) : .over
     }

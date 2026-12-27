@@ -110,6 +110,7 @@ final class DayShapeTests: XCTestCase {
     XCTAssertEqual(shape([call], now: at(15, 10)).free.minutes, 20, accuracy: 0.01)
     XCTAssertEqual(shape([call], now: at(16)).free.line, "free for the rest of the day")
     XCTAssertEqual(shape([], now: at(23)).free, .over)
+    XCTAssertEqual(shape([call], now: at(0, 30)).free, .over)
   }
 
   func testAWorkoutStandsAtItsPartOfTheDayButIsNeverSaidAsATime() {
@@ -118,6 +119,7 @@ final class DayShapeTests: XCTestCase {
     XCTAssertGreaterThan(day.height(at: 18.75), 0.4)
     XCTAssertEqual(day.free.line, "free for the rest of the day")
     XCTAssertTrue(shape([], routines: [gym(.evening, today: .skipped)]).entries.isEmpty)
+    XCTAssertLessThan(shape([], routines: [gym(.evening, today: .done)]).entries.first?.hour ?? 99, 13.34)
   }
 
   // MARK: The hill
@@ -139,6 +141,12 @@ final class DayShapeTests: XCTestCase {
     XCTAssertLessThan(shape([task("A", due: at(16), done: at(13))]).height(at: 16.25), shape([task("A", due: at(16))]).height(at: 16.25))
     let block = block("Focus", at(16), at(17), tasks: ["A"])
     XCTAssertEqual(shape([task("A", due: at(0))], blocks: [block]).height(at: 14), shape([], blocks: [block]).height(at: 14), accuracy: 0.0001)
+  }
+
+  func testATaskWithItsOwnFocusTimeIsListedOnce() {
+    let day = shape([task("A", due: at(0)), task("B", due: at(0))], blocks: [block("Focus", at(16), at(17), tasks: ["A"])])
+    XCTAssertEqual(day.open.map(\.id), ["B", "Focus"])
+    XCTAssertEqual(day.open.last?.taskID, "A")
   }
 
   func testAVeryLongListLeavesTheSkyOpen() {
