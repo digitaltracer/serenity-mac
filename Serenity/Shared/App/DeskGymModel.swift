@@ -31,7 +31,7 @@ final class DeskGymModel: ObservableObject {
 
   // Tonight
   @Published var open: String?
-  /// Sets changed or ticked here and not logged yet.
+  /// Sets changed or ticked here. The ticked ones are stored at once, in order; which box was ticked stays here.
   @Published var changed: [String: GymTonight] = [:]
   private var changedFor = ""
   /// A session chosen for today in place of the next one.
@@ -59,6 +59,10 @@ final class DeskGymModel: ObservableObject {
   private var pointing: Task<Void, Never>?
   private var saving: Task<Void, Never>?
   private var waiting = 0
+  private var keeping: Task<Void, Never>?
+  private var unkept = 0
+  /// The routine's mark from before the first tick, for when that is taken back.
+  private var mark: (id: String, was: RoutineCheckEntity?)?
 
   var isMaking: Bool { draft != nil && draft?.routineId == nil }
 
@@ -105,14 +109,14 @@ final class DeskGymModel: ObservableObject {
     return WorkoutLogic.session(chosen, on: today)
   }
 
-  func tonight(_ appState: AppState) -> [GymTonight] {
+  func tonight(_ appState: AppState, trusting: Bool = false) -> [GymTonight] {
     guard let routineId else { return [] }
     let session = session(appState)
     let list = GymTonight.list(session, today: appState.todayWorkout(routineId: routineId), history: appState.workouts, day: appState.workoutDayKey())
     guard changedFor == key(appState, session) else { return list }
     return list.map { item in
       // Sets logged elsewhere meanwhile, as on the iPhone, win.
-      guard let mine = changed[item.id], mine.done >= item.done, mine.exercise.isSameExercise(libraryId: item.exercise.libraryId, name: item.exercise.name) else { return item }
+      guard let mine = changed[item.id], trusting || unkept > 0 || mine.ticked == item.ticked, mine.exercise.isSameExercise(libraryId: item.exercise.libraryId, name: item.exercise.name) else { return item }
       return mine
     }
   }
@@ -122,7 +126,36 @@ final class DeskGymModel: ObservableObject {
   func change(_ item: GymTonight, in appState: AppState) {
     let now = key(appState, session(appState))
     if changedFor != now { (changed, changedFor) = ([:], now) }
+    let hadTicks = tonight(appState).first { $0.id == item.id }?.ticked ?? []
     changed[item.id] = item
+    if item.ticked != hadTicks { keepTicks(appState) }
+  }
+
+  /// One after the other, so that fast clicks all count.
+  private func keepTicks(_ appState: AppState) {
+    guard let routineId else { return }
+    let list = tonight(appState, trusting: true), sessionId = session(appState)?.id, check = RoutineCheckEntity.id(routineId: routineId, day: appState.workoutDayKey())
+    unkept += 1
+    keeping = Task { [keeping] in
+      await keeping?.value
+      let had = appState.todayWorkout(routineId: routineId)?.hasSets == true, was = appState.routineChecks.first { $0.id == check }
+      await appState.keepTicks(list, routineId: routineId, sessionId: sessionId)
+      let has = appState.todayWorkout(routineId: routineId)?.hasSets == true
+      if has, !had, was?.status != .done { mark = (check, was) }
+      if had, !has, let mark, mark.id == check {
+        self.mark = nil
+        await appState.putBackCheck(mark.was, id: check)
+      }
+      unkept -= 1
+    }
+  }
+
+  func log(_ list: [GymTonight], sessionId: String?, in appState: AppState) async {
+    guard let routineId else { return }
+    await keeping?.value
+    await appState.logTonight(list, routineId: routineId, sessionId: sessionId)
+    changed = [:]
+    mark = nil
   }
 
   func tick(_ at: Int, of item: GymTonight, in appState: AppState) {

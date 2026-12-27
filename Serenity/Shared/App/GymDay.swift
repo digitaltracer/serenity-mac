@@ -104,6 +104,8 @@ struct GymSet: Equatable {
   var weight: Double
   var reps: Int
   var isDone = false
+
+  var logged: LoggedSet { LoggedSet(weight: weight, reps: reps) }
 }
 
 /// An exercise of tonight with its sets, from what is logged and what is planned.
@@ -115,6 +117,7 @@ struct GymTonight: Equatable, Identifiable {
   var sets: [GymSet]
 
   var done: Int { sets.count(where: \.isDone) }
+  var ticked: [LoggedSet] { sets.filter(\.isDone).map(\.logged) }
 
   static func list(_ session: WorkoutSession?, today: WorkoutEntity?, history: [WorkoutEntity], day: String) -> [GymTonight] {
     let logged = today?.log.exercises ?? []
@@ -122,7 +125,8 @@ struct GymTonight: Equatable, Identifiable {
       let there = logged.first { $0.plannedId == planned.id }
       return GymTonight(id: planned.id, exercise: planned, swappedFrom: there?.swappedFromName, sets: sets(there?.sets ?? [], of: planned, history: history, day: day))
     }
-    for extra in logged where !list.contains(where: { $0.id == extra.plannedId }) {
+    // One that left the plan stays only with sets done.
+    for extra in logged where !list.contains(where: { $0.id == extra.plannedId }) && (extra.plannedId == nil || !extra.sets.isEmpty) {
       let exercise = PlannedExercise(id: extra.id, libraryId: extra.libraryId, name: extra.name, sets: extra.targetSets, reps: extra.targetReps, weight: extra.targetWeight)
       list.append(GymTonight(id: extra.id, exercise: exercise, sets: sets(extra.sets, of: exercise, history: history, day: day)))
     }
@@ -146,17 +150,49 @@ struct GymTonight: Equatable, Identifiable {
 }
 
 extension AppState {
-  /// Logs tonight's list at once: the ticked sets, or all of it as planned when none is ticked. The routine is ticked with it.
-  func logTonight(_ list: [GymTonight], routineId: String, sessionId: String?, now: Date = Date()) async {
-    let ticked = list.contains { $0.done > 0 }, day = workoutDayKey(now: now), session = routine(id: routineId)?.plan?.session(id: sessionId)
-    let there = workout(routineId: routineId, day: day)
-    var workout = there.flatMap { $0.hasSets ? $0 : nil } ?? there.map { WorkoutLogic.begin($0, session: session, now: now) } ?? WorkoutLogic.newWorkout(routineId: routineId, session: session, day: day, now: now)
+  /// The day's record as a list of sets goes into it: the one under way, or a new one from the plan with the day's swaps.
+  private func tonightsRecord(_ list: [GymTonight], all: Bool, routineId: String, sessionId: String?, day: String, now: Date) -> WorkoutEntity {
+    let session = routine(id: routineId)?.plan?.session(id: sessionId), there = workout(routineId: routineId, day: day)
+    var workout = there.flatMap { $0.hasSets || ($0.sessionId == sessionId && !WorkoutLogic.isPrepared($0)) ? $0 : nil } ?? there.map { WorkoutLogic.begin($0, session: session, now: now) } ?? WorkoutLogic.newWorkout(routineId: routineId, session: session, day: day, now: now)
     // Nobody timed it here, so no length is claimed.
     if there?.startedAt == nil { workout.startedAt = nil }
     for item in list {
-      let sets = item.sets.filter { !ticked || $0.isDone }.map { LoggedSet(weight: $0.weight, reps: $0.reps) }
-      if let at = workout.log.exercises.firstIndex(where: { $0.plannedId == item.id || $0.id == item.id }) { workout.log.exercises[at].sets = sets }
+      let sets = all ? item.sets.map(\.logged) : item.ticked
+      if let at = workout.log.exercises.firstIndex(where: { $0.plannedId == item.id || $0.id == item.id }) {
+        workout.log.exercises[at].sets = sets
+      } else if !sets.isEmpty {
+        // Planned after the first set was ticked.
+        var added = WorkoutLogic.loggedExercise(from: item.exercise)
+        added.sets = sets
+        workout.log.exercises.append(added)
+      }
     }
+    return workout
+  }
+
+  /// Keeps ticked sets in the day's own record while the workout goes on, so that quitting loses none.
+  func keepTicks(_ list: [GymTonight], routineId: String, sessionId: String?, now: Date = Date()) async {
+    let day = workoutDayKey(now: now), there = workout(routineId: routineId, day: day)
+    guard there?.isFinished != true else { return }
+    let workout = tonightsRecord(list, all: false, routineId: routineId, sessionId: sessionId, day: day, now: now)
+    if WorkoutLogic.isPrepared(workout), WorkoutLogic.swaps(in: workout).isEmpty {
+      if there != nil { await deleteWorkout(id: workout.id) }
+    } else if workout.log != there?.log {
+      await saveWorkout(workout, now: now)
+    }
+  }
+
+  /// Puts a routine's mark for a day back to what it was.
+  func putBackCheck(_ was: RoutineCheckEntity?, id: String) async {
+    await mutateWorkoutData(failureTitle: "Failed to update routine") { repositories in
+      if let was { try repositories.routineChecks.save(was) } else { try repositories.routineChecks.delete(id: id) }
+    }
+  }
+
+  /// Logs tonight's list at once: the ticked sets, or all of it as planned when none is ticked. The routine is ticked with it.
+  func logTonight(_ list: [GymTonight], routineId: String, sessionId: String?, now: Date = Date()) async {
+    let day = workoutDayKey(now: now)
+    var workout = tonightsRecord(list, all: !list.contains { $0.done > 0 }, routineId: routineId, sessionId: sessionId, day: day, now: now)
     guard workout.hasSets else { return }
     workout.endedAt = now
     let done = workout

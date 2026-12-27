@@ -61,13 +61,74 @@ final class DeskGymTests: XCTestCase {
     XCTAssertEqual(state.todayWorkout(routineId: id)?.log.exercises.map { $0.sets.map(\.reps) }, [[6, 5, 5], []])
   }
 
+  func testTickedSetsOutliveTheApp() async throws {
+    let (state, gym, id) = try await makeGym()
+    var item = gym.tonight(state)[0]
+    item.set(2, weight: 95)
+    gym.change(item, in: state)
+    XCTAssertNil(state.todayWorkout(routineId: id), "a changed number alone is no workout")
+    gym.tick(2, of: gym.tonight(state)[0], in: state)
+    gym.tick(0, of: gym.tonight(state)[1], in: state)
+    XCTAssertEqual(gym.tonight(state).map { $0.sets.map(\.isDone) }, [[false, false, true], [true, false]])
+    try await settled { state.todayWorkout(routineId: id)?.loggedSetCount == 2 }
+    XCTAssertEqual(gym.tonight(state)[0].sets.map(\.isDone), [false, false, true], "the box that was ticked stays the one")
+    let kept = try XCTUnwrap(state.todayWorkout(routineId: id))
+    XCTAssertFalse(kept.isFinished)
+    XCTAssertNil(kept.startedAt)
+    XCTAssertEqual(state.routineSummaries().first?.today, .done, "as on the iPhone, the first set ticks the routine")
+    // The app opens again.
+    let later = DeskGymModel()
+    later.enter(id)
+    XCTAssertEqual(later.tonight(state).map(\.ticked), [[LoggedSet(weight: 95, reps: 6)], [LoggedSet(weight: 140, reps: 12)]])
+    await later.log(later.tonight(state), sessionId: "legs", in: state)
+    XCTAssertEqual(state.todayWorkout(routineId: id)?.isFinished, true)
+    XCTAssertEqual(state.todayWorkout(routineId: id)?.loggedSetCount, 2)
+    await state.performUndo()
+    XCTAssertEqual(state.todayWorkout(routineId: id)?.log, kept.log, "Undo goes back to the ticks")
+    XCTAssertEqual(state.todayWorkout(routineId: id)?.isFinished, false)
+  }
+
+  func testTakingTheLastTickBackLeavesNothing() async throws {
+    let (state, gym, id) = try await makeGym()
+    for _ in 0..<3 { gym.tick(0, of: gym.tonight(state)[0], in: state) }
+    try await settled { state.todayWorkout(routineId: id)?.loggedSetCount == 1 }
+    XCTAssertEqual(gym.tonight(state)[0].sets.map(\.isDone), [true, false, false], "fast clicks all count")
+    gym.tick(0, of: gym.tonight(state)[0], in: state)
+    try await settled { state.todayWorkout(routineId: id) == nil && state.routineSummaries().first?.today != .done }
+    XCTAssertEqual(gym.tonight(state)[0].done, 0)
+    // A mark that was there before stays.
+    await state.toggleRoutineDone(id: id)
+    gym.tick(0, of: gym.tonight(state)[0], in: state)
+    try await settled { state.todayWorkout(routineId: id) != nil }
+    gym.tick(0, of: gym.tonight(state)[0], in: state)
+    try await settled { state.todayWorkout(routineId: id) == nil }
+    XCTAssertEqual(state.routineSummaries().first?.today, .done)
+  }
+
+  func testTicksKeepTheSwapAndTakeWhatWasPlannedLater() async throws {
+    let (state, gym, id) = try await makeGym()
+    await state.swapToday("a", for: PickedExercise(libraryId: "0118", name: "Barbell Romanian Deadlift"), routineId: id, sessionId: "legs")
+    gym.tick(0, of: gym.tonight(state)[1], in: state)
+    try await settled { state.todayWorkout(routineId: id)?.hasSets == true }
+    XCTAssertEqual(state.todayWorkout(routineId: id)?.log.exercises.first?.swappedFromName, "Barbell Squat")
+    gym.tick(0, of: gym.tonight(state)[1], in: state)
+    try await settled { state.todayWorkout(routineId: id)?.hasSets == false }
+    XCTAssertEqual(gym.tonight(state)[0].exercise.name, "Barbell Romanian Deadlift")
+    gym.tick(0, of: gym.tonight(state)[1], in: state)
+    await state.updateSession(routineId: id, sessionId: "legs") { $0.exercises.append(PlannedExercise(id: "c", libraryId: nil, name: "Plank", sets: 1, reps: 1)) }
+    gym.tick(0, of: gym.tonight(state)[2], in: state)
+    try await settled { state.todayWorkout(routineId: id)?.loggedSetCount == 2 }
+    XCTAssertEqual(gym.tonight(state).map(\.done), [0, 1, 1])
+  }
+
   func testSetsLoggedOnTheIPhoneShowAsDone() async throws {
     let (state, gym, id) = try await makeGym()
     gym.tick(0, of: gym.tonight(state)[0], in: state)
+    try await settled { state.todayWorkout(routineId: id)?.hasSets == true }
     let began = await state.startWorkout(routineId: id, sessionId: "legs"), workout = try XCTUnwrap(began)
-    for _ in 0..<2 { await state.logSet(workoutId: workout.id, exerciseId: workout.log.exercises[0].id, set: LoggedSet(weight: 95, reps: 6)) }
+    await state.logSet(workoutId: workout.id, exerciseId: workout.log.exercises[0].id, set: LoggedSet(weight: 95, reps: 6))
     XCTAssertEqual(gym.tonight(state)[0].sets.map(\.isDone), [true, true, false])
-    XCTAssertEqual(gym.tonight(state)[0].sets.map(\.weight), [95, 95, 95])
+    XCTAssertEqual(gym.tonight(state)[0].sets.map(\.weight), [90, 95, 95])
   }
 
   func testAPlanChangesAtOnceAndCanBeTakenBack() async throws {

@@ -176,7 +176,7 @@ struct DeskTonight: View {
             Button(ticked ? "Log workout" : "Log as planned") {
               let id = session?.id
               gym.open = nil
-              Task { await appState.logTonight(list, routineId: routine.id, sessionId: id); gym.changed = [:] }
+              Task { await gym.log(list, sessionId: id, in: appState) }
             }
             .buttonStyle(DeskQuietStyle(look: .strong))
             Text(ticked ? "Only the sets you ticked are logged" : "Or tick sets as you do them").look(DeskText.detail).foregroundStyle(DeskLook.dim).lineLimit(1)
