@@ -23,10 +23,8 @@ struct SerenityMacApp: App {
       SerenityAppScene(appState: appState)
         .frame(minWidth: 1080, minHeight: 680)
         .onAppear {
-          appDelegate.appState = appState
           VoiceCapturePanelController.shared.install(appState: appState)
           ClaudeBridgeController.shared.install(appState: appState)
-          NSApplication.shared.registerForRemoteNotifications()
         }
     }
     .windowStyle(.hiddenTitleBar)
@@ -104,10 +102,18 @@ final class SerenityMacAppDelegate: NSObject, NSApplicationDelegate {
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
+    // It may run in the menu bar with no window, and has to hear from iCloud there too.
+    appState = NudgeResponder.shared.appState
+    NSApplication.shared.registerForRemoteNotifications()
     // With no window there is no scene to load data, so start it here.
     Task { @MainActor in
       await NudgeResponder.shared.appState?.bootstrapOnce()
     }
+  }
+
+  /// iCloud's signals can go missing, so coming to the front looks for changes itself.
+  func applicationDidBecomeActive(_ notification: Notification) {
+    appState?.triggerICloudSync()
   }
 
   /// Serenity keeps running when its window closes; with "Keep running at login" on it also leaves the Dock.

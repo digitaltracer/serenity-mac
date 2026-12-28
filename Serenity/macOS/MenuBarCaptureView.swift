@@ -32,6 +32,7 @@ struct MenuBarCaptureView: View {
     .animation(SerenityLook.Motion.calm(SerenityLook.Motion.ease(0.3), reduceMotion), value: added)
     .onAppear {
       add.appState = appState
+      appState.triggerICloudSync()
       added = false
       focus = .add
     }

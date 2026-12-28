@@ -28,6 +28,8 @@ struct SerenityIOSApp: App {
           // Picks up AI keys from iCloud Keychain and widget taps made while the app was away.
           switch phase {
           case .active:
+            // iCloud's signals can go missing.
+            appState.triggerICloudSync()
             Task {
               await appState.refreshAIWorkflows()
               await PhoneWidgetBridge.shared.drainQueue()
