@@ -6,7 +6,7 @@ extension WeeklyReview {
   static let tag = "weekly-review"
 
   /// Whether the lines offered for the journal are ticked before anybody has looked at them.
-  static let startsWithLinesTicked = true
+  static let startsWithLinesTicked = false
   static func startingLines(_ recap: WeeklyRecap) -> [String] { startsWithLinesTicked ? (recap.moved + recap.stalled).map(\.id) : [] }
 
   /// What "Monday" means for an open item: today, since the review happens on or after Monday.
