@@ -386,8 +386,6 @@
 		A0000000000000000000021C /* MovementStills.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000021A /* MovementStills.swift */; };
 		A0000000000000000000021E /* MovementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000021D /* MovementView.swift */; };
 		A0000000000000000000021F /* MovementView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0000000000000000000021D /* MovementView.swift */; };
-		A00000000000000000000221 /* MovementFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000220 /* MovementFormView.swift */; };
-		A00000000000000000000222 /* MovementFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000220 /* MovementFormView.swift */; };
 		A00000000000000000000224 /* MuscleWeek.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000223 /* MuscleWeek.swift */; };
 		A00000000000000000000225 /* MuscleWeek.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000223 /* MuscleWeek.swift */; };
 		A00000000000000000000227 /* Movements.pack in Resources */ = {isa = PBXBuildFile; fileRef = A00000000000000000000226 /* Movements.pack */; };
@@ -668,7 +666,6 @@
 		A0000000000000000000F017 /* MovementStand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementStand.swift; sourceTree = "<group>"; };
 		A0000000000000000000021A /* MovementStills.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementStills.swift; sourceTree = "<group>"; };
 		A0000000000000000000021D /* MovementView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementView.swift; sourceTree = "<group>"; };
-		A00000000000000000000220 /* MovementFormView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MovementFormView.swift; sourceTree = "<group>"; };
 		A00000000000000000000223 /* MuscleWeek.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuscleWeek.swift; sourceTree = "<group>"; };
 		A00000000000000000000226 /* Movements.pack */ = {isa = PBXFileReference; lastKnownFileType = file; path = Movements.pack; sourceTree = "<group>"; };
 		A00000000000000000000229 /* MovementLicences.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = MovementLicences.txt; sourceTree = "<group>"; };
@@ -1114,7 +1111,6 @@
 				A0000000000000000000F017 /* MovementStand.swift */,
 				A0000000000000000000021A /* MovementStills.swift */,
 				A0000000000000000000021D /* MovementView.swift */,
-				A00000000000000000000220 /* MovementFormView.swift */,
 				A00000000000000000000223 /* MuscleWeek.swift */,
 			);
 			path = Movement;
@@ -1378,7 +1374,6 @@
 				A0000000000000000000F00E /* MovementStand.swift in Sources */,
 				A0000000000000000000021B /* MovementStills.swift in Sources */,
 				A0000000000000000000021E /* MovementView.swift in Sources */,
-				A00000000000000000000221 /* MovementFormView.swift in Sources */,
 				A00000000000000000000224 /* MuscleWeek.swift in Sources */,
 				A000000000000000000001D0 /* ExerciseLibrary.swift in Sources */,
 				A000000000000000000001CD /* AppState+Workouts.swift in Sources */,
@@ -1553,7 +1548,6 @@
 				A0000000000000000000F00F /* MovementStand.swift in Sources */,
 				A0000000000000000000021C /* MovementStills.swift in Sources */,
 				A0000000000000000000021F /* MovementView.swift in Sources */,
-				A00000000000000000000222 /* MovementFormView.swift in Sources */,
 				A00000000000000000000225 /* MuscleWeek.swift in Sources */,
 				A000000000000000000001D1 /* ExerciseLibrary.swift in Sources */,
 				A000000000000000000001CE /* AppState+Workouts.swift in Sources */,
