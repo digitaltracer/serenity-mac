@@ -15,7 +15,7 @@ public final class SerenityMCPServer {
     Serenity is the user's planner on their Mac: tasks, today's plan, focus sessions, routines, goals and a journal. \
     Call get_today first for anything about today. Dates are the user's local time: days as 2026-11-20, times as 2026-11-20T15:30. \
     Every change is saved straight into Serenity, syncs to the user's other devices, and is listed in Serenity › Settings › Claude. \
-    There is no way to delete anything from here; point the user to the app for that.
+    Journal entries are the only thing that can be deleted from here; point the user to the app for the rest.
     """
 
   private let bridge: BridgeTransport

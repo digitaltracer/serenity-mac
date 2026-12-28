@@ -10,7 +10,7 @@ final class ClaudeBridgeRouter {
     "focus.status", "focus.start", "focus.pause", "focus.resume", "focus.finish", "focus.extend", "focus.link",
     "routines.list", "routines.setDone",
     "goals.list", "goals.checkIn",
-    "journal.search", "journal.add",
+    "journal.search", "journal.read", "journal.add", "journal.update", "journal.delete",
   ]
 
   nonisolated static let taskScopes = ["today", "overdue", "upcoming", "inbox", "open", "completed"]
@@ -94,6 +94,15 @@ final class ClaudeBridgeRouter {
     case "journal.add":
       try requireJournalAccess()
       return try await addJournalEntry(Self.requiredParams(JournalAddParams.self, from: line))
+    case "journal.read":
+      try requireJournalAccess()
+      return try journalSnapshot(journalEntry(Self.requiredParams(JournalEntryParams.self, from: line).id), whole: true)
+    case "journal.update":
+      try requireJournalAccess()
+      return try await updateJournalEntry(Self.requiredParams(JournalUpdateParams.self, from: line))
+    case "journal.delete":
+      try requireJournalAccess()
+      return try await deleteJournalEntry(Self.requiredParams(JournalEntryParams.self, from: line))
     default:
       throw ClaudeBridgeFailure(
         code: .unknownMethod,
@@ -193,7 +202,7 @@ final class ClaudeBridgeRouter {
           || (entry.title?.lowercased().contains(query) ?? false)
       }
       .sorted { $0.date > $1.date }
-    return ClaudeListResult(items: entries.prefix(limit).map(journalSnapshot))
+    return ClaudeListResult(items: entries.prefix(limit).map { journalSnapshot($0) })
   }
 
   // MARK: - Tasks
@@ -413,6 +422,45 @@ final class ClaudeBridgeRouter {
     return journalSnapshot(entry)
   }
 
+  /// Changes only what is passed; an entry without a title stays without one.
+  private func updateJournalEntry(_ params: JournalUpdateParams) async throws -> ClaudeJournalSnapshot {
+    let existing = try journalEntry(params.id)
+    let content = params.content?.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard params.title != nil || content != nil else { throw ClaudeBridgeFailure.invalidParams("Pass a title, content, or both.") }
+    guard content != "" else { throw ClaudeBridgeFailure.invalidParams("content can't be empty.") }
+    var changed = existing
+    if let title = params.title { changed.title = title.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty }
+    if let content { changed.content = content }
+    changed.updatedAt = now()
+    let entry = changed
+    await appState.undoable("Claude changed a journal entry", [.entry(params.id)]) {
+      do {
+        try await appState.saveJournalEntry(entry)
+        await appState.refreshCoreWorkflowData()
+      } catch {
+        appState.showError(title: "The entry could not be changed", message: error.localizedDescription)
+      }
+    }
+    let updated = try journalEntry(params.id)
+    guard updated.title == entry.title, updated.content == entry.content else {
+      throw ClaudeBridgeFailure.failed("Serenity couldn't change the entry. Check the app for details.")
+    }
+    settings.record("Changed journal entry “\(updated.title ?? "Untitled")”", at: now())
+    return journalSnapshot(updated)
+  }
+
+  private func deleteJournalEntry(_ params: JournalEntryParams) async throws -> ClaudeJournalSnapshot {
+    let entry = try journalEntry(params.id)
+    await appState.undoable("Claude deleted a journal entry", [.entry(params.id)]) {
+      await appState.deleteJournalEntry(id: params.id)
+    }
+    guard !appState.journalEntries.contains(where: { $0.id == params.id }) else {
+      throw ClaudeBridgeFailure.failed("Serenity couldn't delete the entry. Check the app for details.")
+    }
+    settings.record("Deleted journal entry “\(entry.title ?? "Untitled")”", at: now())
+    return journalSnapshot(entry)
+  }
+
   private func requireJournalAccess() throws {
     guard settings.journalAccess else {
       throw ClaudeBridgeFailure(
@@ -537,8 +585,8 @@ final class ClaudeBridgeRouter {
     }
   }
 
-  private func journalSnapshot(_ entry: JournalEntryEntity) -> ClaudeJournalSnapshot {
-    let truncated = entry.content.count > Self.journalExcerptLimit
+  private func journalSnapshot(_ entry: JournalEntryEntity, whole: Bool = false) -> ClaudeJournalSnapshot {
+    let truncated = !whole && entry.content.count > Self.journalExcerptLimit
     return ClaudeJournalSnapshot(
       id: entry.id,
       title: entry.title ?? "Untitled",
@@ -690,6 +738,16 @@ private struct GoalCheckInParams: Decodable {
 private struct JournalSearchParams: Decodable {
   var query: String?
   var limit: Int?
+}
+
+private struct JournalEntryParams: Decodable {
+  let id: String
+}
+
+private struct JournalUpdateParams: Decodable {
+  let id: String
+  let title: String?
+  let content: String?
 }
 
 private struct JournalAddParams: Decodable {

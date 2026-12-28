@@ -75,7 +75,8 @@ final class SerenityMCPServerTests: XCTestCase {
       let schema = try XCTUnwrap(tool["inputSchema"] as? [String: Any])
       XCTAssertEqual(schema["type"] as? String, "object")
       let annotations = try XCTUnwrap(tool["annotations"] as? [String: Any])
-      XCTAssertEqual(annotations["destructiveHint"] as? Bool, false)
+      let changesOrDeletes = ["update_journal_entry", "delete_journal_entry"].contains(tool["name"] as? String)
+      XCTAssertEqual(annotations["destructiveHint"] as? Bool, changesOrDeletes)
       XCTAssertEqual(annotations["openWorldHint"] as? Bool, false)
     }
     let bridgeMethods = Set(ClaudeBridgeRouter.methods)

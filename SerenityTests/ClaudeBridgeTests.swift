@@ -212,6 +212,37 @@ final class ClaudeBridgeRouterTests: XCTestCase {
     XCTAssertEqual(found.map { $0["id"] as? String }, [entry["id"] as? String])
   }
 
+  func testClaudeCanReadChangeAndDeleteAJournalEntry() async throws {
+    let (state, settings, router) = try makeRouter()
+    let long = String(repeating: "a", count: ClaudeBridgeRouter.journalExcerptLimit + 10)
+    let now = Date()
+    try await state.createJournalEntry(JournalEntryEntity(id: "e", title: nil, content: long, date: now, tags: ["home"], createdAt: now, updatedAt: now, pinned: false, mood: .happy, attachments: [], userId: nil))
+    await state.refreshCoreWorkflowData()
+    for method in ["journal.read", "journal.update", "journal.delete"] {
+      try await expectError(router, method, ["id": "e", "content": "x"], code: "journal_off")
+    }
+
+    settings.journalAccess = true
+    let whole = try await ok(router, "journal.read", ["id": "e"])
+    XCTAssertEqual((whole["content"] as? String)?.count, long.count)
+    XCTAssertEqual(whole["truncated"] as? Bool, false)
+
+    try await expectError(router, "journal.update", ["id": "e"], code: "invalid_params")
+    try await expectError(router, "journal.update", ["id": "e", "content": " "], code: "invalid_params")
+    try await expectError(router, "journal.update", ["id": "none", "content": "x"], code: "not_found")
+    _ = try await ok(router, "journal.update", ["id": "e", "content": "Shorter."])
+    let changed = try XCTUnwrap(state.journalEntries.first)
+    XCTAssertEqual(changed.content, "Shorter.")
+    XCTAssertNil(changed.title)
+    XCTAssertEqual(changed.mood, .happy)
+    XCTAssertEqual(changed.tags, ["home"])
+
+    _ = try await ok(router, "journal.delete", ["id": "e"])
+    XCTAssertTrue(state.journalEntries.isEmpty)
+    try await expectError(router, "journal.delete", ["id": "e"], code: "not_found")
+    XCTAssertEqual(settings.activity.count, 2)
+  }
+
   func testRoutinesAndGoals() async throws {
     let (state, settings, router) = try makeRouter()
     await state.createRoutine(title: "Vitamins", schedule: .daily, timeOfDay: .morning)

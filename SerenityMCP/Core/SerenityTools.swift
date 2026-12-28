@@ -10,6 +10,7 @@ public struct SerenityTool {
   public let required: [String]
   public let readOnly: Bool
   public let idempotent: Bool
+  public var destructive = false
   /// The card Claude shows with this tool's result.
   public var uiResource: String?
   /// Who may call it: the model, the card, or both (the default).
@@ -36,8 +37,7 @@ public struct SerenityTool {
       "annotations": [
         "title": title,
         "readOnlyHint": readOnly,
-        // Nothing here deletes; the worst a write does is change a field you can change back.
-        "destructiveHint": false,
+        "destructiveHint": destructive,
         "idempotentHint": readOnly || idempotent,
         "openWorldHint": false,
       ] as [String: Any],
@@ -199,10 +199,17 @@ public enum SerenityTools {
     SerenityTool(
       name: "search_journal",
       title: "Search the journal",
-      description: "Journal entries, newest first, optionally only those containing some text. Works only if the user has turned on journal access in Serenity.",
+      description: "Journal entries, newest first, optionally only those containing some text. Long entries come back cut short and marked truncated; read_journal_entry returns one whole. Works only if the user has turned on journal access in Serenity.",
       method: "journal.search",
       properties: ["query": string("Text to look for."), "limit": ["type": "integer", "minimum": 1, "maximum": 50, "description": "Default 10."]],
       required: [], readOnly: true, idempotent: true
+    ),
+    SerenityTool(
+      name: "read_journal_entry",
+      title: "Read a journal entry",
+      description: "One journal entry in full. Works only if the user has turned on journal access in Serenity.",
+      method: "journal.read", properties: ["id": string("The entry id.")],
+      required: ["id"], readOnly: true, idempotent: true
     ),
     SerenityTool(
       name: "add_journal_entry",
@@ -211,6 +218,21 @@ public enum SerenityTools {
       method: "journal.add",
       properties: ["content": string("The entry, in the user's words where possible."), "title": string("A short title.")],
       required: ["content"], readOnly: false, idempotent: false
+    ),
+    SerenityTool(
+      name: "update_journal_entry",
+      title: "Change a journal entry",
+      description: "Changes an entry's title, text or both; what you leave out stays. content replaces the whole text, so read a truncated entry with read_journal_entry first. Only when the user asks for the change. Works only if the user has turned on journal access in Serenity.",
+      method: "journal.update",
+      properties: ["id": string("The entry id."), "content": string("The entry's whole new text."), "title": string("A new title; empty removes it.")],
+      required: ["id"], readOnly: false, idempotent: true, destructive: true
+    ),
+    SerenityTool(
+      name: "delete_journal_entry",
+      title: "Delete a journal entry",
+      description: "Deletes an entry from Serenity on all the user's devices. Only when the user asks for that entry to go. Works only if the user has turned on journal access in Serenity.",
+      method: "journal.delete", properties: ["id": string("The entry id.")],
+      required: ["id"], readOnly: false, idempotent: false, destructive: true
     ),
     SerenityTool(
       name: "open_serenity",
