@@ -150,18 +150,6 @@ final class GymPlanTests: XCTestCase {
     XCTAssertEqual(state.routine(id: id)?.plan?.sessions.first?.exercises.first?.reps, session.exercises[0].reps + 5)
   }
 
-  func testDraggedTextComesBackWhole() {
-    for drag in [GymDrag.session("s-1"), .exercise("e"), .library(PickedExercise(libraryId: "0042", name: "Bench press: bands (incline)")), .library(PickedExercise(libraryId: nil, name: "Tyre: flip"))] {
-      let text: String = switch drag {
-      case .session(let id): "session:\(id)"
-      case .exercise(let id): "exercise:\(id)"
-      case .library(let picked): "library:\(picked.libraryId ?? ""):\(picked.name)"
-      }
-      XCTAssertEqual(GymDrag(text), drag)
-    }
-    XCTAssertNil(GymDrag("https://example.com"))
-  }
-
   private func makeState() throws -> (AppState, () -> Void) {
     let base = URL(fileURLWithPath: NSTemporaryDirectory(), isDirectory: true).appendingPathComponent("serenity-gym-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)

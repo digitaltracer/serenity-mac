@@ -57,37 +57,4 @@ final class PhoneListsTests: XCTestCase {
     XCTAssertEqual(groups.map(\.day), [date(17, 0), date(18, 0)])
     XCTAssertEqual(groups[1].tasks.map(\.id).sorted(), ["b", "c"])
   }
-
-  private func runGoal(checkIns: [GoalCheckIn]) -> GoalEntity {
-    var config = GoalConfig(targetCount: 60, projectId: nil, priority: nil, streakDays: nil, targetRate: nil, timeframe: .monthly, kind: .target, source: .manual)
-    config.unit = "km"
-    config.checkIns = checkIns
-    return GoalEntity(
-      id: "run", title: "Run 60 km in November", description: nil, type: .weeklyTasks, config: config,
-      progress: GoalProgress(current: 0, target: 60, percentage: 0, isCompleted: false, periodStart: date(1), periodEnd: date(30)),
-      status: .active, priority: .medium, reminders: [], createdAt: date(1, 0), updatedAt: date(1, 0), userId: nil
-    )
-  }
-
-  func testAfterLineShowsTheTotalAndPaceOnceTheAmountIsAdded() {
-    let now = date(16, 12)
-    let goal = runGoal(checkIns: [GoalCheckIn(date: date(10), amount: 20, note: nil)])
-    let before = GoalReports.report(for: goal, inputs: GoalProgressInputs(), now: now, calendar: calendar)
-    let line = GoalLogPreview.afterLine(goal: goal, amount: 15, inputs: GoalProgressInputs(), now: now, calendar: calendar)
-    XCTAssertTrue(line.hasPrefix("35 km · "), line)
-    XCTAssertNotEqual(line, "\(GoalReport.format(before.current)) km · \(before.statusLabel.lowercased())")
-    XCTAssertEqual(goal.config.checkIns?.count, 1, "The preview never touches the goal")
-  }
-
-  func testStepFollowsTheSizeOfTheUsualAmounts() {
-    let now = date(16)
-    let small = GoalReports.report(for: runGoal(checkIns: [
-      GoalCheckIn(date: date(10), amount: 3, note: nil), GoalCheckIn(date: date(12), amount: 5, note: nil),
-    ]), inputs: GoalProgressInputs(), now: now, calendar: calendar)
-    XCTAssertEqual(GoalLogPreview.step(for: small), 1)
-    let tiny = GoalReports.report(for: runGoal(checkIns: [
-      GoalCheckIn(date: date(10), amount: 1, note: nil), GoalCheckIn(date: date(12), amount: 1.5, note: nil),
-    ]), inputs: GoalProgressInputs(), now: now, calendar: calendar)
-    XCTAssertEqual(GoalLogPreview.step(for: tiny), 0.5)
-  }
 }

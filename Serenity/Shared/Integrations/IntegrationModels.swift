@@ -134,10 +134,6 @@ struct IntegrationSyncOutcome: Equatable, Sendable {
   var failed = false
 }
 
-struct IntegrationDiagnosticsSnapshot: Equatable, Sendable {
-  var lines: [String]
-}
-
 struct GoogleCalendarSyncPayload: Sendable {
   var tasks: [TaskEntity]
   var project: ProjectEntity?

@@ -26,15 +26,6 @@ final class PhoneLayoutTests: XCTestCase {
     XCTAssertTrue(shell.contains(".toolbar(.hidden, for: .tabBar)"))
   }
 
-  func testPhoneWidthsGetTheirOwnDensityTier() throws {
-    let source = try appSceneSource()
-    let density = try XCTUnwrap(source.slice(from: "private enum SerenityContentDensity", to: "\nstruct SectionView: View"))
-
-    XCTAssertTrue(density.contains("case phone"))
-    XCTAssertTrue(density.contains("if width < 480 {"))
-    XCTAssertTrue(density.contains("return .phone"))
-  }
-
   /// Sheets sized for a Mac window clip on a 390pt screen.
   func testDesktopSheetMinimumsAreNotAppliedUnconditionally() throws {
     let source = try appSceneSource()
@@ -42,7 +33,6 @@ final class PhoneLayoutTests: XCTestCase {
     XCTAssertFalse(source.contains(".frame(minWidth: 760, minHeight: 560)"))
     XCTAssertFalse(source.contains(".frame(minWidth: 460, minHeight: 380)"))
     XCTAssertFalse(source.contains(".frame(minWidth: 420, minHeight: 260)"))
-    XCTAssertTrue(source.contains(".serenityDesktopSheetSize(minWidth: 760, minHeight: 560)"))
   }
 
   /// Reporting a screen diagonal on iOS shrank every phone to 0.85 scale before

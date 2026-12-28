@@ -85,8 +85,6 @@ struct DeskWindow: View {
     case .review: DeskReviewPage()
     case .settings: DeskSettingsPage()
     case .integrations: DeskSettingsPage(part: .connections)
-    default:
-      NavigationStack { SectionView(section: section) }
     }
   }
 

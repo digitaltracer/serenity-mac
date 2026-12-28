@@ -66,29 +66,6 @@ enum PhoneTaskList: String, CaseIterable, Identifiable {
   }
 }
 
-/// The log sheet's numbers: one-tap amounts, the stepper and the "After this" line.
-enum GoalLogPreview {
-  /// How far one press of the stepper moves the amount.
-  static func step(for report: GoalReport) -> Double {
-    if report.logsByOne { return 1 }
-    let smallest = report.logPresets.min() ?? 1
-    return smallest >= 2 ? GoalReport.niceStep(smallest / 4) : 0.5
-  }
-
-  /// "43 km · 3 km ahead": where the goal stands once this amount is added, before anything is saved.
-  static func afterLine(goal: GoalEntity, amount: Double, inputs: GoalProgressInputs, now: Date = Date(), calendar: Calendar = .current) -> String {
-    var preview = goal
-    preview.config.checkIns = (goal.config.checkIns ?? []) + [GoalCheckIn(date: now, amount: amount, note: nil)]
-    let report = GoalReports.report(for: preview, inputs: inputs, now: now, calendar: calendar)
-    let position = report.unit.isEmpty
-      ? "\(GoalReport.format(report.current)) of \(GoalReport.format(report.target))"
-      : "\(GoalReport.format(report.current)) \(report.unit)"
-    let status = report.statusLabel
-    guard status != position else { return position }
-    return "\(position) · \(status.prefix(1).lowercased() + status.dropFirst())"
-  }
-}
-
 extension PhoneTaskList {
   /// The Monday that starts next week, never tomorrow: on a Sunday, "Next week" and "Tomorrow" must differ.
   static func nextWeek(after now: Date = Date(), calendar: Calendar = .current) -> Date {

@@ -45,6 +45,12 @@ enum ExerciseGear: String, CaseIterable, Identifiable {
   }
 }
 
+/// A library exercise, or one named by the person.
+struct PickedExercise: Hashable {
+  var libraryId: String?
+  var name: String
+}
+
 /// The exercise list in the order it is worth offering: what the person does, then common lifts, then the rest.
 struct ExerciseCatalogue {
   enum Scope: Hashable {

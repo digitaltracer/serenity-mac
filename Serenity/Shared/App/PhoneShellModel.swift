@@ -53,23 +53,6 @@ enum SerenityPhoneTab: String, CaseIterable, Identifiable {
   }
 }
 
-/// What the More button on Today lists, in order. Board setup, integrations setup, Cost Center,
-/// databases and the Claude connection stay on the Mac.
-enum PhoneMoreMenu {
-  static let sections: [AppSection] = [.goals, .standup, .review, .integrations, .settings]
-
-  static func detail(for section: AppSection) -> String {
-    switch section {
-    case .goals: return "Pace, log, change"
-    case .review: return "Last week, step by step"
-    case .standup: return "Today's script, read only"
-    case .integrations: return "Status; set up on the Mac"
-    case .settings: return "Appearance, App Lock, iCloud, AI keys"
-    default: return ""
-    }
-  }
-}
-
 /// Tap versus hold-to-talk on the capture button, with slide-away-to-cancel.
 struct CaptureHoldTracker: Equatable {
   enum Outcome: Equatable {

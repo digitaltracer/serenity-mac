@@ -166,3 +166,10 @@ enum GymPlan {
 
   static func place(muscle index: Int) -> Double { (Double(index) + 0.5) / Double(MuscleGroup.allCases.count) }
 }
+
+extension PlannedExercise {
+  var key: WorkoutExerciseKey { WorkoutExerciseKey(libraryId: libraryId, name: name) }
+
+  mutating func stepSets(_ delta: Int) { sets = max(1, min(12, sets + delta)) }
+  mutating func stepReps(_ delta: Int) { reps = max(1, min(60, reps + delta)) }
+}
