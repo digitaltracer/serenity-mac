@@ -42,6 +42,11 @@ final class DeskGymModel: ObservableObject {
   @Published var renames: Naming?
   @Published var look: PickedExercise?
   @Published var drag: Drag?
+  /// The list of exercises was opened under its box.
+  @Published var finds = false
+  /// With nothing in the session, adding is all there is to do.
+  var showsLibrary: Bool { finds || isSessionEmpty }
+  private var isSessionEmpty: Bool { draft?.session.exercises.isEmpty != false }
   /// What a new workout began as, to know whether there is something to lose.
   private(set) var made: GymPlanDraft?
   enum Naming: Equatable { case workout, session }
@@ -92,11 +97,12 @@ final class DeskGymModel: ObservableObject {
     pointing?.cancel()
     (open, look, renames, lift, past, correction, picking, target, drag) = (nil, nil, nil, nil, nil, nil, nil, nil, nil)
     frames = [:]
+    finds = false
   }
 
   /// Lets go of the innermost thing. False when there was none.
   func escape() -> Bool {
-    if target != nil { target = nil } else if picking != nil { picking = nil } else if drag != nil { drag = nil } else if renames != nil { renames = nil } else if correction != nil { correction = nil } else if newName != nil { newName = nil } else if row != nil { row = nil } else { return false }
+    if target != nil { target = nil } else if picking != nil { picking = nil } else if drag != nil { drag = nil } else if renames != nil { renames = nil } else if finds, !isSessionEmpty { closeLibrary() } else if correction != nil { correction = nil } else if newName != nil { newName = nil } else if row != nil { row = nil } else { return false }
     return true
   }
 
@@ -210,6 +216,7 @@ final class DeskGymModel: ObservableObject {
     next.start(from: starter)
     look = nil
     renames = nil
+    finds = false
     draft = next
     made = next
     made?.title = ""
@@ -234,6 +241,14 @@ final class DeskGymModel: ObservableObject {
       guard !Task.isCancelled else { return }
       self?.look = picked
     }
+  }
+
+  func openLibrary() { withAnimation(SerenityLook.Motion.ease(0.3)) { finds = true } }
+
+  /// Back to the plan, and the body to the exercise that is open in it.
+  func closeLibrary() {
+    pointing?.cancel()
+    withAnimation(SerenityLook.Motion.ease(0.3)) { (finds, look) = (false, nil) }
   }
 
   func unpoint() { pointing?.cancel() }
@@ -263,6 +278,8 @@ final class DeskGymModel: ObservableObject {
     guard let draft, draft.planned(WorkoutExerciseKey(libraryId: picked.libraryId, name: picked.name)) == nil else { return }
     let weight = GymPlan.lastWeight(WorkoutExerciseKey(libraryId: picked.libraryId, name: picked.name), before: "9999", in: appState.workouts)
     look = picked
+    // Several are added in a row, also from an empty session.
+    finds = true
     edit(appState, "\(picked.name) is in \(draft.session.name)") { draft in
       draft.toggle(picked, weight: weight)
       if let at, let id = draft.exerciseId { draft.place(id, at: at) }

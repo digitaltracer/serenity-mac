@@ -191,6 +191,30 @@ final class DeskGymTests: XCTestCase {
     XCTAssertEqual(state.routine(id: id)?.plan?.sessions.first?.name, "Chest")
   }
 
+  /// A plan with exercises shows only the box; the list opens on a click and stays while several are added.
+  func testTheListOfExercisesOpensOnlyWhenAsked() async throws {
+    let (state, gym, _) = try await makeGym()
+    XCTAssertFalse(gym.showsLibrary)
+    gym.openLibrary()
+    gym.add(PickedExercise(libraryId: "0118", name: "Barbell Romanian Deadlift"), in: state)
+    XCTAssertTrue(gym.showsLibrary)
+    XCTAssertTrue(gym.escape())
+    XCTAssertFalse(gym.showsLibrary)
+    XCTAssertNil(gym.look, "the body goes back to the plan")
+
+    gym.edit(state) { $0.choose(session: "push") }
+    XCTAssertTrue(gym.showsLibrary, "an empty session starts with it")
+    XCTAssertFalse(gym.escape(), "and there is nothing to close")
+    gym.add(PickedExercise(libraryId: "0042", name: "Barbell Bench Press"), in: state)
+    XCTAssertTrue(gym.showsLibrary, "the first exercise does not close it")
+
+    gym.make()
+    gym.start(from: .pushPullLegs, in: state)
+    XCTAssertFalse(gym.showsLibrary)
+    gym.start(from: .empty, in: state)
+    XCTAssertTrue(gym.showsLibrary)
+  }
+
   // MARK: Four weeks
 
   func testFourWeeksCountEveryDayTheyShow() async throws {

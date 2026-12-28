@@ -195,21 +195,23 @@ struct DeskExerciseFilter: View {
   @Binding var gear: ExerciseGear?
   var prompt = "Find an exercise"
   var startsTyping = false
+  /// Closes the list this stands over; nil where it always shows.
+  var done: (() -> Void)?
   @EnvironmentObject private var desk: DeskModel
   @FocusState private var types: Bool
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      HStack(spacing: 9) {
-        SerenityIconView(.find, size: 16).foregroundStyle(DeskLook.dim)
-        TextField("", text: $query, prompt: Text(prompt).foregroundStyle(DeskLook.dim)).textFieldStyle(.plain).look(DeskText.body).foregroundStyle(DeskLook.ink).focused($types).accessibilityLabel(prompt)
-        if !query.isEmpty { DeskIconButton(icon: .close, label: "Clear", size: 22, iconSize: 13) { query = "" } }
+      HStack(spacing: 4) {
+        HStack(spacing: 9) {
+          SerenityIconView(.find, size: 16).foregroundStyle(DeskLook.dim)
+          TextField("", text: $query, prompt: Text(prompt).foregroundStyle(DeskLook.dim)).textFieldStyle(.plain).look(DeskText.body).foregroundStyle(DeskLook.ink).focused($types).accessibilityLabel(prompt)
+          if !query.isEmpty { DeskIconButton(icon: .close, label: "Clear", size: 22, iconSize: 13) { query = "" } }
+        }
+        .modifier(DeskFindBox(isOn: types))
+        .onTapGesture { types = true }
+        if let done { Button("Done", action: done).buttonStyle(DeskQuietStyle(height: 36, padding: 10)).help("Close the list (esc)") }
       }
-      .padding(.horizontal, 12)
-      .frame(height: 36)
-      .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(types ? DeskLook.ink.opacity(0.3) : DeskLook.hairline, lineWidth: 1).allowsHitTesting(false))
-      .contentShape(Rectangle())
-      .onTapGesture { types = true }
       SerenityFlowLayout(spacing: 2) {
         ForEach(scopes, id: \.name) { item in
           Button(item.name) { scope = item.scope }.buttonStyle(DeskScopeStyle(isOn: scope == item.scope)).accessibilityAddTraits(scope == item.scope ? .isSelected : [])
@@ -227,6 +229,20 @@ struct DeskExerciseFilter: View {
   }
 
   private var scopes: [(name: String, scope: ExerciseCatalogue.Scope)] { [("All", .all), ("Yours", .yours)] + MuscleGroup.allCases.map { ($0.rawValue, .group($0)) } }
+}
+
+/// The outline of the box for finding an exercise.
+struct DeskFindBox: ViewModifier {
+  var isOn = false
+
+  func body(content: Content) -> some View {
+    content
+      .padding(.horizontal, 12)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(height: 36)
+      .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(isOn ? DeskLook.ink.opacity(0.3) : DeskLook.hairline, lineWidth: 1).allowsHitTesting(false))
+      .contentShape(Rectangle())
+  }
 }
 
 private struct DeskScopeStyle: ButtonStyle {

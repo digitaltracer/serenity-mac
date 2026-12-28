@@ -26,13 +26,15 @@ struct DeskPlanFace: View {
           .padding(.horizontal, 12)
           .padding(.bottom, 40)
         }
+        .modifier(DeskLibraryInView(gym: gym))
         .padding(.horizontal, -12)
         .scrollIndicators(.never)
         if !isTight {
           VStack(alignment: .leading, spacing: 0) {
-            DeskPlanStage(gym: gym, draft: draft, size: .small)
+            DeskPlanStage(gym: gym, draft: draft, size: gym.showsLibrary ? .small : .large)
             DeskLibrary(gym: gym, draft: draft)
           }
+          .padding(.bottom, gym.showsLibrary ? 0 : 24)
           .frame(width: 350)
         }
       }
@@ -118,7 +120,7 @@ struct DeskSessions: View {
       DeskNaming(was: draft.selfNamed.contains(session.id) ? "" : session.name, prompt: "Name it", done: rename, leave: { gym.renames = nil }).frame(width: 130)
     } else {
       Button {
-        if isOn { gym.renames = .session } else { gym.look = nil; gym.renames = nil; gym.edit(appState) { $0.choose(session: session.id) } }
+        if isOn { gym.renames = .session } else { gym.closeLibrary(); gym.renames = nil; gym.edit(appState) { $0.choose(session: session.id) } }
       } label: {
         HStack(spacing: 6) {
           Text(verbatim: session.name).frame(maxWidth: 340)
@@ -197,7 +199,7 @@ private struct DeskPlannedRow: View {
     .background(isOn ? DeskLook.raised : isOver ? DeskLook.hover : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     .contentShape(Rectangle())
     .onHover { over in isOver = over; if over { gym.point(at: picked) } else { gym.unpoint() } }
-    .onTapGesture { gym.look = nil; gym.edit(appState) { $0.exerciseId = exercise.id } }
+    .onTapGesture { gym.closeLibrary(); gym.edit(appState) { $0.exerciseId = exercise.id } }
     .modifier(DeskDragSource(gym: gym, picked: picked, from: exercise.id))
     .accessibilityElement(children: .contain)
   }
@@ -264,6 +266,7 @@ struct DeskBalance: View {
 
 // MARK: - Every exercise
 
+/// The box for adding an exercise. What there is to choose from shows once it is clicked, or while the session is empty.
 struct DeskLibrary: View {
   @EnvironmentObject private var appState: AppState
   @ObservedObject var gym: DeskGymModel
@@ -277,13 +280,27 @@ struct DeskLibrary: View {
   @State private var catalogue: ExerciseCatalogue?
 
   var body: some View {
-    let results = catalogue?.results(query, scope: scope, gear: gear) ?? []
+    let results = gym.showsLibrary ? catalogue?.results(query, scope: scope, gear: gear) ?? [] : []
     VStack(alignment: .leading, spacing: 0) {
-      DeskExerciseFilter(query: $query, scope: $scope, gear: $gear, prompt: scrolls ? "Find an exercise" : "Add an exercise").padding(.top, 14).padding(.bottom, 4)
-      if scrolls { ScrollView { list(results).padding(.bottom, 24) }.scrollIndicators(.never).padding(.horizontal, -8) } else { list(results).padding(.horizontal, -8) }
+      Group {
+        if gym.showsLibrary {
+          DeskExerciseFilter(query: $query, scope: $scope, gear: $gear, prompt: "Add an exercise", startsTyping: gym.finds, done: done).padding(.bottom, 4)
+        } else {
+          Button { gym.openLibrary() } label: {
+            HStack(spacing: 9) { SerenityIconView(.find, size: 16); Text("Add an exercise").look(DeskText.body) }.foregroundStyle(DeskLook.dim).modifier(DeskFindBox())
+          }
+          .buttonStyle(.plain)
+        }
+      }
+      .padding(.top, 14)
+      .id(DeskLibraryInView.box)
+      if !gym.showsLibrary { EmptyView() } else if scrolls { ScrollView { list(results).padding(.bottom, 24) }.scrollIndicators(.never).padding(.horizontal, -8) } else { list(results).padding(.horizontal, -8) }
     }
     .onAppear { if catalogue == nil { catalogue = ExerciseCatalogue(workouts: appState.workouts, plans: appState.routines.compactMap(\.plan)) } }
+    .onChange(of: gym.showsLibrary) { if !gym.showsLibrary { (query, scope, gear) = ("", .all, nil) } }
   }
+
+  private var done: (() -> Void)? { draft.session.exercises.isEmpty ? nil : { gym.closeLibrary() } }
 
   private func list(_ results: [ExerciseCatalogue.Entry]) -> some View {
     LazyVStack(alignment: .leading, spacing: 0) {
@@ -294,6 +311,18 @@ struct DeskLibrary: View {
       }
       if let own = catalogue?.ownName(query) { DeskOwnExercise(name: own) { gym.add(PickedExercise(libraryId: nil, name: own), in: appState); query = "" } }
       if results.isEmpty, query.isEmpty { Text("Nothing here.").look(DeskText.body).foregroundStyle(DeskLook.dim).padding(10) }
+    }
+  }
+}
+
+/// Under a long plan the list would open out of sight, so the page moves up to it.
+private struct DeskLibraryInView: ViewModifier {
+  static let box = "library-box"
+  @ObservedObject var gym: DeskGymModel
+
+  func body(content: Content) -> some View {
+    ScrollViewReader { scroll in
+      content.onChange(of: gym.showsLibrary) { if gym.showsLibrary { withAnimation(SerenityLook.Motion.ease(0.3)) { scroll.scrollTo(Self.box, anchor: UnitPoint(x: 0.5, y: 0.4)) } } }
     }
   }
 }
@@ -377,6 +406,7 @@ struct DeskNewWorkout: View {
           .padding(.horizontal, 12)
           .padding(.bottom, 24)
         }
+        .modifier(DeskLibraryInView(gym: gym))
         .scrollIndicators(.never)
         .overlay(alignment: .bottom) { LinearGradient(colors: [DeskLook.panel.opacity(0), DeskLook.panel], startPoint: .top, endPoint: .bottom).frame(height: 22).allowsHitTesting(false) }
         .padding(.horizontal, -12)
