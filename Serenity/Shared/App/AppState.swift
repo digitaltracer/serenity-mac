@@ -1188,12 +1188,6 @@ final class AppState: ObservableObject {
         appliedCount: summary.appliedMigrations.count
       )
 
-      if summary.appliedMigrations.isEmpty {
-        showToast("Local database ready")
-      } else {
-        showToast("Applied \(summary.appliedMigrations.count) migration(s)")
-      }
-
       AppLogger.info(
         "Database bootstrap complete at \(summary.databasePath). Applied: \(summary.appliedMigrations.count), Skipped: \(summary.skippedMigrations.count)"
       )

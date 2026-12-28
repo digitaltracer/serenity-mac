@@ -37,7 +37,7 @@ struct DeskDataSettings: View {
           DeskLines(lines: appState.databaseManagementLines + appState.backendDiagnosticsLines)
           HStack(spacing: 8) {
             Button("Look again") { check() }.disabled(isWorking)
-            Button("Prepare the data again") { Task { await appState.bootstrapLocalDatabase() } }.help("Opens the data afresh and brings it up to date. Nothing is deleted.")
+            Button("Prepare the data again") { prepareAgain() }.help("Opens the data afresh and brings it up to date. Nothing is deleted.")
           }
           .buttonStyle(DeskEdgeStyle())
           .padding(.bottom, 12)
@@ -49,6 +49,13 @@ struct DeskDataSettings: View {
       await appState.refreshDatabaseManagement()
       await appState.refreshActiveBackendValidation()
       await appState.refreshBackendDiagnostics()
+    }
+  }
+
+  private func prepareAgain() {
+    Task {
+      await appState.bootstrapLocalDatabase()
+      if case .ready = appState.databaseBootstrapState { appState.showToast("The data is ready") }
     }
   }
 
