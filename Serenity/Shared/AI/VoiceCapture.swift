@@ -636,7 +636,8 @@ final class VoiceRecorder: ObservableObject {
   func start() throws {
 #if os(iOS)
     let session = AVAudioSession.sharedInstance()
-    try session.setCategory(.record, mode: .spokenAudio)
+    // .spokenAudio is a playback mode: a real iPhone refuses it here with error -50, the simulator does not.
+    try session.setCategory(.record, mode: .default)
     try session.setActive(true)
 #endif
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("serenity-voice-\(UUID().uuidString).m4a")
