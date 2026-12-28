@@ -5,7 +5,8 @@ import GRDB
 /// User-visible sync status, surfaced through `AppState` and any settings UI.
 enum ICloudSyncState: Equatable, Sendable {
   case idle
-  case unavailable(reason: String)
+  /// `needsPerson` when it stays so until someone signs in or allows it.
+  case unavailable(reason: String, needsPerson: Bool)
   case syncing
   /// `setAside` counts pulled records that kept failing to apply and are no longer retried.
   case succeeded(at: Date, pending: Int, setAside: Int)
@@ -251,7 +252,7 @@ actor ICloudSyncEngine {
     do {
       let status = try await container.accountStatus()
       guard status == .available else {
-        stateUpdate(.unavailable(reason: describe(accountStatus: status)))
+        stateUpdate(.unavailable(reason: describe(accountStatus: status), needsPerson: status == .noAccount || status == .restricted))
         return
       }
 

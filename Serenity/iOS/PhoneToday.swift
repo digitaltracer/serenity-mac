@@ -208,7 +208,6 @@ struct PhoneTodayView: View {
         .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
         .contentShape(Rectangle())
       }
-      syncNote
     }
     .animation(moving(SerenityLook.Motion.row), value: all.map(\.id))
   }
@@ -225,19 +224,6 @@ struct PhoneTodayView: View {
     }
     if let preview = appState.pendingCaptureDraft { CaptureDraftPreviewCard(preview: preview).padding(.bottom, 10) }
     if let preview = appState.pendingAIQuickCapturePreview { AIQuickCapturePreviewCard(preview: preview).padding(.bottom, 10) }
-  }
-
-  @ViewBuilder
-  private var syncNote: some View {
-    let text: String? = switch appState.iCloudSyncState {
-    case .succeeded(let at, _, _): "In step with your Mac, \(at.formatted(date: .omitted, time: .shortened))"
-    case .syncing: "Syncing with iCloud"
-    case .unavailable, .failed: "iCloud sync is off, so this iPhone has its own copy"
-    case .idle: nil
-    }
-    if let text {
-      Text(text).look(PhoneText.tileName).foregroundStyle(PhoneLook.dim).frame(maxWidth: .infinity).padding(.top, 18)
-    }
   }
 
   /// Things just added: go to them, and let them glow for a moment.
@@ -362,6 +348,10 @@ struct PhoneTodayView: View {
         let answers = ids.map { id in Choice(title: appState.routine(id: id)?.title ?? "Routine") { Task { await healthLink.choose(routineId: id, appState: appState) } } }
         items.append(PhoneQuietItem(id: "watch", urgency: .clash, title: "Which routine was your Watch workout?", reason: minutes, choices: answers + [Choice(title: "Neither") { Task { await healthLink.choose(routineId: nil, appState: appState) } }]))
       }
+    }
+    if let trouble = appState.syncWatch.trouble, !appState.isAttentionSnoozed("sync-iphone", now: now) {
+      let words = trouble.words(device: "this iPhone", now: now)
+      add("sync-iphone", .clash, words.title, words.reason, Choice(title: "Open sync settings") { appState.setSection(.integrations) }, later("sync-iphone"))
     }
     for move in appState.focusMoves(now: now) {
       add("move-\(move.id)", .clash, "\(move.meeting) overlaps your focus", "\(move.title) could move to \(DayPlanText.range(move.to.start, move.to.end)).",

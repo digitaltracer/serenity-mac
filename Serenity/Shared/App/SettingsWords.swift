@@ -94,7 +94,7 @@ extension AppState {
     case .syncing: ("Bringing your devices in step", false)
     case .succeeded(let date, let pending, let aside):
       (line("In step \(SettingsWords.ago(date) ?? "")", pending > 0 ? "\(pending) waiting" : nil, aside > 0 ? "\(aside) could not be applied" : nil), aside > 0)
-    case .unavailable(let reason): (reason, true)
+    case .unavailable(let reason, _): (reason, true)
     case .failed(let message): (message, true)
     }
     return [calendar, code, chat, Connection(service: .iCloud, name: "iCloud", line: cloud.line, isProblem: cloud.isProblem, isConnected: !cloud.isProblem)]

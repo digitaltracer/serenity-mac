@@ -273,6 +273,7 @@ final class AppState: ObservableObject {
   @Published var pendingAIQuickCapturePreview: AIQuickCapturePreview?
   @Published var pendingPhotoCapture: PhotoCapturePreview?
   @Published var iCloudSyncState: ICloudSyncState = .idle
+  @Published var syncWatch = AppState.storedSyncWatch()
 
   private let sqliteBackendAdapter: SQLiteBackendAdapter
   private var serenityCloudAdapter: SerenityCloudAdapter?
@@ -5531,7 +5532,7 @@ final class AppState: ObservableObject {
       ],
       stateUpdate: { [weak self] state in
         Task { @MainActor [weak self] in
-          self?.iCloudSyncState = state
+          self?.noteSync(state)
         }
       },
       changesApplied: { [weak self] applied in

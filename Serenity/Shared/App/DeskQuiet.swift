@@ -27,6 +27,15 @@ enum DeskQuiet {
     }
     func later(_ id: String) -> Choice { Choice(title: "Not today") { appState.snoozeAttention(id: id, until: Snooze.tomorrow()) } }
 
+#if os(macOS)
+    let device = "this Mac"
+#else
+    let device = "this iPad"
+#endif
+    if let trouble = appState.syncWatch.trouble, !appState.isAttentionSnoozed("sync-\(device)", now: now) {
+      let words = trouble.words(device: device, now: now)
+      add("sync-\(device)", .clash, words.title, words.reason, Choice(title: "Open sync settings") { appState.setSection(.integrations) }, later("sync-\(device)"))
+    }
     for move in appState.focusMoves(now: now) {
       add("move-\(move.id)", .clash, "\(move.meeting) overlaps your focus", "\(move.title) could move to \(DayPlanText.range(move.to.start, move.to.end)).",
           Choice(title: "Move it") { Task { await appState.applyFocusMove(move) } }, Choice(title: "Keep it") { appState.keepFocusBlock(move) })
