@@ -23,7 +23,7 @@ struct MonthShape: Equatable {
   }
 
   /// Routines kept each day, out of those that were due and already there.
-  static func kept(routines: [RoutineEntity], checks: [RoutineCheckEntity], now: Date = Date(), calendar: Calendar = .current) -> MonthShape {
+  static func kept(routines: [RoutineEntity], checks: [RoutineCheckEntity], now: Date = Date(), calendar: Calendar = .serenity) -> MonthShape {
     let active = routines.filter { !$0.archived }, ids = Set(active.map(\.id))
     var done: [String: Int] = [:]
     for check in checks where check.status == .done && ids.contains(check.routineId) { done[check.day, default: 0] += 1 }
@@ -34,7 +34,7 @@ struct MonthShape: Equatable {
     })
   }
 
-  static func words(_ entries: [JournalEntryEntity], now: Date = Date(), calendar: Calendar = .current) -> MonthShape {
+  static func words(_ entries: [JournalEntryEntity], now: Date = Date(), calendar: Calendar = .serenity) -> MonthShape {
     var words: [Date: Int] = [:]
     for entry in entries { words[calendar.startOfDay(for: entry.date), default: 0] += Self.words(in: entry.content) }
     return MonthShape(days: dates(to: calendar.startOfDay(for: now), calendar).map { Day(date: $0, amount: words[$0] ?? 0) })
@@ -52,7 +52,7 @@ struct MonthShape: Equatable {
   }
 
   /// The days to write under the hill: its first, the start of each week, and today, none of them touching.
-  func marks(calendar: Calendar = .current) -> [Int] {
+  func marks(calendar: Calendar = .serenity) -> [Int] {
     let weeks = days.indices.filter { calendar.component(.weekday, from: days[$0].date) == calendar.firstWeekday && (3..<(days.count - 4)).contains($0) }
     return ((weeks.first ?? 9) >= 5 ? [0] : []) + weeks + [days.count - 1]
   }

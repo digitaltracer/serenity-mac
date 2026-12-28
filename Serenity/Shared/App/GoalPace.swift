@@ -104,7 +104,7 @@ struct GoalReport: Identifiable {
 
   /// The pace in words, so nobody has to decode the tick: where you are, where an even pace puts you,
   /// and, when behind on a deadline, where the current rate lands.
-  func paceLine(now: Date = Date(), calendar: Calendar = .current) -> String {
+  func paceLine(now: Date = Date(), calendar: Calendar = .serenity) -> String {
     if kind == .area {
       let quiet = "flags after \(quietThreshold) quiet days"
       guard let daysQuiet else { return "Nothing yet · \(quiet)" }
@@ -246,7 +246,7 @@ enum GoalReports {
     for goal: GoalEntity,
     inputs: GoalProgressInputs,
     now: Date = Date(),
-    calendar: Calendar = .current
+    calendar: Calendar = .serenity
   ) -> GoalReport {
     let config = goal.config
     let kind = config.kind ?? .outcome
@@ -494,7 +494,7 @@ enum GoalReports {
   }
 
   /// Noon on the day, so a period boundary at midnight never drops it.
-  static func date(fromDayKey key: String, calendar: Calendar = .current) -> Date? {
+  static func date(fromDayKey key: String, calendar: Calendar = .serenity) -> Date? {
     let parts = key.split(separator: "-").compactMap { Int($0) }
     guard parts.count == 3 else { return nil }
     return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))

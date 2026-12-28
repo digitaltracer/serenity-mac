@@ -46,6 +46,7 @@ struct SerenityAppScene: View {
     .groupBoxStyle(SerenityPanelGroupBoxStyle())
     .tint(SerenityPalette.accent)
     .foregroundStyle(SerenityPalette.textPrimary)
+    .environment(\.calendar, .serenity)
     .preferredColorScheme(appState.themePreference.colorScheme)
     .onOpenURL { url in
       if url.scheme == "serenity" {
@@ -1993,8 +1994,8 @@ extension RoutineSchedule {
     }
   }
 
-  /// Weekday numbers in the order the user's calendar starts its week.
-  static func orderedWeekdays(calendar: Calendar = .current) -> [Int] {
+  /// Weekday numbers, Monday first.
+  static func orderedWeekdays(calendar: Calendar = .serenity) -> [Int] {
     (0..<7).map { ((calendar.firstWeekday - 1 + $0) % 7) + 1 }
   }
 

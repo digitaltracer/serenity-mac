@@ -340,7 +340,7 @@ extension WeeklyRecap {
     weekStart: Date,
     now: Date,
     calendar: Calendar = WeeklyReview.calendar,
-    goalCalendar: Calendar = .current,
+    goalCalendar: Calendar = .serenity,
     locale: Locale = .current
   ) -> WeeklyRecap {
     Builder(inputs: inputs, weekStart: weekStart, now: now, calendar: calendar, goalCalendar: goalCalendar, locale: locale).build()

@@ -35,7 +35,7 @@ struct CostBook {
   let total: Double
   let first: Date?
 
-  init(_ all: [AIUsageEntity], span: Span, now: Date = Date(), calendar: Calendar = .current) {
+  init(_ all: [AIUsageEntity], span: Span, now: Date = Date(), calendar: Calendar = .serenity) {
     let today = calendar.startOfDay(for: now)
     let from = span.days.flatMap { calendar.date(byAdding: .day, value: 1 - $0, to: today) }
     entries = all.filter { entry in from.map { entry.timestamp >= $0 } ?? true }.sorted { $0.timestamp > $1.timestamp }

@@ -1,16 +1,25 @@
 import Foundation
 
+extension Calendar {
+  /// The region's calendar, with every week starting on Monday.
+  static var serenity: Calendar {
+    var calendar = Calendar.current
+    calendar.firstWeekday = 2
+    return calendar
+  }
+}
+
 /// A routine day runs from 3 AM to 3 AM, so ticking something off just after midnight still counts
 /// for the evening you were in.
 enum RoutineDay {
   static let rolloverHour = 3
 
-  static func current(now: Date = Date(), calendar: Calendar = .current) -> Date {
+  static func current(now: Date = Date(), calendar: Calendar = .serenity) -> Date {
     let shifted = calendar.date(byAdding: .hour, value: -rolloverHour, to: now) ?? now
     return calendar.startOfDay(for: shifted)
   }
 
-  static func key(for day: Date, calendar: Calendar = .current) -> String {
+  static func key(for day: Date, calendar: Calendar = .serenity) -> String {
     let parts = calendar.dateComponents([.year, .month, .day], from: day)
     return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
   }
@@ -93,7 +102,7 @@ enum RoutineStreaks {
   private static let maximumLookback = 3_660
 
   /// The day a routine was made, or the first day kept when that came earlier, so that every kept day shown is counted.
-  static func firstDay(of routine: RoutineEntity, days: some Sequence<String>, calendar: Calendar = .current) -> Date {
+  static func firstDay(of routine: RoutineEntity, days: some Sequence<String>, calendar: Calendar = .serenity) -> Date {
     let made = calendar.startOfDay(for: routine.createdAt)
     return days.min().flatMap { GoalReports.date(fromDayKey: $0, calendar: calendar) }.map { min(made, calendar.startOfDay(for: $0)) } ?? made
   }
@@ -102,7 +111,7 @@ enum RoutineStreaks {
     for routine: RoutineEntity,
     checks: [String: RoutineCheckStatus],
     now: Date = Date(),
-    calendar: Calendar = .current
+    calendar: Calendar = .serenity
   ) -> RoutineSummary {
     let today = RoutineDay.current(now: now, calendar: calendar)
     let firstDay = min(firstDay(of: routine, days: checks.keys, calendar: calendar), today)
@@ -142,7 +151,7 @@ enum RoutineStreaks {
     }
   }
 
-  static func isScheduled(_ schedule: RoutineSchedule, on day: Date, calendar: Calendar = .current) -> Bool {
+  static func isScheduled(_ schedule: RoutineSchedule, on day: Date, calendar: Calendar = .serenity) -> Bool {
     switch schedule {
     case .daily, .timesPerWeek:
       return true

@@ -227,4 +227,16 @@ final class RoutineAppStateTests: XCTestCase {
     XCTAssertTrue(state.routines.isEmpty)
     XCTAssertTrue(state.routineChecks.isEmpty)
   }
+
+  /// The same week as in Review, also where the region starts it on Sunday.
+  func testAWeekStartsOnMondayInEveryRegion() throws {
+    XCTAssertEqual(Calendar.serenity.firstWeekday, 2)
+    XCTAssertEqual(RoutineSchedule.orderedWeekdays(), [2, 3, 4, 5, 6, 7, 1])
+    let monday = try XCTUnwrap(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 12)))
+    let made = monday.addingTimeInterval(-20 * 86_400)
+    let gym = RoutineEntity(id: "gym", title: "Gym", schedule: .timesPerWeek(3), timeOfDay: .evening, archived: false, createdAt: made, updatedAt: made)
+    let summary = RoutineStreaks.summary(for: gym, checks: ["2026-12-27": .done], now: monday)
+    XCTAssertEqual(summary.weekProgress?.done, 0, "Sunday belongs to the week before")
+    XCTAssertEqual(WorkoutProgress.weekStart(of: "2026-12-27"), WeeklyReview.reviewedWeekStart(for: monday))
+  }
 }

@@ -306,7 +306,7 @@ final class GoalPauseAppStateTests: XCTestCase {
     let now = Date()
     await state.pauseGoalForWeek(id: id, now: now)
     let until = try XCTUnwrap(state.goals.first?.config.pausedUntil)
-    XCTAssertEqual(until, Calendar.current.dateInterval(of: .weekOfYear, for: now)?.end)
+    XCTAssertEqual(until, Calendar.serenity.dateInterval(of: .weekOfYear, for: now)?.end)
     XCTAssertEqual(state.goalReports(now: now).first?.statusLabel, "Paused this week")
 
     await state.resumeGoal(id: id)

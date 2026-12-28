@@ -400,7 +400,7 @@ private struct DeskDays: View {
 
   var body: some View {
     HStack(spacing: 2) {
-      ForEach((0..<7).map { (Calendar.current.firstWeekday - 1 + $0) % 7 + 1 }, id: \.self) { day in
+      ForEach(RoutineSchedule.orderedWeekdays(), id: \.self) { day in
         let isOn = chosen.contains(day)
         Button {
           let next = isOn ? chosen.filter { $0 != day } : (chosen + [day]).sorted()

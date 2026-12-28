@@ -3998,7 +3998,7 @@ final class AppState: ObservableObject {
   /// Takes the goal off the hook until next week starts: it shows as paused, not behind.
   func pauseGoalForWeek(id: String, now: Date = Date()) async {
     guard var goal = goals.first(where: { $0.id == id }) else { return }
-    let week = Calendar.current.dateInterval(of: .weekOfYear, for: now)
+    let week = Calendar.serenity.dateInterval(of: .weekOfYear, for: now)
     goal.config.pausedUntil = week?.end ?? now.addingTimeInterval(7 * 86_400)
     goal.updatedAt = now
     await persistGoal(goal, failureTitle: "The goal could not be paused")

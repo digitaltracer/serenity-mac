@@ -280,7 +280,7 @@ enum WatchWorkoutMatching {
   }
 
   /// Which workout routine a Watch workout belongs to. One candidate ticks by itself; two or more ask.
-  static func claim(_ sample: WatchWorkoutSample, routines: [RoutineEntity], calendar: Calendar = .current) -> Claim {
+  static func claim(_ sample: WatchWorkoutSample, routines: [RoutineEntity], calendar: Calendar = .serenity) -> Claim {
     guard countsAsGym(sample.activityType) else { return .none }
     let day = RoutineDay.current(now: sample.end, calendar: calendar)
     let candidates = routines.filter { routine in
@@ -294,7 +294,7 @@ enum WatchWorkoutMatching {
   }
 
   /// The routine day a Watch workout counts for (3 AM rollover).
-  static func dayKey(for sample: WatchWorkoutSample, calendar: Calendar = .current) -> String {
+  static func dayKey(for sample: WatchWorkoutSample, calendar: Calendar = .serenity) -> String {
     RoutineDay.key(for: RoutineDay.current(now: sample.end, calendar: calendar), calendar: calendar)
   }
 
@@ -344,7 +344,7 @@ enum WorkoutFormat {
   }
 
   /// "today", "yesterday", or "Sat 28 Nov".
-  static func day(_ key: String, today: String, calendar: Calendar = .current) -> String {
+  static func day(_ key: String, today: String, calendar: Calendar = .serenity) -> String {
     if key == today { return "today" }
     guard let date = GoalReports.date(fromDayKey: key, calendar: calendar),
           let todayDate = GoalReports.date(fromDayKey: today, calendar: calendar)
@@ -386,18 +386,18 @@ enum WorkoutProgress {
     var lastDay: String
   }
 
-  static func weekStart(of day: String, calendar: Calendar = .current) -> Date? {
+  static func weekStart(of day: String, calendar: Calendar = .serenity) -> Date? {
     guard let date = GoalReports.date(fromDayKey: day, calendar: calendar) else { return nil }
     return calendar.dateInterval(of: .weekOfYear, for: date)?.start
   }
 
-  static func weekStarts(endingAt today: String, count: Int, calendar: Calendar = .current) -> [Date] {
+  static func weekStarts(endingAt today: String, count: Int, calendar: Calendar = .serenity) -> [Date] {
     guard let last = weekStart(of: today, calendar: calendar) else { return [] }
     return (0..<count).reversed().compactMap { calendar.date(byAdding: .weekOfYear, value: -$0, to: last) }
   }
 
   /// Heaviest set each week for one lift over the last `weeks` weeks, oldest first.
-  static func weekly(_ key: WorkoutExerciseKey, workouts: [WorkoutEntity], today: String, weeks: Int = 12, calendar: Calendar = .current) -> [WeekPoint] {
+  static func weekly(_ key: WorkoutExerciseKey, workouts: [WorkoutEntity], today: String, weeks: Int = 12, calendar: Calendar = .serenity) -> [WeekPoint] {
     var best: [Date: Double] = [:]
     for workout in workouts {
       guard let start = weekStart(of: workout.day, calendar: calendar) else { continue }
@@ -409,7 +409,7 @@ enum WorkoutProgress {
   }
 
   /// Every weighted lift done in the window, most recently done first.
-  static func lifts(workouts: [WorkoutEntity], today: String, weeks: Int = 12, calendar: Calendar = .current) -> [LiftRow] {
+  static func lifts(workouts: [WorkoutEntity], today: String, weeks: Int = 12, calendar: Calendar = .serenity) -> [LiftRow] {
     guard let first = weekStarts(endingAt: today, count: weeks, calendar: calendar).first else { return [] }
     let inWindow = workouts.filter { (weekStart(of: $0.day, calendar: calendar) ?? .distantPast) >= first && $0.day <= today }
     var names: [WorkoutExerciseKey: (name: String, last: String, top: LoggedSet)] = [:]
@@ -446,7 +446,7 @@ enum WorkoutProgress {
   }
 
   /// Days ticked done each week, oldest first, for the visits chart.
-  static func visits(checks: [RoutineCheckEntity], routineId: String, today: String, weeks: Int = 12, calendar: Calendar = .current) -> [(weekStart: Date, count: Int)] {
+  static func visits(checks: [RoutineCheckEntity], routineId: String, today: String, weeks: Int = 12, calendar: Calendar = .serenity) -> [(weekStart: Date, count: Int)] {
     var counts: [Date: Int] = [:]
     for check in checks where check.routineId == routineId && check.status == .done {
       if let start = weekStart(of: check.day, calendar: calendar) { counts[start, default: 0] += 1 }

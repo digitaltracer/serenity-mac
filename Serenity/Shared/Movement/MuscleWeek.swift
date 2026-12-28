@@ -15,7 +15,7 @@ struct MuscleWeek: Equatable {
     for exercise in plan.sessions.flatMap(\.exercises) { add(exercise.sets, libraryId: exercise.libraryId) }
   }
 
-  init(workouts: [WorkoutEntity], today: String, calendar: Calendar = .current) {
+  init(workouts: [WorkoutEntity], today: String, calendar: Calendar = .serenity) {
     guard let week = WorkoutProgress.weekStart(of: today, calendar: calendar) else { return }
     for workout in workouts where workout.day <= today && WorkoutProgress.weekStart(of: workout.day, calendar: calendar) == week {
       for exercise in workout.log.exercises where !exercise.sets.isEmpty {

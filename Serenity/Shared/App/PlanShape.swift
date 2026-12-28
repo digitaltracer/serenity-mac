@@ -27,7 +27,7 @@ struct PlanShape: Equatable {
     order: TodayOrder? = nil,
     hours: DayHours = .standard,
     now: Date = Date(),
-    calendar: Calendar = .current
+    calendar: Calendar = .serenity
   ) -> PlanShape {
     let today = calendar.startOfDay(for: now)
     return PlanShape(days: (0..<count).map { offset in

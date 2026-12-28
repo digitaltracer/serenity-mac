@@ -419,7 +419,7 @@ private struct GymPlanForm: View {
   }
 
   private func weekdays(_ days: [Int]) -> some View {
-    let order = (0..<7).map { (Calendar.current.firstWeekday - 1 + $0) % 7 + 1 }, names = Calendar.current.veryShortStandaloneWeekdaySymbols, full = Calendar.current.standaloneWeekdaySymbols
+    let order = RoutineSchedule.orderedWeekdays(), names = Calendar.current.veryShortStandaloneWeekdaySymbols, full = Calendar.current.standaloneWeekdaySymbols
     return HStack(spacing: 4) {
       ForEach(order, id: \.self) { number in
         let isOn = days.contains(number)

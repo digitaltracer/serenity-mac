@@ -6,7 +6,7 @@ struct ClockTime: Codable, Equatable, Hashable {
 
   var minutesFromMidnight: Int { hour * 60 + minute }
 
-  func on(_ day: Date, calendar: Calendar = .current) -> Date? {
+  func on(_ day: Date, calendar: Calendar = .serenity) -> Date? {
     calendar.date(bySettingHour: hour, minute: minute, second: 0, of: day)
   }
 
@@ -15,7 +15,7 @@ struct ClockTime: Codable, Equatable, Hashable {
     self.minute = minute
   }
 
-  init(_ date: Date, calendar: Calendar = .current) {
+  init(_ date: Date, calendar: Calendar = .serenity) {
     let parts = calendar.dateComponents([.hour, .minute], from: date)
     self.init(hour: parts.hour ?? 0, minute: parts.minute ?? 0)
   }
@@ -27,7 +27,7 @@ extension ClockTime {
   }
 
   /// "9:00 AM", or "09:00" where the locale uses a 24-hour clock.
-  func text(locale: Locale = .current, calendar: Calendar = .current) -> String {
+  func text(locale: Locale = .current, calendar: Calendar = .serenity) -> String {
     let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).hour().minute()
     return (on(calendar.startOfDay(for: Date()), calendar: calendar) ?? Date()).formatted(style)
   }
@@ -88,7 +88,7 @@ struct DayHours: Codable, Equatable {
   }
 
   /// The three lines under the setting, restating the user's own times.
-  func summary(locale: Locale = .current, calendar: Calendar = .current) -> [(when: String, what: String)] {
+  func summary(locale: Locale = .current, calendar: Calendar = .serenity) -> [(when: String, what: String)] {
     let startText = start.text(locale: locale, calendar: calendar)
     let morningText = morningEnd.text(locale: locale, calendar: calendar)
     let endText = end.text(locale: locale, calendar: calendar)
@@ -250,7 +250,7 @@ enum NudgePlan {
     /// "routine:<id>:<day>" or "task:<id>" → when to remind again.
     var laterReminders: [String: Date] = [:]
     var dayHours: DayHours = .standard
-    var calendar: Calendar = .current
+    var calendar: Calendar = .serenity
     var locale: Locale = .current
   }
 
@@ -782,7 +782,7 @@ enum NudgeShaping {
     _ occurrences: [NotifiableOccurrence],
     preferences: NudgePreferences,
     now: Date = Date(),
-    calendar: Calendar = .current
+    calendar: Calendar = .serenity
   ) -> [NotifiableOccurrence] {
     let shifted = occurrences.map { occurrence -> NotifiableOccurrence in
       var copy = occurrence
