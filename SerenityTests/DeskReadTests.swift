@@ -14,6 +14,15 @@ final class DeskReadTests: XCTestCase {
 
   private func day(_ day: Int, _ month: Int = 12, _ year: Int = 2026) -> Date { calendar.date(from: DateComponents(year: year, month: month, day: day))! }
 
+  func testLinesThatNameADeadlineGoToTheProvider() {
+    for line in ["Remind me to get a haircut before the event on 12th", "Get a haircut before the 12th", "Renew it by friday", "Send it by the end of the month", "Pay it by 3 March"] {
+      XCTAssertTrue(DeskReading.namesDeadline(line), line)
+    }
+    for line in ["Call mum tomorrow", "Stop by the shop", "Read the book by Orwell", "Beforehand, check the list"] {
+      XCTAssertFalse(DeskReading.namesDeadline(line), line)
+    }
+  }
+
   func testReadsDayTimeLengthAndProjectAndMarksThem() {
     let text = "Call the bank tomorrow at 4pm for 20 min #home", found = read(text)
     XCTAssertEqual(found.title, "Call the bank")

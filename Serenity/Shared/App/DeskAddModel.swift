@@ -13,6 +13,7 @@ final class DeskAddModel: ObservableObject {
     var project: String??
     var priority: TaskPriority?
     var repeats: TaskRecurringPattern??
+    var remindsDaily: Bool?
     var mood: JournalMood?
   }
 
@@ -86,6 +87,7 @@ final class DeskAddModel: ObservableObject {
     if let project = chosen.project { draft.projectID = project }
     if let priority = chosen.priority { draft.priority = priority }
     if let repeats = chosen.repeats { draft.repeats = repeats }
+    if let remindsDaily = chosen.remindsDaily { draft.remindsDaily = remindsDaily }
     return draft
   }
 
@@ -104,11 +106,14 @@ final class DeskAddModel: ObservableObject {
     if !photos.isEmpty && !isFound { return "Read" }
     if isCommand { return "Fetch" }
     if isJournalLine { return "Save" }
+    if needsSorting { return "Sort" }
     if isMany { return things.count > 1 ? "Add \(things.count)" : things.first?.isTask ?? true ? "Add" : "Log" }
-    return needsSorting ? "Sort" : "Add"
+    return "Add"
   }
 
-  private var needsSorting: Bool { !isJournalLine && !isWhole && !isMany && hasProvider && DeskReading.needsHelp(words) }
+  private var needsSorting: Bool {
+    !isJournalLine && !isWhole && !isFound && hasProvider && (DeskReading.namesDeadline(words) || !isMany && DeskReading.needsHelp(words))
+  }
 
   // MARK: Typing
 
@@ -270,8 +275,8 @@ final class DeskAddModel: ObservableObject {
       guard text == asked else { return }
       if items.isEmpty { keepAsOne() } else { take(items.map(DeskThing.init), from: nil) }
     } catch {
-      note = "Your AI provider could not sort it. Press Return to add it as one task."
-      isWhole = true
+      note = "Your AI provider could not sort it. Press Return to add it as \(isMany ? "it stands" : "one task")."
+      if isMany { isFound = true } else { isWhole = true }
     }
   }
 

@@ -146,6 +146,9 @@ struct DeskReading: Equatable {
     return words >= 12 && breaks
   }
 
+  /// A reminder or a deadline, which only the AI provider reads for what it means.
+  static func namesDeadline(_ text: String) -> Bool { deadline.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil }
+
   // MARK: Patterns
 
   private static func pattern(_ text: String) -> NSRegularExpression { try! NSRegularExpression(pattern: text, options: .caseInsensitive) }
@@ -156,6 +159,7 @@ struct DeskReading: Equatable {
   private static let length = pattern(#"\b(?:for\s+)?(\d{1,3}(?:[.,]5)?)\s*(min|mins|minutes|minute|h|hr|hrs|hour|hours)\b"#)
   private static let clock = pattern(#"\b(?:at\s+)?(\d{1,2})(?::(\d\d))?\s*(am|pm)\b"#)
   private static let bareClock = pattern(#"\bat\s+(\d{1,2})(?::(\d\d))?\b(?!\s*[%/:-]?\d)|\b(\d{1,2}):(\d\d)\b"#)
+  private static let deadline = pattern(#"\b(?:remind\s+me|before)\b|\bby\s+(?:the\s+|next\s+|this\s+)?(?:\d|(?:sun|mon|tues|wednes|thurs|fri|satur)day\b|today\b|tonight\b|tomorrow\b|week\b|month\b|end\b|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b)"#)
   private static let weekdays = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
   private static let day = pattern(#"\b((?:on|by|for|this|next|due|before|until)\s+(?:next\s+)?)?(today|tonight|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\b(?:\s+(morning|afternoon|evening))?"#)
   private static let leadIn = pattern(#"\b(?:on|by|for|due|before|until)\s+$"#)

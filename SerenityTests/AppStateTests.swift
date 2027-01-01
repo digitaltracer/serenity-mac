@@ -82,6 +82,41 @@ final class AppStateTests: XCTestCase {
   }
 
   @MainActor
+  func testADeadlineTypedOnTheMacIsSortedThenRemindsDaily() async throws {
+    let last = Calendar.current.date(byAdding: .day, value: 10, to: Calendar.current.startOfDay(for: Date()))!
+    let due = RoutineDay.key(for: last, calendar: .current)
+    let fixture = try makeAIQuickCaptureState(quickCaptureGenerator: { _, _, _, _, prompt, _ in
+      XCTAssertTrue(prompt.contains("before the event on 12th"))
+      return AIProviderTextGenerationResponse(
+        text: #"{"items":[{"kind":"task","text":"Get a haircut before the event on 12th","due":"\#(due)","hasTime":false,"projectId":null,"goalId":null,"amount":null,"routineId":null,"remindDaily":true}]}"#,
+        promptTokens: 1, completionTokens: 1
+      )
+    })
+    defer { fixture.cleanup() }
+    await fixture.state.bootstrapLocalDatabase()
+    _ = try await fixture.service.addCredential(provider: .openai, name: "OpenAI", apiKey: "sk-test", modelPreference: "gpt-5.5")
+    await fixture.state.refreshAIWorkflows()
+    let add = DeskAddModel()
+    add.appState = fixture.state
+
+    add.text = "remind me to get a haircut before the event on 12th"
+    XCTAssertEqual(add.addTitle, "Sort")
+    _ = await add.add()
+    XCTAssertTrue(fixture.state.tasks.isEmpty, "shown before it is saved")
+    XCTAssertEqual(add.draft.remindsDaily, true)
+    XCTAssertEqual(add.addTitle, "Add", "a title that still says before is not sorted again")
+    _ = await add.add()
+
+    let task = try XCTUnwrap(fixture.state.tasks.first)
+    XCTAssertEqual(task.dueDate, last)
+    XCTAssertTrue(DailyReminder.isOn(task))
+    XCTAssertTrue(AppState.ownWords(task.tags).isEmpty)
+
+    await fixture.state.deskSetRemindsDaily(task.id, false)
+    XCTAssertFalse(fixture.state.tasks.contains(where: DailyReminder.isOn))
+  }
+
+  @MainActor
   func testPhotoTasksWaitForSaveAndSkipWhatWasUnticked() async throws {
     let fixture = try makeAIQuickCaptureState(photoGenerator: { _, _, _, _, _, images, _ in
       XCTAssertEqual(images.count, 1)
