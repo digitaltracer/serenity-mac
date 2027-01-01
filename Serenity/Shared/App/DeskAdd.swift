@@ -152,6 +152,7 @@ struct DeskAddBox: View {
           if let project = projects.first(where: { $0.id == id }) { add.finishProject(project) } else { add.chosen.project = .some(id) }
         case .priority(let priority): add.chosen.priority = priority
         case .repeats(let pattern): add.chosen.repeats = .some(pattern)
+        case .remindsDaily(let isOn): add.chosen.remindsDaily = isOn
         }
         back()
       }
@@ -296,7 +297,8 @@ private struct DeskThingRow: View {
     case .task(let draft):
       let day = draft.isUndated ? "No day yet" : draft.day.map { DeskClock.day($0) } ?? "Today"
       let parts = [day, draft.hour.map { "at \(DeskClock.short($0))" }, draft.minutes.map { DeskClock.length(Double($0)) }, projects.first { $0.id == draft.projectID }?.name]
-      return (nil, draft.title, parts.compactMap { $0 }.joined(separator: " "))
+      let daily = draft.remindsDaily == true ? DailyReminder.words(until: draft.day) : nil
+      return (nil, draft.title, ([daily ?? day] + parts.dropFirst()).compactMap { $0 }.joined(separator: " "))
     case .other(let item):
       switch item.kind {
       case .goalCheckIn:

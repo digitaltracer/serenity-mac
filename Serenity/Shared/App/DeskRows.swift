@@ -479,6 +479,7 @@ struct DeskOpenTask: View {
       case .project(let project): await appState.deskSetProject(id, project)
       case .priority(let priority): await appState.deskSetPriority(id, priority)
       case .repeats(let pattern): await appState.deskSetRepeat(id, pattern)
+      case .remindsDaily(let isOn): await appState.deskSetRemindsDaily(id, isOn)
       }
     }
   }

@@ -6,7 +6,7 @@ extension AppState {
 
   /// Tags the app writes for itself, which are never shown or typed.
   static func isOwnTag(_ tag: String) -> Bool {
-    TaskLength.isTag(tag) || Snooze.isTag(tag) || CalendarEventInfo.isDetailTag(tag) || tag == somedayTag || tag == TodayBriefing.calendarTag
+    TaskLength.isTag(tag) || Snooze.isTag(tag) || tag == DailyReminder.tag || CalendarEventInfo.isDetailTag(tag) || tag == somedayTag || tag == TodayBriefing.calendarTag
       || tag.range(of: #"^top-\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil
   }
 
@@ -90,6 +90,10 @@ extension AppState {
     }
   }
 
+  func deskSetRemindsDaily(_ id: String, _ isOn: Bool) async {
+    await change(id, isOn ? "Reminds you every day" : "Reminds you once, on the day") { $0.tags = DailyReminder.tags($0.tags, isOn: isOn) }
+  }
+
   func deskSetTags(_ id: String, _ typed: String) async {
     guard let task = task(id) else { return }
     let words = typed.split(whereSeparator: { ",# ".contains($0) }).map { $0.lowercased() }
@@ -155,7 +159,7 @@ extension AppState {
           let task = TaskEntity(
             id: thing.id, title: draft.title, description: meeting?.note, completed: false, completedAt: nil, priority: draft.priority,
             dueDate: day.map { day in draft.hour.map { DeskClock.date(on: day, hour: $0) } ?? day }, projectId: draft.projectID,
-            tags: TaskLength.tags(draft.tags + [source, meeting?.tag].compactMap { $0 }, minutes: draft.minutes),
+            tags: DailyReminder.tags(TaskLength.tags(draft.tags + [source, meeting?.tag].compactMap { $0 }, minutes: draft.minutes), isOn: draft.remindsDaily == true && day != nil),
             createdAt: now, updatedAt: now, subtasks: [], recurring: draft.repeats, userId: nil
           )
           do { try await createTask(task) } catch { showError(title: "The task could not be added", message: error.localizedDescription) }
@@ -178,6 +182,8 @@ struct DeskThing: Identifiable, Equatable {
     var tags: [String] = []
     var priority = TaskPriority.medium
     var repeats: TaskRecurringPattern?
+    /// Every day until its day. Nil when that was never said, false when it was turned off.
+    var remindsDaily: Bool?
   }
 
   enum Kind: Equatable {
@@ -200,7 +206,7 @@ struct DeskThing: Identifiable, Equatable {
       return
     }
     let day = item.dueDate.map { Calendar.current.startOfDay(for: $0) }
-    kind = .task(Draft(title: item.text, day: day, hour: item.hasTime ? item.dueDate.map { DeskClock.hour(of: $0) } : nil, minutes: item.minutes, projectID: item.projectId))
+    kind = .task(Draft(title: item.text, day: day, hour: item.hasTime ? item.dueDate.map { DeskClock.hour(of: $0) } : nil, minutes: item.minutes, projectID: item.projectId, remindsDaily: item.remindsDaily))
   }
 
   var isTask: Bool { if case .task = kind { true } else { false } }

@@ -16,6 +16,21 @@ final class TaskDraftTests: XCTestCase {
     TaskEntity(id: "t", title: "Write back", description: "Claim number", completed: false, completedAt: nil, priority: .high, dueDate: at(9, 30), projectId: "home", tags: ["flat", "top-2026-12-27", "length-25", "google-event-1"], createdAt: at(8), updatedAt: at(8), subtasks: [TaskSubtask(id: "1", title: "Scan", completed: true, order: 0)], recurring: TaskRecurringPattern(type: .custom, interval: 10, endDate: at(0, day: 31)), userId: nil)
   }
 
+  func testDailyRemindersAreKeptHiddenAndCanBeTurnedOff() {
+    var daily = task
+    daily.tags.append(DailyReminder.tag)
+    var draft = TaskDraft(task: daily, calendar: calendar)
+    XCTAssertEqual(draft.remindsDaily, true)
+    XCTAssertEqual(draft.tags, "flat")
+    draft.title = "Write back soon"
+    draft.apply(to: &daily, calendar: calendar)
+    XCTAssertTrue(DailyReminder.isOn(daily))
+    draft.remindsDaily = false
+    draft.apply(to: &daily, calendar: calendar)
+    XCTAssertFalse(DailyReminder.isOn(daily))
+    XCTAssertNil(TaskDraft(task: task, calendar: calendar).remindsDaily)
+  }
+
   private func applied(_ change: (inout TaskDraft) -> Void) -> TaskEntity {
     var draft = TaskDraft(task: task, calendar: calendar), result = task
     change(&draft)

@@ -454,6 +454,10 @@ struct PhoneTaskSheet: View {
         .tint(PhoneLook.sun)
         .transition(.opacity)
     }
+    if let isDaily = draft.remindsDaily, let daily = DailyReminder.words(until: draft.day) {
+      PhoneFormTitle("Reminder")
+      PhoneChoices(choices: [(daily, true), ("Once, on the day", false)], selected: isDaily) { draft.remindsDaily = $0 }
+    }
     PhoneFormTitle("Time")
     HStack(spacing: 8) {
       PhoneChoices(choices: [("Any time", nil), (PhoneClock.text(hour: 9), 540), (PhoneClock.text(hour: 13), 780)], selected: .some(draft.time), isBeside: true) { draft.set(time: $0) }

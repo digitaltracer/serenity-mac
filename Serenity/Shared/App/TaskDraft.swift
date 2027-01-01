@@ -33,6 +33,8 @@ struct TaskDraft: Equatable, Identifiable {
   var until: Date?
   var tags: String
   var steps: [TaskSubtask]
+  /// Every day until its day. Nil when it was not on to begin with.
+  var remindsDaily: Bool?
 
   init(task: TaskEntity, calendar: Calendar = .current) {
     id = task.id
@@ -60,11 +62,12 @@ struct TaskDraft: Equatable, Identifiable {
     until = pattern?.endDate
     tags = task.tags.filter { !Self.isOwnTag($0) }.joined(separator: ", ")
     steps = task.subtasks.sorted { $0.order < $1.order }
+    remindsDaily = DailyReminder.isOn(task) ? true : nil
   }
 
   /// Tags the app keeps for itself, which are never shown.
   static func isOwnTag(_ tag: String) -> Bool {
-    TaskLength.isTag(tag) || Snooze.isTag(tag) || tag == AppState.somedayTag || tag.hasPrefix("google-") || tag.hasPrefix("top-")
+    TaskLength.isTag(tag) || Snooze.isTag(tag) || tag == DailyReminder.tag || tag == AppState.somedayTag || tag.hasPrefix("google-") || tag.hasPrefix("top-")
   }
 
   var isNamed: Bool { !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -113,6 +116,7 @@ struct TaskDraft: Equatable, Identifiable {
     var own: [String] = []
     for tag in self.tags.split(separator: ",").map({ $0.trimmingCharacters(in: CharacterSet(charactersIn: "# ").union(.whitespacesAndNewlines)) }) where !tag.isEmpty && !Self.isOwnTag(tag) && !own.contains(tag) { own.append(tag) }
     task.tags = TaskLength.tags(own + tags, minutes: minutes)
+    if let remindsDaily { task.tags = DailyReminder.tags(task.tags, isOn: remindsDaily) }
     task.subtasks = steps.filter { !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.enumerated().map { i, step in
       var step = step
       step.title = step.title.trimmingCharacters(in: .whitespacesAndNewlines)

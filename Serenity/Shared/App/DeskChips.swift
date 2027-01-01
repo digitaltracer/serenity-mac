@@ -3,7 +3,7 @@ import SwiftUI
 /// Day, time, length, project, priority and repeat: the same small buttons for a new task and for one that exists.
 struct DeskTaskChips: View {
   enum Change {
-    case day(AppState.DeskDay), hour(Double?), minutes(Int), project(String?), priority(TaskPriority), repeats(TaskRecurringPattern?)
+    case day(AppState.DeskDay), hour(Double?), minutes(Int), project(String?), priority(TaskPriority), repeats(TaskRecurringPattern?), remindsDaily(Bool)
   }
 
   struct Values {
@@ -16,6 +16,7 @@ struct DeskTaskChips: View {
     var projectID: String?
     var priority: TaskPriority
     var repeats: TaskRecurringPattern?
+    var remindsDaily: Bool?
 
     init(draft: DeskThing.Draft, isLengthChosen: Bool) {
       day = draft.day
@@ -27,6 +28,7 @@ struct DeskTaskChips: View {
       projectID = draft.projectID
       priority = draft.priority
       repeats = draft.repeats
+      remindsDaily = draft.remindsDaily
     }
 
     init(task: TaskEntity) {
@@ -39,6 +41,7 @@ struct DeskTaskChips: View {
       projectID = task.projectId
       priority = task.priority
       repeats = task.recurring
+      remindsDaily = DailyReminder.isOn(task) ? true : nil
     }
   }
 
@@ -63,6 +66,14 @@ struct DeskTaskChips: View {
     if !values.isUndated {
       DeskChip(id: "\(prefix)-hour", text: values.hour.map(DeskClock.full) ?? "Any time", isQuiet: values.hour == nil, width: 232, isFilled: isFilled) {
         DeskHourMenu(hour: values.hour, offers: DayFlow.openings(minutes: Double(values.minutes), fixed: fixed, from: (day ?? today) == today ? DeskClock.hour(of: Date()) : nil)) { pick(.hour($0)) }
+      }
+    }
+    if let isDaily = values.remindsDaily, !values.isUndated, let daily = DailyReminder.words(until: values.day) {
+      DeskChip(id: "\(prefix)-reminder", text: isDaily ? daily : "Reminds once, on the day", isQuiet: !isDaily, width: 232, isFilled: isFilled) {
+        VStack(spacing: 0) {
+          DeskMenuRow(title: daily, isChosen: isDaily) { pick(.remindsDaily(true)) }
+          DeskMenuRow(title: "Once, on the day", isChosen: !isDaily) { pick(.remindsDaily(false)) }
+        }
       }
     }
     DeskChip(id: "\(prefix)-length", text: DeskClock.length(Double(values.minutes)), isQuiet: !values.isLengthChosen, isFilled: isFilled) {
