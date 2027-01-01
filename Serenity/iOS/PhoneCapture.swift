@@ -765,7 +765,8 @@ private struct PhoneFoundRow: View {
   private func place(_ context: VoiceCaptureContext) -> String {
     switch item.kind {
     case .task:
-      let day = item.dueDate == nil ? "No day yet" : PhoneCaptureWords.day(item.dueDate, hasTime: item.hasTime)
+      let daily = item.remindsDaily == true ? DailyReminder.words(until: item.dueDate) : nil
+      let day = daily ?? (item.dueDate == nil ? "No day yet" : PhoneCaptureWords.day(item.dueDate, hasTime: item.hasTime))
       return item.minutes.map { "\(day), \(PhoneClock.length(Double($0)))" } ?? day
     case .journal: return "Journal"
     case .goalCheckIn: return context.goals.first { $0.id == item.goalId }?.title ?? "Choose a goal"
@@ -790,6 +791,9 @@ private struct PhoneFoundRow: View {
           chip("Today", on: item.dueDate.map(Calendar.current.isDateInToday) ?? false) { move(to: Date()) }
           chip("Tomorrow", on: item.dueDate.map(Calendar.current.isDateInTomorrow) ?? false) { move(to: Snooze.tomorrow()) }
           chip("No day yet", on: item.dueDate == nil) { (item.dueDate, item.hasTime) = (nil, false) }
+          if let isDaily = item.remindsDaily, DailyReminder.words(until: item.dueDate) != nil {
+            chip("Remind every day", on: isDaily) { item.remindsDaily = !isDaily }
+          }
           Menu(context.projects.first { $0.id == item.projectId }?.name ?? "No project") {
             Button("No project") { item.projectId = nil }
             ForEach(context.projects, id: \.id) { project in Button(project.name) { item.projectId = project.id } }

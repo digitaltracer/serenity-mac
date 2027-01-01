@@ -26,6 +26,12 @@ final class VoiceCaptureParserTests: XCTestCase {
     XCTAssertFalse(VoiceCaptureParser.userPrompt(transcript: "hello", context: context, now: Date()).contains("landlord"))
   }
 
+  func testADeadlineRemindsDailyOnlyWithADay() throws {
+    func item(_ due: String, _ daily: String) -> String { #"{"kind":"task","text":"Get a haircut before the event","due":\#(due),"hasTime":false,"projectId":null,"goalId":null,"amount":null,"routineId":null\#(daily)}"# }
+    let reply = "{\"items\":[\(item("\"2027-01-11\"", ",\"remindDaily\":true")),\(item("null", ",\"remindDaily\":true")),\(item("\"2027-01-11\"", ""))]}"
+    XCTAssertEqual(try VoiceCaptureParser.decode(reply, context: context).map(\.remindsDaily), [true, nil, nil])
+  }
+
   func testSplitsOneNoteIntoTypedItems() throws {
     let response = """
     {"items":[

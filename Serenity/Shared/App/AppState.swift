@@ -4655,7 +4655,7 @@ final class AppState: ObservableObject {
       switch item.kind {
       case .task:
         let due = item.dueDate.map { item.hasTime ? $0 : Calendar.current.startOfDay(for: $0) }
-        let tags = TaskLength.tags([tag] + (meeting.map { [$0.tag] } ?? []), minutes: item.minutes)
+        let tags = DailyReminder.tags(TaskLength.tags([tag] + (meeting.map { [$0.tag] } ?? []), minutes: item.minutes), isOn: item.remindsDaily == true && due != nil)
         if await createTask(title: item.text, priority: .medium, dueDate: due, tags: tags, subtaskTitles: [], description: meeting?.note ?? "", projectID: item.projectId, id: item.id) {
           saved += 1
         }

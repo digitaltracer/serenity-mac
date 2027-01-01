@@ -428,6 +428,8 @@ struct VoiceCaptureItem: Identifiable, Equatable {
   var taskId: String?
   /// How long it takes, when that was said.
   var minutes: Int?
+  /// Every day until its day. Nil when that was not said, false when it was turned off.
+  var remindsDaily: Bool?
   var include = true
 }
 
@@ -470,7 +472,7 @@ enum VoiceCaptureParser {
           "items": [
             "type": "object",
             "additionalProperties": false,
-            "required": ["kind", "text", "due", "hasTime", "projectId", "goalId", "amount", "routineId"],
+            "required": ["kind", "text", "due", "hasTime", "projectId", "goalId", "amount", "routineId", "remindDaily"],
             "properties": [
               "kind": ["type": "string", "enum": VoiceCaptureItem.Kind.allCases.map(\.rawValue)],
               "text": ["type": "string"],
@@ -480,6 +482,7 @@ enum VoiceCaptureParser {
               "goalId": ["type": ["string", "null"]],
               "amount": ["type": ["number", "null"]],
               "routineId": ["type": ["string", "null"]],
+              "remindDaily": ["type": "boolean"],
             ],
           ],
         ],
@@ -506,7 +509,16 @@ enum VoiceCaptureParser {
 
     Only use ids from the lists. When nothing listed fits, make it a task or a journal entry instead. \
     "due" is local time as yyyy-MM-dd or yyyy-MM-ddTHH:mm; set "hasTime" when a time of day was said. \
+    A day of the month said without its month is the next one to come. \
     "projectId" is set only when the person names a listed project. Unused fields are null.
+
+    Deadlines: "before the 12th" makes the 11th the last day, so "due" is the 11th. "by the 12th" and \
+    "until the 12th" make "due" the 12th. "before 5 pm" is due at 5 pm.
+    "remindDaily" is true when a task has to be done before a day that is still to come, or when the \
+    person asks to be reminded to do it by a day, until a day or every day until then. It is false for \
+    everything else, such as a task or reminder simply on a day, or a task due by a day with no \
+    reminder asked for. When the person says what the task comes before, keep that in "text", such as \
+    "Get a haircut before the event on the 12th".
     """
   }
 
@@ -546,6 +558,7 @@ enum VoiceCaptureParser {
         let goalId: String?
         let amount: Double?
         let routineId: String?
+        let remindDaily: Bool?
       }
       let items: [Item]
     }
@@ -581,7 +594,8 @@ enum VoiceCaptureParser {
         amount: kind == .goalCheckIn ? (item.amount ?? 1) : nil,
         routineId: kind == .routineDone ? item.routineId : nil,
         taskId: finishes?.id,
-        minutes: minutes
+        minutes: minutes,
+        remindsDaily: kind == .task && due != nil && item.remindDaily == true ? true : nil
       )
     }
   }
