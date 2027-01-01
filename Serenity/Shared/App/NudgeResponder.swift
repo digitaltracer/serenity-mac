@@ -26,6 +26,8 @@ final class NudgeResponder: NSObject, UNUserNotificationCenterDelegate, @uncheck
     typealias C = NudgePlan.Category
     return [
       category(C.task, [action(A.done, "Done"), action(A.tomorrow, "Tomorrow"), action(A.snooze, "Snooze 1 h")]),
+      category(C.daily, [action(A.done, "Done"), action(A.notNow, "Tomorrow"), action(A.snooze, "Snooze 1 h")]),
+      category(C.lastDay, [action(A.done, "Done"), action(A.snooze, "Snooze 1 h")]),
       category(C.routine, [action(A.done, "Done"), action(A.skip, "Skip today"), action(A.later, "Later")]),
       category(C.shutdown, [action(A.moveAll, "Move all to tomorrow")]),
       category(C.journal, [action(A.write, "Write", options: .foreground), action(A.notTonight, "Not tonight")]),

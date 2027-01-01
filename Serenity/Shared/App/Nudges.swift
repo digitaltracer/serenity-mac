@@ -200,6 +200,8 @@ enum NudgePlan {
 
   enum Category {
     static let task = "serenity.task"
+    static let daily = "serenity.task.daily"
+    static let lastDay = "serenity.task.last-day"
     static let routine = "serenity.routine"
     static let shutdown = "serenity.shutdown"
     static let journal = "serenity.journal"
@@ -729,7 +731,7 @@ enum NudgePlan {
           fireDate: fire,
           title: task.title,
           body: "Snoozed an hour ago",
-          category: WeeklyRecap.isCalendarEvent(task) ? nil : Category.task,
+          category: DailyReminder.category(for: task, on: fire, calendar: context.calendar),
           userInfo: [Info.kind: Kind.task.rawValue, Info.target: task.id]
         )
       }
@@ -814,7 +816,7 @@ enum NudgeShaping {
   }
 
   private static func combined(_ group: [NotifiableOccurrence]) -> NotifiableOccurrence {
-    let allTasks = group.allSatisfy { $0.userInfo[NudgePlan.Info.kind] == NudgePlan.Kind.task.rawValue }
+    let allTasks = group.allSatisfy { $0.userInfo[NudgePlan.Info.kind] == NudgePlan.Kind.task.rawValue && $0.category != NudgePlan.Category.daily }
     let lines = group.map { item in
       guard let body = item.body, !body.isEmpty else { return item.title }
       return "\(item.title): \(body)"

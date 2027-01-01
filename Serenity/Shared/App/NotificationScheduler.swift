@@ -75,6 +75,45 @@ actor NotificationScheduler {
   }
 }
 
+/// A deadline you are reminded of every day until it is done. Kept as a tag, like a length, so it needs
+/// no new column and syncs with the task. The task's own day is the last one.
+enum DailyReminder {
+  static let tag = "remind-daily"
+  /// A deadline further away stays quiet until this many days before it.
+  static let longestRun = 14
+
+  static func isOn(_ task: TaskEntity) -> Bool { task.tags.contains(tag) }
+
+  static func tags(_ tags: [String], isOn: Bool) -> [String] { tags.filter { $0 != tag } + (isOn ? [tag] : []) }
+
+  /// "Every day until Mon 11 Jan", or nil when no day is left to remind on before the last one.
+  static func words(until last: Date?, now: Date = Date(), calendar: Calendar = .current) -> String? {
+    guard let last, let away = days(from: now, to: last, calendar: calendar), away > 0 else { return nil }
+    guard away > longestRun, let first = calendar.date(byAdding: .day, value: -longestRun, to: last) else {
+      return "Every day until \(away == 1 ? "tomorrow" : short(last))"
+    }
+    return "Every day from \(short(first)) until \(short(last))"
+  }
+
+  static func body(on day: Date, until last: Date, calendar: Calendar = .current) -> String {
+    let left = days(from: day, to: last, calendar: calendar) ?? 0
+    return left == 1 ? "Tomorrow is the last day" : "\(left) days left, until \(short(last))"
+  }
+
+  /// Its "Tomorrow" button leaves the deadline where it is, and the last day offers none.
+  static func category(for task: TaskEntity, on day: Date, calendar: Calendar = .current) -> String? {
+    if WeeklyRecap.isCalendarEvent(task) { return nil }
+    guard isOn(task), let due = task.dueDate else { return NudgePlan.Category.task }
+    return (days(from: day, to: due, calendar: calendar) ?? 0) > 0 ? NudgePlan.Category.daily : NudgePlan.Category.lastDay
+  }
+
+  private static func days(from day: Date, to last: Date, calendar: Calendar) -> Int? {
+    calendar.dateComponents([.day], from: calendar.startOfDay(for: day), to: calendar.startOfDay(for: last)).day
+  }
+
+  private static func short(_ day: Date) -> String { day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)) }
+}
+
 enum TaskNotificationPlan {
   static let identifierPrefix = "task:"
 
@@ -86,8 +125,8 @@ enum TaskNotificationPlan {
     defaultHour: Int = 9,
     calendar: Calendar = .current
   ) -> [NotifiableOccurrence] {
-    tasks.compactMap { task in
-      guard !task.completed, let dueDate = task.dueDate else { return nil }
+    tasks.flatMap { task -> [NotifiableOccurrence] in
+      guard !task.completed, let dueDate = task.dueDate else { return [] }
 
       let components = calendar.dateComponents([.hour, .minute], from: dueDate)
       let isDateOnly = (components.hour ?? 0) == 0 && (components.minute ?? 0) == 0
@@ -97,14 +136,30 @@ enum TaskNotificationPlan {
 
       let fireDate = calendar.date(byAdding: .minute, value: -leadMinutes, to: anchor) ?? anchor
 
-      return NotifiableOccurrence(
+      let isDaily = DailyReminder.isOn(task)
+      let last = NotifiableOccurrence(
         id: identifierPrefix + task.id,
         fireDate: fireDate,
         title: task.title,
-        body: isDateOnly ? "Due today" : "Due \(dueDate.formatted(date: .omitted, time: .shortened))",
-        category: WeeklyRecap.isCalendarEvent(task) ? nil : NudgePlan.Category.task,
+        body: isDateOnly ? (isDaily ? "Today is the last day" : "Due today") : "Due \(dueDate.formatted(date: .omitted, time: .shortened))",
+        category: DailyReminder.category(for: task, on: dueDate, calendar: calendar),
         userInfo: [NudgePlan.Info.kind: NudgePlan.Kind.task.rawValue, NudgePlan.Info.target: task.id]
       )
+      guard isDaily else { return [last] }
+      let before = (1...DailyReminder.longestRun).compactMap { back -> NotifiableOccurrence? in
+        guard let day = calendar.date(byAdding: .day, value: -back, to: dueDate),
+              let fire = calendar.date(bySettingHour: defaultHour, minute: 0, second: 0, of: day)
+        else { return nil }
+        return NotifiableOccurrence(
+          id: "\(identifierPrefix)\(task.id):daily:\(RoutineDay.key(for: calendar.startOfDay(for: day), calendar: calendar))",
+          fireDate: fire,
+          title: task.title,
+          body: DailyReminder.body(on: day, until: dueDate, calendar: calendar),
+          category: DailyReminder.category(for: task, on: day, calendar: calendar),
+          userInfo: last.userInfo
+        )
+      }
+      return before + [last]
     }
   }
 }

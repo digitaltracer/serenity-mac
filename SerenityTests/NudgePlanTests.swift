@@ -383,6 +383,8 @@ final class NudgePlanTests: XCTestCase {
   func testEveryCategoryHasItsButtons() {
     let categories = Dictionary(uniqueKeysWithValues: NudgeResponder.categories.map { ($0.identifier, $0.actions.map(\.title)) })
     XCTAssertEqual(categories[NudgePlan.Category.task], ["Done", "Tomorrow", "Snooze 1 h"])
+    XCTAssertEqual(categories[NudgePlan.Category.daily], ["Done", "Tomorrow", "Snooze 1 h"])
+    XCTAssertEqual(categories[NudgePlan.Category.lastDay], ["Done", "Snooze 1 h"])
     XCTAssertEqual(categories[NudgePlan.Category.routine], ["Done", "Skip today", "Later"])
     XCTAssertEqual(categories[NudgePlan.Category.shutdown], ["Move all to tomorrow"])
     XCTAssertEqual(categories[NudgePlan.Category.journal], ["Write", "Not tonight"])

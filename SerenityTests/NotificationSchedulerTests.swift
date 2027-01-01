@@ -106,7 +106,7 @@ final class NotificationSchedulerTests: XCTestCase {
 final class TaskNotificationPlanTests: XCTestCase {
   private let calendar = Calendar.current
 
-  private func task(id: String, dueDate: Date?, completed: Bool = false, title: String = "Task") -> TaskEntity {
+  private func task(id: String, dueDate: Date?, completed: Bool = false, title: String = "Task", tags: [String] = []) -> TaskEntity {
     TaskEntity(
       id: id,
       title: title,
@@ -116,7 +116,7 @@ final class TaskNotificationPlanTests: XCTestCase {
       priority: .medium,
       dueDate: dueDate,
       projectId: nil,
-      tags: [],
+      tags: tags,
       createdAt: Date(),
       updatedAt: Date(),
       subtasks: [],
@@ -178,5 +178,40 @@ final class TaskNotificationPlanTests: XCTestCase {
     )
 
     XCTAssertEqual(occurrence.id, "task:abc")
+  }
+
+  // MARK: Every day until the deadline
+
+  private func day(_ number: Int, _ hour: Int = 0) -> Date { calendar.date(from: DateComponents(year: 2030, month: 1, day: number, hour: hour))! }
+
+  func testADeadlineRemindsEveryDayUpToItsLastDay() {
+    let haircut = task(id: "h", dueDate: day(20), tags: [DailyReminder.tag])
+    let plan = TaskNotificationPlan.occurrences(for: [haircut], calendar: calendar)
+
+    XCTAssertEqual(plan.map(\.fireDate).sorted(), (6...20).map { day($0, 9) }, "never earlier than two weeks before")
+    XCTAssertEqual(Set(plan.map(\.id)).count, 15)
+    let body = Dictionary(uniqueKeysWithValues: plan.map { ($0.fireDate, $0.body ?? "") })
+    XCTAssertTrue(body[day(15, 9)]!.hasPrefix("5 days left"))
+    XCTAssertEqual(body[day(19, 9)], "Tomorrow is the last day")
+    XCTAssertEqual(body[day(20, 9)], "Today is the last day")
+  }
+
+  func testOnlyTheLastDayHasNoTomorrowButton() {
+    let plan = TaskNotificationPlan.occurrences(for: [task(id: "h", dueDate: day(20, 17), tags: [DailyReminder.tag])], calendar: calendar)
+    XCTAssertEqual(plan.filter { $0.category == NudgePlan.Category.daily }.count, 14)
+    XCTAssertEqual(plan.filter { $0.category == NudgePlan.Category.lastDay }.map(\.fireDate), [day(20, 17)], "the time that was said is kept on the day itself")
+    XCTAssertEqual(DailyReminder.category(for: task(id: "p", dueDate: day(20)), on: day(19)), NudgePlan.Category.task)
+  }
+
+  func testADoneDeadlineIsQuiet() {
+    XCTAssertTrue(TaskNotificationPlan.occurrences(for: [task(id: "h", dueDate: day(20), completed: true, tags: [DailyReminder.tag])], calendar: calendar).isEmpty)
+  }
+
+  func testTheWordsSayWhenTheRemindersRun() {
+    func words(_ last: Int) -> String? { DailyReminder.words(until: day(last), now: day(1, 15), calendar: calendar) }
+    XCTAssertNil(words(1))
+    XCTAssertEqual(words(2), "Every day until tomorrow")
+    XCTAssertTrue(words(15)!.hasPrefix("Every day until "))
+    XCTAssertTrue(words(30)!.hasPrefix("Every day from "))
   }
 }
